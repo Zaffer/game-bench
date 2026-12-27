@@ -28,7 +28,7 @@ export class Soldier {
     if (this.team) game.enemies.push(this); else game.friends.push(this);
   }
   get noTarget() { return this.dropIn > 0.4; }
-  target() { let b = null, bd = 1e9; for (const u of this.team ? this.g.friends : this.g.enemies) { if (!u.alive || u.down || u.noTarget) continue; let d = dist2(u.x, u.z, this.x, this.z); if (this.team && !u.isPlayer) d *= 1.9; if (!this.team && u.air) d *= 0.8; if (d < bd) { bd = d; b = u; } } this.td = Math.sqrt(bd); return b; }
+  target() { let b = null, bd = 1e9; for (const u of this.team ? this.g.friends : this.g.enemies) { if (!u.alive || u.down || u.noTarget || u.proof) continue; let d = dist2(u.x, u.z, this.x, this.z); if (this.team && !u.isPlayer) d *= 1.9; if (!this.team && u.air) d *= 0.8; if (d < bd) { bd = d; b = u; } } this.td = Math.sqrt(bd); return b; }
   alert(x, z, delay) { if (this.state === 'fight' || !this.alive) return; this.state = 'fight'; this.reactT = delay ?? rnd(0.25, 0.7); this.lastSeen = [x, z]; this.bark('!'); this.fireT = rnd(0.4, 1.0); }
   bark(t) { if (this.team && this.g.onScreen(this.x, this.z)) this.g.hud?.float(this.x, this.y + 2.4 * this.scale, this.z, t, '#ff5a44', 0.8, this); }
 

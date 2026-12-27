@@ -35,7 +35,7 @@ const cutout = Fn(() => {
   return keep.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.92).add(0.04));
 });
 
-function surface(mat, { rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
+function surface(mat, { roof, rigged, pLocal, nWorld, flash, tint, cut, top = 1, grimeH = 1.1 }) {
   const col = attribute('color', 'vec3'), surf = attribute('surf', 'vec4');
   const nz = boxNoise(pLocal, nWorld, 0.31), fine = boxNoise(pLocal, nWorld, 1.7);
   let c = col.mul(mix(0.78, 1.16, nz.r)).mul(mix(0.9, 1.08, fine.g));
@@ -58,10 +58,16 @@ function surface(mat, { rigged, pLocal, nWorld, flash, tint, cut, top = 1, grime
   // moonlit edges on scenery, only where a theatre asks for them
   if (!rigged) em = em.add(vec3(0.32, 0.46, 0.72).mul(float(1).sub(clamp(dot(nWorld, normalize(cameraPosition.sub(positionWorld))), 0, 1)).pow(2)).mul(U.edge));
   mat.emissiveNode = em;
-  if (cut) { mat.maskNode = cutout(); mat.maskShadowNode = float(1).greaterThan(0); }
+  if (cut) { mat.maskNode = roof ? cutout().and(roof) : cutout(); mat.maskShadowNode = float(1).greaterThan(0); }
   return mat;
 }
 
+// Buildings carry their own fade in userData: everything above door height dissolves together.
+export function houseMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial(), f = uniform(0).onObjectUpdate(({ object }) => object?.userData.fade ?? 0);
+  const roof = positionLocal.y.lessThan(1.15).or(interleavedGradientNoise(screenCoordinate.xy).greaterThan(f.mul(0.93)));
+  return surface(m, { roof, pLocal: positionWorld, nWorld: normalWorld, cut: true });
+}
 export function staticMaterial({ cut = true, local = false, tint = null, top = 1 } = {}) {
   const m = new THREE.MeshStandardNodeMaterial();
   return surface(m, { pLocal: local ? positionLocal : positionWorld, nWorld: normalWorld, cut, tint, top });

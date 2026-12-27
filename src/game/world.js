@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { PROPS } from '../gfx/props.js';
 import { Kit } from '../gfx/kit.js';
-import { PropBatch, staticMaterial } from '../gfx/materials.js';
+import { PropBatch, staticMaterial, houseMaterial } from '../gfx/materials.js';
 import { Terrain, DecalLayer, Grass, D } from '../gfx/terrain.js';
 import { T } from '../gfx/fx.js';
 import { clamp, dist2, rnd, rndS } from '../core/util.js';
@@ -38,7 +38,7 @@ export class World {
   solid(x, z, w, d, rot = 0, h = 4, opt = {}) { const o = { type: 'solid', def: {}, x, z, rot, hw: w / 2, hd: d / 2, h, low: !!opt.low, mat: opt.mat ?? 'concrete', alive: true, hp: Infinity, idx: -1, water: opt.water }; this._insert(o); return o; }
   // Every building stands alone so explosives can bring it down. Geometry is local; the mesh carries the position.
   building(fn, opt, x, z, rot = 0, h = opt.h) {
-    const k = new Kit(); fn(k, opt); const m = new THREE.Mesh(k.build(), (this.houseMat ??= staticMaterial())); m.position.set(x, this.at(x, z) - 0.05, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; this.scene.add(m); this.meshes.push(m);
+    const k = new Kit(); fn(k, opt); const m = new THREE.Mesh(k.build(), (this.houseMat ??= houseMaterial())); m.position.set(x, this.at(x, z) - 0.05, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; this.scene.add(m); this.meshes.push(m);
     const o = this.solid(x, z, opt.w, opt.d, rot, h, { mat: 'brick' }); o.house = m; o.hp = o.maxHp = 900 + opt.w * opt.d * 9; o.tall = opt.h; (this.houses ??= []).push(o); return o;
   }
   bake(fn) { this.kit ??= new Kit(); fn(this.kit); }

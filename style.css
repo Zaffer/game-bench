@@ -41,7 +41,7 @@ button,a,select,input{font:inherit;color:inherit}
 .h-life{position:absolute;left:28px;bottom:26px;width:250px}
 .h-plates{display:flex;gap:5px;height:14px;margin-bottom:6px}.h-plates i{width:34px;height:13px;background:#cfe0e4;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%)}.h-plates i.x{background:rgba(233,224,198,.22)}.tank{color:var(--sig);font-weight:700}
 .h-hp{display:block;height:15px;background:rgba(28,26,21,.72);border:2px solid var(--paper)}.h-hp s{display:block;height:100%;background:var(--paper);transform-origin:0 0;transition:transform .12s}.h-hp.low{border-color:var(--hot)}.h-hp.low s{background:var(--hot);animation:blink .5s steps(2) infinite}@keyframes blink{50%{opacity:.45}}
-.h-line{display:flex;gap:20px;margin-top:7px;font-size:22px;font-weight:600}.h-line b{font:700 19px var(--m);margin-left:5px}
+.h-line{display:flex;gap:20px;margin-top:7px;font-size:22px;font-weight:600}.h-line small{font-size:16px;margin-left:6px;opacity:.85}.h-line .last{font-size:19px;margin:0;color:#ff8a6c;opacity:1}.h-boss span.do{color:var(--sig)}.h-line b{font:700 19px var(--m);margin-left:5px}
 .h-gun{position:absolute;right:28px;bottom:24px;text-align:right}
 .h-gname{font-size:20px;font-weight:600}.h-ammo b{font:700 70px/.9 var(--m)}.h-ammo span{font:600 27px var(--m);color:#d9cfaf}.h-ammo.low b{color:var(--hot)}.h-ammo.hot b{color:var(--sig)}.h-alt{font-size:17px;color:#d9cfaf}
 .h-sup{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(var(--n,4),88px);gap:6px}

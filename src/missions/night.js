@@ -10,7 +10,7 @@ export const night = {
   id: 'night', num: 3, title: 'BLACKOUT', place: 'Orlov airfield, storm front', clock: '02:55', theatre: 'night', music: 'night', press: 1,
   brief: 'Four strike jets are fuelled for dawn and the base is asleep in the rain. Kill the generators first: guards are only as good as their floodlights. Then the jets, then the fuel. Something with a rotor lives in hangar two.',
   outro: 'Dawn strike cancelled due to weather and you.', par: 300, intel: 2,
-  side: { kind: 'destroy', text: 'Knock out the radar', at: [22, 46], props: [['radar', 22, 47, 0]], guard: ['grunt', 'shield', 'grunt'], line: 'That dish behind the barracks is what the gunship flies on. Up to you.', prize: 'rail', win: (g) => { g.radarDown = true; } },
+  side: { fx: 'Dish down. The gunship flies blind', kind: 'destroy', text: 'Knock out the radar', at: [22, 46], props: [['radar', 22, 47, 0]], guard: ['grunt', 'shield', 'grunt'], line: 'That dish behind the barracks is what the gunship flies on. Up to you.', prize: 'rail', win: (g) => { g.radarDown = true; } },
   bet: { text: 'Ten perfect reloads', now: (g) => Math.min(10, g.stats.perfect) + ' of 10', won: (g) => g.stats.perfect >= 10 },
   foes: ['grunt', 'heavy', 'sniper', 'kami', 'technical', 'gunship'],
   look: { sun: [-0.5, 0.95, -0.35], sunCol: '#7f9fd6', sunI: 1.15, sky: '#4a688c', bounce: '#1c2430', fill: 3.0, envI: 0.4, fog: ['#141d29', 34, 92], exposure: 1.5, tintLo: '#c6dcff', tintHi: '#fff1dc', sat: 1.12, contrast: 1.08, lift: '#0a1424', dust: '#59636c', grime: '#262b2e', wet: 1, weather: 'rain', wind: [0.6, 0.4], windAmt: 0.8, rim: 2.2, edge: 0.32, bloom: 0.55, vig: 0.5, torch: 190, lamps: 6 },

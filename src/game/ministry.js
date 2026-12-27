@@ -16,6 +16,7 @@ export class RoofGun extends Turret {
     if (!this.alive) return; this.alive = false; const g = this.g; g.director.release(this); g.enemies.splice(g.enemies.indexOf(this), 1); g.combat.explode(this.x, this.z, { r: 3, dmg: 30, team: 0, src: 'wreck', y: this.y });
     g.fx.chunks.emit(18, { x: this.x, y: this.y + 0.6, z: this.z, dy: 1.2, cone: 0.6, v0: 4, v1: 12, s0: 0.1, s1: 0.45, color: '#3d423a', em: 2, g: 0 }); g.onKill(this, i); g.hitstop(0.06);
   }
+  get proof() { return !!this.house; }
   takeHit(dmg, i) {
     if (!this.house) return super.takeHit(dmg, i); const g = this.g; if (i.src === 'bullet') g.fx.ping(i.x, this.y + 0.6, i.z, -i.dx, -i.dz);
     if (g.time > (this.proofT ?? 0)) { this.proofT = g.time + 1.1; g.hud?.float(this.x, this.y + 1.6, this.z, PROOF, '#e8dcbc', 0.6); } return 'block';
@@ -36,6 +37,7 @@ export class Ministry {
     if (this.mounts.some((m) => m.alive)) { g.hud?.callout('ONE WING DOWN', 'That was Procurement.'); g.radio('OVERLORD', 'West or east, I do not mind which. One more.'); if (!g.noSortie) g.director.wave(['rusher', 'rusher', 'shield', 'grunt'], 0, this.z + 14, 12); }
     else { g.hud?.callout('BLAST DOORS', 'They have to open them to shoot.'); g.audio.ui('alarm', 0.6); g.radio('OVERLORD', 'Only the middle is left. It fires through those doors. So can you.'); this.go('salvo'); }
   }
+  get proof() { return !this.bare || this.open < 0.5; }
   get bare() { return !this.mounts.some((m) => m.alive); }
   go(m) { this.mode = m; this.mt = 0; this.k = 0; }
   update(dt) {
