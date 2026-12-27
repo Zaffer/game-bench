@@ -63,6 +63,7 @@ export interface Soldier extends Actor {
   rollCooldown: number
 }
 export interface Enemy extends Actor {
+  flank?: Point
   role: Role
   impact?: { time: number; yaw: number; force: number }
   awake: boolean
@@ -399,6 +400,7 @@ export class Battle {
     this.repath -= STEP
     if (this.repath <= 0) {
       this.nav.update(this.player)
+      this.spreadSquad()
       if (this.waypoint) {
         if (distance(this.player, this.waypoint) < 1.48) this.plot()
         else this.trail = this.nav.trail(this.player, this.waypoint)
@@ -540,6 +542,45 @@ export class Battle {
     )
   }
 
+  // A shared navigation field can send an entire squad through the same
+  // corner. When several riflemen are blocked, let each one claim a
+  // different open firing position it can reach without crossing cover.
+  private spreadSquad() {
+    const p = this.player
+    const { width, depth } = this.level
+    for (const e of this.enemies) {
+      const range = distance(e, p)
+      if (
+        !e.awake ||
+        e.role === 'rusher' ||
+        range > 14 ||
+        this.clear(e, p) ||
+        !this.enemies.some((o) => o !== e && o.awake && distance(o, e) < 3.72)
+      ) {
+        e.flank = undefined
+        continue
+      }
+      if (e.flank && distance(e, e.flank) > 1 && this.clear(e.flank, p) && this.clear(e, e.flank, e.radius - 0.01))
+        continue
+      e.flank = undefined
+      let best = 9.4
+      for (let i = 0; i < 18; i++) {
+        const pos = along(p, (i * TAU) / 18, infantry[e.role].range)
+        if (Math.abs(pos.x) > width * 0.5 - 0.7 || Math.abs(pos.z) > depth * 0.5 - 0.7) continue
+        let cost = distance(pos, e)
+        if (cost > best || !this.clear(pos, p) || !this.clear(e, pos, e.radius - 0.01)) continue
+        for (const o of this.enemies) {
+          if (o === e || !o.awake) continue
+          cost += Math.max(0, 3.72 - distance(o.flank ?? o, pos)) * 1.49
+        }
+        if (cost < best) {
+          e.flank = pos
+          best = cost
+        }
+      }
+    }
+  }
+
   private think(e: Enemy) {
     const p = this.player
     const dist = distance(e, p)
@@ -567,14 +608,14 @@ export class Battle {
     const steer =
       visible && (dist < info.range + 1 || this.clear(e, p, e.radius))
         ? target
-        : angle(e, this.nav.steer(e, e.radius, p))
+        : angle(e, e.flank ?? this.nav.steer(e, e.radius, p))
     let vx = Math.sin(steer) * forward + Math.cos(steer) * side
     let vz = Math.cos(steer) * forward - Math.sin(steer) * side
     for (const other of this.enemies) {
       if (other === e || other.hp <= 0) continue
       const d = distance(e, other)
       if (d > 0 && d < 1.65) {
-        const push = (1.65 - d) / d
+        const push = (1.65 - d + Math.max(0, 1.38 - d) * 1.72) / d
         vx += (e.x - other.x) * push
         vz += (e.z - other.z) * push
       }

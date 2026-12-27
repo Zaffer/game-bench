@@ -87,3 +87,16 @@ test('waypoints in obstacles snap to reachable ground and can be removed manuall
   b.plot()
   expect(b.trail).toHaveLength(0)
 })
+
+import { crowd } from './crowds'
+test('a blocked squad splits around cover and leaves space at the pad', () => {
+  for (let i = 1; i <= 6; i++) {
+    const wall = crowd(i, 'wall'),
+      pad = crowd(i, 'pad')
+    expect(wall.left).toBeGreaterThan(0.3)
+    expect(wall.right).toBeGreaterThan(0.3)
+    expect(wall.near).toBeLessThan(1.4)
+    expect(pad.near).toBeLessThan(1.45)
+    expect(pad.line).toBeGreaterThan(3)
+  }
+})
