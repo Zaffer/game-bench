@@ -38,6 +38,30 @@ The portable test opens a file URL with networking disabled, checks for external
 
 The control tests inject touch contacts through Chrome and simulate a standard Gamepad API device. Coverage includes simultaneous movement and fire, secondary actions while firing, cancellation, disconnect, vibration calls, stick swaps, dead zone changes, manual trigger mode and keyboard swaps. Touch layouts run at 320×568, 390×844, 667×375, 844×390, 768×1024 and 1024×768. The privacy test injects rejected audio creation, gamepad access and storage access, then verifies deployment, input reset on blur, retained session settings and the temporary progress notice.
 
+## Live frame timing
+
+Run one case at a time with other browser workloads closed.
+
+```sh
+HOSTED=1 bun tests/frame-rate.mjs auto
+HOSTED=1 bun tests/frame-rate.mjs performance
+HOSTED=1 DEFAULT_GPU=1 bun tests/frame-rate.mjs auto
+```
+
+Each pass uses a 1280×720 viewport, walks toward the first enemies on Recruit, holds primary fire and measures 5.5 seconds of animation frame callbacks per map. The script saves the selected backend, 3D buffer size, frame rate, median and 95th-percentile frame intervals in `test-results/timing/`. Check `active` on each result before comparing. A death during a sample would include menu frames. These are short samples of the opening encounter, with a different battle seed on each deployment.
+
+One release run in headless Chrome used CPU rendering. The averages below are frames per second for each encounter. The UI stayed at 1280×720. The scene was rendered at 1107×622 on WebGPU Auto, 909×511 on WebGPU Performance and 1107×622 on WebGL 2 Auto. There was no physical GPU in this environment. Treat these as observations from the test host.
+
+| Mission | WebGPU Auto | WebGPU Performance | WebGL 2 Auto |
+| --- | ---: | ---: | ---: |
+| Black Relay | 33.0 | 38.9 | 59.3 |
+| Ghost Harbor | 33.8 | 41.7 | 57.8 |
+| Copper Run | 33.6 | 39.9 | 54.9 |
+| Iron Crown | 31.5 | 38.2 | 56.2 |
+| Lost Patrol | 31.9 | 38.1 | 55.8 |
+| Midnight Rail | 32.5 | 37.5 | 57.8 |
+| Last Stand | 33.7 | 40.1 | 56.0 |
+
 ## Development checks
 
 These scripts start an isolated Vite server and use test-only inspection or scene setup.
@@ -71,10 +95,11 @@ bun tests/pacing.ts 10
 bun tests/pacing.ts 10 terminal
 bun tests/endurance.ts 20 4 recruit expert
 REVIEW=1 bun tests/field.mjs marksman expert 2 2.7 5 5 recruit
+REVIEW=1 bun tests/field.mjs smg expert 3 7.3 6 10 recruit
 bun tests/capture.mjs 0 smg 0 8 recruit 2
 ```
 
-The pacing script uses repeatable seeded controls and reports timing quantiles for successful extractions. The endurance script collects wave-by-wave measurements. In the four seeded Recruit trials above, all four expert pilots cleared wave 20. The field script connects an input pilot to the browser. Its arguments select weapon, pilot behavior, pilot ordinal, screenshot interval in seconds, map index, target extraction wave and difficulty. The simulation is live and the battle seed varies between deployments. The pilot can inspect the whole level, so its results are separate from the [blind judge's playthroughs](playtest.md).
+The pacing script uses repeatable seeded controls and reports timing quantiles for successful extractions. The endurance script collects wave-by-wave measurements. In the four seeded Recruit trials above, all four expert pilots cleared wave 20. The field script connects an input pilot to the browser. Its arguments select weapon, pilot behavior, pilot ordinal, screenshot interval in seconds, map index, target extraction wave and difficulty. The simulation is live and the battle seed varies between deployments. In a live WebGPU test the Viper pilot cleared ten Recruit waves in 2:05, extracted with 150 HP, 140 kills and 92,963 points, then verified the final replay and retry. The pilot can inspect the whole level, so its results are separate from the [blind judge's playthroughs](playtest.md).
 
 Capture advances the game frame callback and an offline Web Audio context at 30 frames per second. The arguments are campaign index, weapon, first second, end second, difficulty and pilot ordinal. The output folder contains numbered JPEGs, `clip.json` and stereo signed 16-bit little-endian audio at 48 kHz starting at mission time zero. For a nonzero first frame, align the audio at `first / fps`. The default music level is zero so an edit can use a continuous score. Set `MUSIC=0.56` to include the normal music level. The supplied preview is an edited montage of runs using this procedure with the game's own score. Its frame rate does not measure real-time performance.
 
