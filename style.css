@@ -122,3 +122,4 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600}td,
 .touch [data-touch=use]{display:none}.h-prompt:not([hidden])~.touch [data-touch=use]{display:block}
 @media(max-width:700px){.sheet{left:0;padding:22px 20px}.h-sup{grid-template-columns:repeat(4,60px);bottom:8px}.h-obj{max-width:52vw}.h-txt{font-size:20px}.h-map{width:110px;height:110px}.h-score{right:140px}.h-gun b{font-size:34px!important}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+.h-ammo span{margin-left:6px}
