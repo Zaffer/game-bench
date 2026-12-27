@@ -103,7 +103,7 @@ export class Player {
     if (this.reloadT >= 1) { const n = Math.min(G.max - G.mag, G.res); G.mag += n; if (G.res !== Infinity) G.res -= n; this.reloadT = -1; g.audio.at('magin', this.x, this.z); }
   }
   swap() { if (!this.guns[1] && this.cur === 0) { return; } this.cancelReload(); this.cur = this.cur ? 0 : 1; if (!this.guns[this.cur]) this.cur = 0; this.swapT = 0.22; this.swapped = this.g.time; this.chargeT = 0; this.spin = 0; this.hot = 0; this.g.audio.at('swap', this.x, this.z); this.g.hud?.weapon(this); }
-  dryOut() { if (this.cur === 1) { this.swap(); this.g.hud?.tip('SPECIAL DRY', 1); } }
+  dryOut() { if (this.cur === 1) { this.swap(); this.g.hud?.tip('SPECIAL DRY', 0.6); } }
 
   shoot(G) {
     const g = this.g, w = G.w, fx = g.fx, m = this.anim.muzzle; let dmgK = 1; G.mag--; this.cd += 60 / (w.rpm * (g.perk('tempo') ? 1 + 0.03 * this.mult : 1)); this.shots++; const aimed = !['gl', 'rocket', 'flame'].includes(w.kind); if (aimed) g.stats.shots++; const sid = (g.sid = (g.sid ?? 0) + 1);
@@ -145,9 +145,9 @@ export class Player {
   pose(dt) { const w = this.gun.w; this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.down ? 0 : this.vx, vz: this.down ? 0 : this.vz, crouch: this.down ? 1.6 : this.fpv ? 1.35 : this.holdSup ? 0.5 : 0, reload: this.reloadT, roll: this.rollT >= 0 ? Math.min(1, this.rollT) : -1, rollDir: this.rollDir, throwT: this.throwT, low: this.swapT > 0 ? 1 : 0, hold: { type: w.hold ?? 'rifle', len: w.len, fz: w.hold === 'pistol' ? 0.02 : 0.36 }, down: this.down ? 1 : 0 }, dt); }
   draw(cast) {
     if (this.fpv) cast.drone(this.fpv);
-    if (this.vehicle || (this.inv > 0 && this.inv < 1.1 && !this.g.cine && !this.dead && Math.sin(this.inv * 50) > 0.4)) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.22, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
+    if (this.vehicle) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.22, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
     if (!this.dead && !(this.g.over && this.g.win)) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
   }
-  addCharge(n) { n *= this.g.mode === 'endless' ? 0.64 : 0.7; this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
+  addCharge(n) { n *= this.g.mode === 'endless' ? 0.6 : 0.63; this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 }

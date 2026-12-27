@@ -30,7 +30,7 @@ export class Soldier {
   get noTarget() { return this.dropIn > 0.4; }
   target() { let b = null, bd = 1e9; for (const u of this.team ? this.g.friends : this.g.enemies) { if (!u.alive || u.down || u.noTarget || u.proof) continue; let d = dist2(u.x, u.z, this.x, this.z); if (this.team && !u.isPlayer) d *= 1.9; if (!this.team && u.air) d *= 0.8; if (d < bd) { bd = d; b = u; } } this.td = Math.sqrt(bd); return b; }
   alert(x, z, delay) { if (this.state === 'fight' || !this.alive) return; this.state = 'fight'; this.reactT = delay ?? rnd(0.25, 0.7); this.lastSeen = [x, z]; this.bark('!'); this.fireT = rnd(0.4, 1.0); }
-  bark(t) { if (this.team && this.g.onScreen(this.x, this.z)) this.g.hud?.float(this.x, this.y + 2.4 * this.scale, this.z, t, '#ff5a44', 0.8, this); }
+  bark(t) { const said = (this.g.barks ??= {}), now = this.g.time; if (now - (said[t] ?? -9) < 2.4) return; said[t] = now; if (this.team && this.g.onScreen(this.x, this.z)) this.g.hud?.float(this.x, this.y + 2.4 * this.scale, this.z, t, '#ff5a44', 0.8, this); }
 
   update(dt) {
     const g = this.g, w = g.world, R = this.R; this.flash = Math.max(0, this.flash - dt * 7);

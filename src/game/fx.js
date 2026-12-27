@@ -37,7 +37,7 @@ export class Fx {
   step(x, z, speed) { const g = this.gy(x, z); this.p.emit(T.DUST, 1, { x, y: g + 0.08, z, spread: 0.08, sy: 0.03, dy: 0.6, cone: 0.7, v0: 0.2, v1: 0.9, l0: 0.4, l1: 0.9, s0: 0.1, s1: 0.4 + speed * 0.04, color: this.dustCol, g }); }
 
   muzzle(x, y, z, a, w = {}) {
-    const c = w.color ?? '#ffb347', k = w.flash ?? 1, dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z);
+    const c = w.color ?? '#ffb347', k = (w.flash ?? 1) * rnd(0.55, 0.8), dx = Math.sin(a), dz = Math.cos(a), g = this.gy(x, z);
     this.p.emit(T.STAR, 1, { x: x + dx * 0.12, y, z: z + dz * 0.12, dy: 0, v0: 0, v1: 0, l0: 0.055, l1: 0.08, s0: 0.55 * k, s1: 0.85 * k, color: c, em: 8 });
     this.p.emit(T.FIRE, 2, { x: x + dx * 0.15, y, z: z + dz * 0.15, dx, dz, dy: 0.05, cone: 0.12, v0: 3, v1: 9, l0: 0.05, l1: 0.1, s0: 0.12 * k, s1: 0.3 * k, color: c, em: 6 });
     this.p.emit(T.SMOKE, 1, { x: x + dx * 0.2, y, z: z + dz * 0.2, dx, dz, dy: 0.3, cone: 0.25, v0: 0.8, v1: 2.4, l0: 0.35, l1: 0.8, s0: 0.1, s1: 0.45 * k, color: '#8c8a86', g });
@@ -76,7 +76,7 @@ export class Fx {
       this.chunks.emit(16 * n, { x, y: g + 0.3, z, spread: 0.4 * s, dy: 1.2, cone: 0.55, v0: 5, v1: 17, l0: 6, l1: 16, s0: 0.04, s1: 0.17, color: this.debrisCol ?? this.dustCol, em: 0, g }); this.chunks.emit(5 * n, { x, y: g + 0.4, z, dy: 1.2, cone: 0.6, v0: 6, v1: 15, l0: 7, l1: 12, s0: 0.05, s1: 0.16, color: '#2a2522', em: 6, g });
       this.scorch(x, z, r); this.bend(x, z, r * 2.6, 1.6, 0.9);
     }
-    const now = this.g.time, lk = clamp((now - (this.flT ?? -9)) / 0.35, 0.22, 1); this.flT = now; this.lights.flash(x, y + 2.2, z, '#ffab5e', 185 * lk * s * (big ? 1.6 : 1), 14 + r * 3.2, big ? 0.6 : 0.36, 4 * s);
+    const now = this.g.time, lk = clamp((now - (this.flT ?? -9)) / 0.35, 0.22, 1); this.flT = now; this.lights.flash(x, y + 2.2, z, '#ffab5e', 235 * lk * s * (big ? 1.6 : 1), 14 + r * 3.2, big ? 0.6 : 0.36, 4 * s);
     if (big) { this.linger(4.5, 9, (f) => this.p.emit(T.SMOKE, 1, { x: x + rndS(1), y: g + 1.2, z: z + rndS(1), spread: 0.6, dy: 1, cone: 0.25, v0: 1.4, v1: 3.6, l0: 2, l1: 4.4, s0: 1.2, s1: 4.2, color: '#1f1c1b', em: 0.6, g })); }
     if (fire || big) this.fire(x, z, r * 0.35, big ? 7 : 3.5);
   }

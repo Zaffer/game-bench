@@ -65,7 +65,7 @@ export class World {
     const cap = {}; for (const t in this.pending) cap[t] = (cap[t] ?? 0) + this.pending[t].length;
     for (let pass = 0; pass < 2; pass++) for (const t in { ...cap }) { const b = PROPS[t].becomes; if (b && pass === 0) cap[b] = (cap[b] ?? 0) + (this.pending[t]?.length ?? 0); if (PROPS[t].falls && pass === 0) cap.stump = (cap.stump ?? 0) + (this.pending[t]?.length ?? 0); }
     if (this.houses) for (const [t, n] of [['rubble', 6], ['rubbleC', 6], ['wallLow', 7]]) cap[t] = (cap[t] ?? 0) + this.houses.length * n;
-    for (const t in cap) { this.batches[t] = new PropBatch(this.scene, PROPS[t].geo(), cap[t] + 4, { top: 1 }); }
+    for (const t in cap) { this.batches[t] = new PropBatch(this.scene, PROPS[t].geo(), cap[t] + 4, { top: 1, cut: (PROPS[t].h ?? 1) >= 1.9 && !PROPS[t].low }); }
     for (const t in this.pending) for (const o of this.pending[t]) o.idx = this.batches[t].add(this.matrix(o));
     this.pending = null;
     if (this.kit?.count) { const m = new THREE.Mesh(this.kit.build(), staticMaterial()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); this.meshes.push(m); }

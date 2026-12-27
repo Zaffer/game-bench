@@ -165,3 +165,16 @@ decided by the minimap, which I had shrunk.
 12. Beaded fir shadows; endless hunts stragglers.
 
 Acted on: all of these.
+
+## Round 15: 82/100, mean of two judges  (84 on "wigtail", 80 on "ruddy", same build, 15:48)
+The best single score and the best mean of the day. Opposite A/B orders against the round 14 build: split.
+"wigtail" preferred slightly, "ruddy" lost slightly to the older build (lighter support bar, warmer blasts, more punch
+in the sound).
+
+1. Support tray an opaque box over live warnings (both). 2. Standing by a car slices it into shells. 3. The soldier
+vanishes for a frame: an invulnerability blink. 4. Bosses under the HUD. 5. Text piles up; three shouts from one squad.
+6. Muzzle flash as big as the man. 7. Whiteout and Blackout hide the actors. 8. Air support still outweighs guns.
+9. Roof fade reads as mesh. 10. Lamp pools clip. 11. Sound flat, blasts barely above rifles. 12. Campaign short;
+too many "destroy N"; trial leans on tanks.
+
+Acted on: 1 to 11. The first boss tank now charges. Length and objective variety remain the honest weak spots.

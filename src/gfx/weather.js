@@ -5,7 +5,7 @@ import { U } from './materials.js';
 
 const KIND = {
   rain: { n: 9000, box: [44, 16, 36], vel: [2.5, -26, 1.2], size: 0.011, len: 0.75, color: '#a8c4dc', em: 0.36, sway: 0 },
-  snow: { n: 7000, box: [44, 16, 36], vel: [2.4, -2.6, 0.8], size: 0.045, len: 0, color: '#ffffff', em: 0.8, sway: 0.7 },
+  snow: { n: 4200, box: [44, 16, 36], vel: [2.4, -2.6, 0.8], size: 0.045, len: 0, color: '#ffffff', em: 0.8, sway: 0.7 },
   blizzard: { n: 11000, box: [44, 14, 36], vel: [13, -4, 3.5], size: 0.04, len: 0.18, color: '#ffffff', em: 0.75, sway: 0.6 },
   sand: { n: 6000, box: [46, 9, 38], vel: [15, -0.6, 4], size: 0.02, len: 0.32, color: '#f0cf98', em: 0.3, sway: 0.5 },
   motes: { n: 1100, box: [44, 11, 36], vel: [0.5, 0.1, 0.25], size: 0.032, len: 0, color: '#ffe6b0', em: 0.7, sway: 1.1 },
