@@ -1,6 +1,8 @@
 import type { Battle } from './game/battle'
 import type { Command } from './game/controls'
-import { angle, along, clamp, deltaAngle, distance } from './game/math'
+import { angle, along, clamp, distance } from './game/math'
+import { assistShot, assistThrow } from './game/aim'
+import { FRAG_DEFAULT } from './game/equipment'
 import type { Point } from './game/math'
 import type { Stage } from './view/stage'
 
@@ -32,6 +34,7 @@ export class Input {
   private shots = false
   private tap=false
   private keyAim?:Point
+  private keepAimUntil=0
   private padBlocked=false
   private repeatIn=0
   private direction=0
@@ -72,7 +75,15 @@ export class Input {
       e.preventDefault()
       this.device='mouse'
       this.pointer={x:e.clientX,y:e.clientY}
-      if (e.button===0) this.shots=this.tap=true
+      if (e.button===0) {
+        this.shots=this.tap=true
+        if(this.stage) {
+          const target=this.stage.unproject(e.clientX,e.clientY)
+          const p=this.stage.battle.player
+          this.atPress??={}
+          this.atPress.shotYaw=distance(p,target)>.12?angle(p,target):p.yaw
+        }
+      }
       if (e.button===2) this.press('grenade')
     })
     window.addEventListener('mouseup',e=>{if(e.button===0) this.shots=false})
@@ -127,6 +138,7 @@ export class Input {
     this.left = this.right = undefined
     this.shots=this.tap=false
     this.keyAim=undefined
+    this.keepAimUntil=0
     this.down.clear()
     this.triggers.clear()
     this.atPress=undefined
@@ -188,7 +200,7 @@ export class Input {
     const walk = this.left?.value ?? (analog ? this.padMove : move)
     const direction = this.right?.value ?? (analog ? this.padAim : arrow)
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
-    const aim = this.assist && !mouse ? this.correct(direction,battle) : direction
+    const aim = this.assist && !mouse ? assistShot(direction,battle,this.device==='keys') : direction
     const target = mouse ? stage.unproject(this.pointer.x,this.pointer.y) : undefined
     return {walk,aim,target,analog}
   }
@@ -199,10 +211,10 @@ export class Input {
     if(!stage || action==='reload') return
     const {walk,aim,target}=this.sample(stage,stage.battle,this.arrow())
     const p=stage.battle.player
-    const range=target?distance(p,target):7
+    const range=target?distance(p,target):FRAG_DEFAULT
     const yaw=target && range>.12 ? angle(p,target) : (aim.x||aim.z) ? Math.atan2(aim.x,aim.z) : p.yaw
     this.atPress??={}
-    if(action==='grenade') this.atPress.grenade={yaw,range}
+    if(action==='grenade') this.atPress.grenade=!target && this.assist ? assistThrow(yaw,stage.battle,this.device==='keys') : {yaw,range}
     if(action==='strike') this.atPress.strikeYaw=yaw
     if(action==='roll') this.atPress.rollYaw=walk.x||walk.z ? Math.atan2(walk.x,walk.z):yaw
   }
@@ -210,9 +222,17 @@ export class Input {
   read(stage:Stage,battle:Battle): Command {
     const {walk,aim,target,analog}=this.sample(stage,battle,this.keyAim??this.arrow())
     this.keyAim=undefined
+    // Allow a thumb to leave the aim stick and tap a button without
+    // snapping the throw across the arena in the walking direction.
+    const aiming=!!(aim.x||aim.z)
+    if(aiming) this.keepAimUntil=battle.elapsed+.36
+    else if(target) this.keepAimUntil=0
+    const yaw=battle.player.yaw
+    const retain=!aiming && battle.elapsed<this.keepAimUntil
     const command = {
       atPress:this.atPress,
-      move: walk, aim, target, fire: this.shots || this.tap || !!(aim.x || aim.z) || (analog && !!this.buttons[7]),
+      move:walk, aim:retain?{x:Math.sin(yaw),z:Math.cos(yaw)}:aim, target,
+      fire:this.shots || this.tap || aiming || (analog && !!this.buttons[7]),
       strike: this.triggers.has('strike'), grenade: this.triggers.has('grenade'), reload: this.triggers.has('reload'), roll: this.triggers.has('roll'),
     }
     this.tap=false
@@ -222,21 +242,4 @@ export class Input {
     return command
   }
 
-  private correct(direction: Point, battle: Battle) {
-    if (!direction.x && !direction.z) return direction
-    const intended = Math.atan2(direction.x,direction.z)
-    const player = battle.player
-    let best = 1, aim = intended
-    for (const enemy of [...battle.enemies,...battle.targets]) {
-      const dist = distance(player,enemy)
-      const yaw = angle(player,enemy)
-      const diff = Math.abs(deltaAngle(intended,yaw))
-      const score = diff / (this.device === 'keys' ? .41 : .237) + dist * .012
-      if (score >= best || dist > 14) continue
-      if (!battle.clear(player,enemy,.05,'role' in enemy ? undefined : enemy)) continue
-      aim = yaw
-      best = score
-    }
-    return { x:Math.sin(aim),z:Math.cos(aim) }
-  }
 }

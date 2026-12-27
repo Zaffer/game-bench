@@ -13,6 +13,7 @@ export interface Command {
   // One-shot actions keep the bearing at press time, independently of
   // continuous movement and rifle aim sampled on the next simulation tick.
   atPress?: {
+    shotYaw?:number
     rollYaw?:number
     strikeYaw?:number
     grenade?:{yaw:number; range:number}

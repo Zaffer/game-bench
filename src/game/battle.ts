@@ -8,7 +8,7 @@ import { along, angle, clamp, copy, damp, deltaAngle, distance, hitBox, hitCircl
 import type { Point } from './math'
 import type { Cover, Level, Role } from './level'
 import {
-  ROLL_TIME,
+  ROLL_TIME, flightTime, FRAG_DEFAULT, FRAG_RANGE,
   STRIKE_COUNT, STRIKE_DELAY, STRIKE_GAP, STRIKE_START, STRIKE_STEP,
 } from './equipment'
 import type { Loadout, Weapon } from './equipment'
@@ -133,6 +133,8 @@ export class Battle {
   private points = 0
   private lastDamage = -10
   private lastRearHit = -1
+  private queuedThrow?:{yaw:number; range:number}
+  private queuedReload=false
   private engaged = false
   kills = 0
   support = 0
@@ -288,6 +290,14 @@ export class Battle {
         this.event('loaded', p)
       }
     }
+    // An action tapped mid-roll takes effect on landing, even if the
+    // right stick has been released or turned since the button press.
+    if(cmd.grenade && p.grenades && p.grenadeTimer<=p.rolling) {
+      this.queuedThrow=cmd.atPress?.grenade??{
+        yaw:p.yaw,range:cmd.target?distance(p,cmd.target):FRAG_DEFAULT,
+      }
+    }
+    if(cmd.reload && !p.reload && p.ammo<this.weapon.clip) this.queuedReload=true
     if (p.rolling > 0) {
       const speed = lerp(8, 17, p.rolling / ROLL_TIME)
       this.move(p, Math.sin(p.rollYaw) * speed, Math.cos(p.rollYaw) * speed, 120)
@@ -297,33 +307,35 @@ export class Battle {
     }
     const speed = this.kit.speed*(cmd.fire && !p.reload && this.loadout !== 'smg' ? 5.45 : 6.15)
     this.move(p, x / len * speed, z / len * speed, 25)
-    if (cmd.grenade && p.grenades && !p.grenadeTimer) {
-      const snapshot=cmd.atPress?.grenade
-      const range=clamp(snapshot?.range??(cmd.target?distance(p,cmd.target):7),1,10)
-      const yaw=snapshot?.yaw??p.yaw
+    if (this.queuedThrow) {
+      const range=clamp(this.queuedThrow.range,1,FRAG_RANGE)
+      const yaw=this.queuedThrow.yaw
+      this.queuedThrow=undefined
       const to = along(p,yaw,range)
-      this.grenades.push({ ...copy(p), from: copy(p), to, time: 0, duration: .43 + range * .035 })
+      this.grenades.push({ ...copy(p), from: copy(p), to, time: 0, duration: flightTime(range) })
       p.grenades--
       p.grenadeTimer = .62
       this.event('throw', p, yaw)
     }
     const w = this.weapon
     if (cmd.fire && p.fireTimer <= 0 && p.ammo && !p.reload) {
+      const yaw=cmd.atPress?.shotYaw??p.yaw
       for (let i = 0; i < w.pellets; i++) {
         const spread = w.pellets === 1 ? this.rng.range(-w.spread, w.spread)
           : ((i + this.rng.next()) / w.pellets * 2 - 1) * w.spread
-        this.shoot(p, p.yaw + spread, w.speed, w.damage, true)
+        this.shoot(p, yaw + spread, w.speed, w.damage, true)
         this.shots++
       }
       p.ammo--
       p.fireTimer += w.interval
       p.recoil = .09
-      this.event('shot', p, p.yaw)
+      this.event('shot', p, yaw)
     }
-    if ((!p.ammo || cmd.reload) && p.ammo < w.clip && !p.reload) {
+    if ((!p.ammo || cmd.reload || this.queuedReload) && p.ammo < w.clip && !p.reload) {
       p.reload = w.reload
       this.event('reload', p)
     }
+    this.queuedReload=false
   }
 
   clear(from: Point, to: Point, pad = .05, except?:Cover) {

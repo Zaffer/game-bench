@@ -33,6 +33,9 @@ export const ROLL_TIME = .28
 export const ROLL_COOLDOWN = 1.6
 export const MAX_GRENADES = 3
 export const FRAG_RADIUS = 4.4
+export const FRAG_RANGE = 10
+export const FRAG_DEFAULT = 7
+export const flightTime = (range:number) => .43 + range * .035
 
 export const SUPPORT_KILLS = 7
 export const STRIKE_DELAY = .93

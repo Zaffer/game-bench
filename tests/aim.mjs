@@ -64,6 +64,30 @@ try{
   assert.ok(heading.rifle<-1.05,'Aim remains independent')
   assert.ok(second>6,'Mouse button locks its own grenade')
   assert.ok(Math.abs(roll-Math.PI/2)<.03,'Roll follows the movement held at keydown')
+  await page.waitForTimeout(425)
+  const clicked=await page.evaluate(async()=>{
+    click(0,930,320)
+    move(10,320)
+    await step()
+    return {velocity:game.rounds.at(-1)?.velocity,aim:game.player.yaw}
+  })
+  assert.ok(clicked.velocity?.x>34 && clicked.aim<-1,'First rifle round follows a quick click despite moving the cursor')
+  const remembered=await page.evaluate(async()=>{
+    key('KeyA')
+    key('ArrowRight')
+    await step()
+    key('ArrowRight',false)
+    const rounds=game.shots
+    await step()
+    key('KeyG')
+    key('KeyG',false)
+    await step()
+    key('KeyA',false)
+    return {heading:game.player.yaw,dx:game.grenades.at(-1).to.x-game.player.x,extra:game.shots-rounds}
+  })
+  console.log('Strafe left after firing right',remembered)
+  assert.ok(remembered.dx>6 && remembered.heading>1,'Tap throws along last stick aim while strafing')
+  assert.equal(remembered.extra,0,'Retaining aim does not keep firing')
   const swing=()=>page.evaluate(async()=>{
     const aim=async x=>{
       move(x,320)
