@@ -1,4 +1,5 @@
 import { signal } from './terminal'
+import { target } from './range'
 import { carriage } from './rail'
 import { tent } from './delta'
 import { hull } from './tank'
@@ -184,6 +185,7 @@ export function buildCover(b: Cover, rng: Random, site='relay') {
   const k = new Kit()
   const winter=site==='summit'
   switch (b.kind) {
+    case 'plate': target(k); break
     case 'crate': crate(k); break
     case 'sandbags':
     case 'container':

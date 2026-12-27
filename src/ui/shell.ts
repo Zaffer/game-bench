@@ -26,7 +26,7 @@ type Toggle = 'shake'|'lead'|'assist'|'muted'|'captions'|'rumble'
 interface Callbacks {
   device:()=>Device
   select: (option:number)=>void
-  deploy: (index?:number) => void
+  deploy: (index?:number|'range',weapon?:Loadout) => void
   resume: () => void
   home: () => void
   settings: () => void
@@ -67,6 +67,7 @@ export class Shell {
   private last?: Battle
   private cursor?:Point
   private before:ReturnType<typeof baseline>
+  private previousTime?:number
   private selected: Loadout
   private preview?:Outfit
   screen: Screen = 'home'
@@ -255,11 +256,43 @@ export class Shell {
         ${value('Rate of fire',Math.round(60/w.interval)+' RPM')}
         ${value('Magazine',w.clip+' RDS')}
         ${value('Reload',w.reload+' S')}
-      </dl>${button('equip','check',this.profile.loadout===this.selected?'Equipped':'Equip weapon',true)}`,'Primary weapon',
+      </dl><nav class="choices range-actions">
+        ${button('practice','crosshair','Firing range')}
+        ${button('equip','check',this.profile.loadout===this.selected?'Equipped':'Equip weapon',true)}
+      </nav>`,'Primary weapon',
       `<button class="inspect" data-action="uniforms">${icon('jacket')}Uniforms</button>`)
   }
 
+  private rangePanel(b:Battle) {
+    const r=b.practice!
+    const done=b.state==='won'
+    const time=r.time.toFixed(2)+' s'
+    const best=this.profile.range[b.loadout]
+    const accuracy=Math.round(100*b.hits/Math.max(1,b.shots))+'%'
+    const record=done && r.time<(this.previousTime??Infinity)
+    const summary=`<dl class="summary">
+      <div><dt>Time ${record?'<span class="pb">New best</span>':''}</dt><dd>${time}</dd></div>
+      <div><dt>Best time</dt><dd>${best?best.toFixed(2)+' s':'—'}</dd></div>
+      <div><dt>Targets</dt><dd>${r.status}</dd></div>
+      <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
+    </dl>`
+    this.content.innerHTML=`<section class="panel drill">
+      <small>Firing range &nbsp; / &nbsp; ${b.weapon.name}</small>
+      <h2>${done?'Range clear':'Paused'}</h2>
+      ${done?'':'<p>'+b.level.briefing+'</p>'}
+      ${summary}
+      <nav class="choices">
+        ${done?button('practice','reset','Run again',true):button('resume','play','Resume',true)}
+        ${done?(b.loadout!==this.profile.loadout?button('equip','check','Equip '+b.weapon.name):''):
+          button('controls','controls','Controls')+button('settings','settings','Settings')}
+        ${button('return','armory','Back to Armory')}
+        ${done?button('home','home','Main menu'):''}
+      </nav>
+    </section>`
+  }
+
   private result(battle:Battle) {
+    if(battle.practice) return this.rangePanel(battle)
     const won = battle.state === 'won'
     const next=won && !battle.waves && this.profile.mission+1 < missions.length
     this.last=battle
@@ -273,6 +306,7 @@ export class Shell {
   }
 
   private pausePanel(b:Battle) {
+    if(b.practice) return this.rangePanel(b)
     const {kind}=b.level.assignment
     const text=b.exfil?'Reach the landing pad and hold the ring for '+b.extractionTime+' seconds while the helicopter boards.':b.level.briefing
     const task=b.exfil?'Extract':b.orders.task
@@ -374,6 +408,12 @@ export class Shell {
       this.profile.outfit=key
       this.callbacks.settings()
       this.result(this.last)
+    } else if(name==='practice') {
+      this.previousTime=this.profile.range[this.selected]
+      this.callbacks.deploy('range',this.selected)
+    } else if(name==='return') {
+      this.callbacks.home()
+      this.show('armory')
     } else if (name.startsWith('pick-')) this.callbacks.select(Number(name.slice(5)))
     else if (name === 'deploy') this.callbacks.deploy(this.retry)
     else if (name==='ease') {
@@ -408,7 +448,7 @@ export class Shell {
       if(name==='issue' && this.preview && available(this.preview,progress(this.profile))) this.profile.outfit=this.preview
       this.profile.loadout = this.selected
       this.callbacks.settings()
-      this.show('home')
+      this.callbacks.home()
     } else if (name.startsWith('gun-')) {
       this.selected = name.slice(4) as Loadout
       this.armoryPanel()

@@ -33,6 +33,7 @@ export class Hud {
         <div>${icon('health')}<b data-field="hp"></b></div>
         <div class="segments"><div data-field="hpBar"></div></div>
       </div>
+      <div class="personal-time plate"><small>Best time</small><b data-field="bestTime"></b></div>
       <div class="mag plate">
         <div class="gun">${icon('armory')}<small data-field="name"></small></div>
         <div><b data-field="ammo"></b><span data-field="clip"></span></div>
@@ -51,6 +52,10 @@ export class Hud {
     const invalidate=new ResizeObserver(()=>{this.bounds=undefined})
     invalidate.observe(el)
     for (const panel of el.children) invalidate.observe(panel)
+  }
+
+  rangeRecord(best?:number) {
+    this.fields.get('bestTime')!.textContent=best ? best.toFixed(2)+' s' : '—'
   }
 
   teach(b:Battle) {
@@ -164,13 +169,16 @@ export class Hud {
       if (node.textContent !== String(value)) node.textContent = String(value)
     }
     const bar = (key:string,n:number) => this.fields.get(key)!.style.transform = 'scaleX('+n+')'
+    const range=b.practice
+    this.el.classList.toggle('practice',!!range)
     text('mission',b.level.name)
     if(b.elapsed===0) {
       this.lesson=''
       this.lessonUntil=0
     }
     const disarmed=b.train?.guns[1].car.kind==='wreck'
-    const lesson=b.elapsed<this.lessonUntil && !b.exfil && !disarmed ? this.lesson : ''
+    const lesson=range&&!b.shots?b.level.briefing:
+      b.elapsed<this.lessonUntil && !b.exfil && !disarmed ? this.lesson : ''
     this.fields.get('comms')!.hidden=!caption && !lesson
     text('source',caption?'HQ':'Tip')
     text('caption',caption || lesson)
@@ -184,8 +192,8 @@ export class Hud {
       boss.hidden=false
       bar('armor',t.hp/t.maxHp)
     } else boss.hidden=true
-    text('score',scoreText(b.score))
-    text('timer',timeText(b.elapsed))
+    text('score',range?range.time.toFixed(2)+' s':scoreText(b.score))
+    text('timer',range?'Time':timeText(b.elapsed))
     text('combo',b.chain>1 ? '×'+b.chain+' streak' : '')
     text('hp',p.hp)
     bar('hpBar',p.hp/p.maxHp)
@@ -203,7 +211,7 @@ export class Hud {
     this.fields.get('strike')!.classList.toggle('ready',charged)
     text('ready',charged?(mob?'Strike':'Airstrike ready'):b.support+'/'+b.kit.requiredKills)
     bar('charge',b.support/b.kit.requiredKills)
-    this.fields.get('tips')!.hidden = mob || b.elapsed > 7
-    this.plot(b)
+    this.fields.get('tips')!.hidden = mob || !!range || b.elapsed > 7
+    if(!range) this.plot(b)
   }
 }

@@ -228,3 +228,27 @@ kbd { font:500 .64em/1 var(--mono); }
   #hud .points { left:62%; }
   .brief { padding:.55em .431em; }
 }
+#hud.practice .map canvas, #hud.practice .vitals,
+#hud.practice [data-trigger=grenade], #hud.practice [data-trigger=strike] {display:none;}
+#hud:not(.practice) .personal-time {display:none;}
+.personal-time { bottom:0; left:0; min-width:8.47em; }
+.personal-time small { color:#ffb24b; }
+.personal-time b { display:block; font:500 1.18em/1.62 var(--mono); }
+#hud.practice:not([data-device=touch]) .supplies { left:9.86em; bottom:0; }
+#hud.practice .comms {
+  top:auto;
+  bottom:15%;
+  width:max-content;
+  max-width:48%;
+  left:50%;
+  transform:translateX(-50%);
+}
+#hud.practice .points { left:50%; white-space:nowrap; }
+@media(max-width:595px) {
+  #hud.practice .points { left:61%; }
+  #hud.practice .comms { top:14%; bottom:auto; max-width:76%; }
+  .personal-time { min-width:7em; }
+}
+@media (max-height:545px) and (orientation:landscape) {
+  #hud.practice .comms { top:14%; bottom:auto; font-size:.86em; max-width:67%; }
+}

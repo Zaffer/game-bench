@@ -98,6 +98,12 @@ export class World {
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {
       mesh.visible=b.hp>0
+      if(b.kind==='plate' && battle.practice) {
+        const {lift}=battle.practice.targets.get(b)!
+        mesh.visible=lift>0
+        mesh.position.set(b.x,0,b.z)
+        mesh.rotation.x=-(1-lift)*1.425
+      }
       const vehicle=this.stock.get(mesh)
       if(vehicle && battle.train) {
         vehicle.skin.track(p)

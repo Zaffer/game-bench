@@ -468,6 +468,11 @@ export class Battle {
       r.x += dx * Math.min(1, time)
       r.z += dz * Math.min(1, time)
       r.life -= STEP
+      if(this.practice && !target && (r.z<=-7.481 || r.z>=8 || Math.abs(r.x)>=10)) {
+        // Stop misses at the timber backstop and the side barriers.
+        this.event('spark',r,Math.atan2(dx,dz))
+        r.life=0
+      }
       if (target) {
         const yaw = Math.atan2(dx, dz)
         // The reticle confirms direct hits by the operator only. A piercing

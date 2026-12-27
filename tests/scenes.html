@@ -19,6 +19,7 @@ import { Input } from '../src/input'
 import { Battle } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
 import { operations } from '../src/game/level'
+import { rangeSite } from '../src/game/range'
 const hud=new Hud(document.querySelector('#hud'))
 const input=new Input(document.querySelector('#game'),{})
 const high=location.search.includes('high')
@@ -26,7 +27,7 @@ const quality={pixelRatio:1,msaa:high,shadows:high?2048:0}
 let stage
 await document.fonts.ready
 window.scene=async(id,index)=>{
-  const level=operations[index]()
+  const level=id==='practice'?rangeSite():operations[index]()
   const b=new Battle(level)
   const outfit=id.startsWith('gear')?id.slice(4):'dune'
   hud.update(b,input)

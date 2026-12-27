@@ -62,7 +62,7 @@ export class Stage {
   private wingman?: Wingman
   private strike = new StrikeView()
   private airlift = new Airlift()
-  get departing() { return this.battle.state==='won' }
+  get departing() { return this.battle.state==='won' && !this.battle.practice }
   get departed() { return this.airlift.departed }
   private markers = new Markers()
   private decals?: FieldShadows
@@ -184,6 +184,7 @@ export class Stage {
 
   private frameView() {
     this.scale = Math.min(this.width / 18, this.height / 16)*(1-.226*this.wide)
+    if(this.battle.practice) this.scale=Math.min(this.width/21.51,this.height/18.22)
     const halfW = this.width * .5 / this.scale, halfH = this.height * .5 / this.scale
     Object.assign(this.camera,{left: -halfW, right: halfW, top: halfH, bottom: -halfH})
     this.camera.updateProjectionMatrix()
@@ -269,6 +270,7 @@ export class Stage {
     }
     c.x = damp(c.x, p.x + this.focus.x, 8, dt)
     c.z = damp(c.z, p.z - .8 + this.focus.z*(1-this.wide*.65)-this.wide*1.74, 8, dt)
+    if(this.battle.practice) c.x=c.z=0
     this.camera.position.set(c.x, 45 * SIN, c.z + 45 * COS)
     this.camera.lookAt(c.x,0,c.z)
     this.fx.step(this.battle,dt)

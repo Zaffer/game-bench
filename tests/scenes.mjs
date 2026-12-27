@@ -16,7 +16,7 @@ try {
   })
   await page.goto(url+'tests/scenes.html'+(process.env.HIGH?'?high':''))
   const args=process.argv.slice(2)
-  const fixtures=['jet-'+SURVIVAL,'fall290-'+SURVIVAL,'fall590-'+SURVIVAL,
+  const fixtures=['practice-0','jet-'+SURVIVAL,'fall290-'+SURVIVAL,'fall590-'+SURVIVAL,
     'supply-'+SURVIVAL,'supply-3','tank-3','rear-3','uplink-1','river-4','rescue-4','boarding-4',
     'train-5','engine-5','damage-5','palm-0','threat-0','cursor-0',...operations.map((_,i)=>'exfil-'+i)]
   for(const spec of args.length?args:fixtures){

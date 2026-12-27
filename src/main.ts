@@ -10,6 +10,8 @@ import { Input } from './input'
 import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
 import { operations, SURVIVAL } from './game/level'
+import { rangeSite } from './game/range'
+import type { Loadout } from './game/equipment'
 import type { Showcase } from './view/showcase'
 import type { Stage } from './view/stage'
 import type { Overlay } from './ui/overlay'
@@ -83,10 +85,12 @@ async function reconnect() {
   }
 }
 
-async function prepare(index=profile.mission) {
+const site=(index:number|'range')=>index==='range'?rangeSite():operations[index]()
+
+async function prepare(index:number|'range'=profile.mission, weapon=profile.loadout) {
   const [{Stage,chooseQuality}] = await graphics
   preset=profile.graphics
-  battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
+  battle = new Battle(site(index),weapon,Math.floor(Math.random()*1e9),profile.mode)
   stage = new Stage(canvas,battle,await chooseQuality(preset),profile.outfit)
   try {
     await stage.init()
@@ -121,11 +125,11 @@ function restoreCanvas() {
   stage.resize()
 }
 
-async function deploy(index=profile.mission) {
+async function deploy(index:number|'range'=profile.mission,weapon:Loadout=profile.loadout) {
   audio.stopRadio()
   field.classList.remove('airborne')
   radio=new Radio()
-  if (index!==SURVIVAL) profile.mission=index
+  if (index!=='range' && index!==SURVIVAL) profile.mission=index
   const id = ++session
   shell.show('loading')
   await boot
@@ -138,7 +142,7 @@ async function deploy(index=profile.mission) {
       await stage.renderer.dispose()
     }
     replaceCanvas()
-    await prepare(index).catch(failed)
+    await prepare(index,weapon).catch(failed)
   }
   if (!ready) {
     shell.show('error')
@@ -146,8 +150,8 @@ async function deploy(index=profile.mission) {
   }
   restoreCanvas()
   const [, {Overlay}] = await graphics
-  if (!changed && (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || stage.outfit!==profile.outfit || battle.level.id!==operations[index]().id)) {
-    battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
+  if (!changed && (overlay || battle.mode!==profile.mode || battle.loadout !== weapon || stage.outfit!==profile.outfit || battle.level.id!==site(index).id)) {
+    battle = new Battle(site(index),weapon,Math.floor(Math.random()*1e9),profile.mode)
     stage.restart(battle,profile.outfit)
   }
   settings()
@@ -156,6 +160,7 @@ async function deploy(index=profile.mission) {
   input.pointer = {x:innerWidth/2,y:innerHeight*.273}
   stage.resize()
   stage.render(0)
+  if(battle.practice) hud.rangeRecord(profile.range[weapon])
   hud.update(battle,input)
   overlay.draw(0)
   accumulator = 0
@@ -265,12 +270,12 @@ function frame(now:number) {
     input.reset()
     recordRun(profile,battle)
     saveProfile(profile)
-    if(battle.state==='won') {
+    if(battle.state==='won' && !battle.practice) {
       field.classList.add('airborne')
       audio.hover(1.26)
     } else {
       audio.update('end')
-      shell.show('lost',battle)
+      shell.show(battle.state,battle)
     }
   }
 }

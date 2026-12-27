@@ -798,3 +798,57 @@ h1:has(.printed) span { opacity: 0; }
   .result .summary { margin-top:.5em; }
   .result .result-mode { font-size:.72em; }
 }
+
+/* Weapon trials and the firing line */
+.choices.range-actions { display:grid; grid-template-columns:1fr 1fr; }
+.range-actions .choice { letter-spacing:.066em; }
+.range-actions .choice:first-child svg { color:#ffbb63; }
+.drill .summary { margin-top:1.18em; }
+.drill .summary dt { display:flex; justify-content:space-between; align-items:baseline; }
+.drill .summary dd { font:500 1.13em var(--mono); margin-top:.32em; }
+.drill .pb { letter-spacing:.026em; }
+@media (max-width:536px) {
+  .range-actions .choice { padding:0 .79em; font-size:16px; gap:.51em; }
+  .range-actions .choice i { display:none; }
+  .drill { padding:1em; --gutter:7px; --btn:44px; }
+}
+@media (max-width:390px) {
+  .range-actions .choice { font-size:14px; padding:0 .62em; }
+  .drill .summary dt { letter-spacing:.05em; }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  [data-view=armory] .range-actions { margin:0; grid-template-columns:1fr; gap:.34em; }
+  [data-view=armory] .range-actions .choice { font-size:.838em; height:2.27em; }
+  .drill { width:min(770px,100%); display:grid; grid-template-columns:1fr 1fr; column-gap:1.32em; padding:1em; }
+  .drill .choices { margin:0; grid-column:2; grid-row:1 / 5; align-self:center; }
+  .drill .summary { margin-top:.62em; }
+}
+@media (max-width:536px) and (max-height:671px) and (orientation:portrait) {
+  [data-view=armory] .tabs button { font-size:.776em; }
+  [data-view=armory] .panel header { margin-bottom:.62em; }
+  .weapon-label { margin:.67em 0; gap:.419em; }
+  .stats>div { padding:.49em .55em; }
+  .choices.range-actions { margin-top:.63em; --btn:43px; gap:.412em; }
+}
+@media (max-height:354px) and (orientation:landscape) {
+  [data-view=armory] .panel { padding:.575em; gap:.34em .66em; }
+  [data-view=armory] .weapon-model { height:31dvh; }
+  [data-view=armory] .stats>div { padding:.32em; }
+  .range-actions .choice { padding:0 .73em; gap:.51em; }
+}
+@media (max-height:630px) {
+  .drill { padding:.818em; --gutter:6px; }
+  .drill h2 { font-size:1.96em; }
+  .drill .summary { margin-top:.61em; gap:.42em; }
+  .drill .summary div { padding:.55em .64em; }
+  .drill p { margin-top:.65em; line-height:1.21; }
+}
+@media (max-height:355px) {
+  .drill { font-size:16px; padding:.664em; }
+  .drill h2 { font-size:1.94em; }
+  .drill .summary div { padding:.48em .56em; }
+  .drill .summary dd { margin-top:.209em; }
+}
+@media(max-width:369px) {
+  .range-actions .choice { letter-spacing:.032em; }
+}

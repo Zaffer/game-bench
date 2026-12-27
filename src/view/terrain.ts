@@ -1,4 +1,5 @@
 import { paintTerminal, freight } from './terminal'
+import { paintRange, firingLine } from './range'
 import { jungle, earth } from './delta'
 import { hull, paintDeck } from './deck'
 import { paintSummit, ridgeline } from './summit'
@@ -40,7 +41,9 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(-1,-1,2,2)
     c.restore()
   }
-  if(level.id==='terminal') {
+  if(level.id==='range') {
+    paintRange(c)
+  } else if(level.id==='terminal') {
     paintTerminal(c,level)
   } else if(level.id==='delta') {
     earth(c)
@@ -136,6 +139,7 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.restore()
   }
   // Landing pad
+  if(level.id!=='range') {
   c.save()
   c.translate(level.extract.x,level.extract.z)
   c.fillStyle = '#5146448e'
@@ -149,6 +153,7 @@ export function surface(level: Level, fixed: Mesh[]) {
   for (const side of [-1,1]) c.fillRect(side * 1.115 - .247,-1.742,.494,3.484)
   c.fillRect(-1.25,-.242,2.5,.484)
   c.restore()
+  }
   // Dirt over the pavement and gravel exposed by wind
   for (let i = 0; !port && !winter && level.id!=='terminal' && i < 33000; i++) {
     const x = spot(), z = spot()
@@ -156,6 +161,7 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(x,z,rng.range(.022,.25),rng.range(.027,.097))
   }
   for (const b of level.cover) {
+    if(b.kind==='plate') continue
     if (b.kind==='carrier'||b.kind==='tank'||b.kind==='engine'||b.kind==='railgun') continue
     patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port||winter||level.id==='terminal'?'#12182ca1':'#572a1c86')
     patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port||winter||level.id==='terminal'?'#0b1835af':'#38241db6')
@@ -220,6 +226,7 @@ export function dressing(level: Level) {
     freight(k,level,rng)
     return k.build()
   }
+  if(level.id==='range') firingLine(k)
   if(level.id==='delta') {
     jungle(k,level,rng)
     return k.build()
@@ -237,7 +244,7 @@ export function dressing(level: Level) {
   }
   for (let i = 0; i < 170; i++) {
     const x = rng.range(-w-5,w+5), z = rng.range(-d-5,d+5)
-    if (Math.abs(x)<4.56 && (z > 4 || z < -15)) continue
+    if (level.id==='range' ? (Math.abs(x)<w+1 && Math.abs(z)<d+1) : Math.abs(x)<4.56 && (z > 4 || z < -15)) continue
     k.transform([x,0,z],[0,rng.range(-.6,.6),0], () => {
       if (rng.next() < .51) grass(k, rng, rng.range(.18,.51))
       for (let j = 0; j < 5; j++) {
