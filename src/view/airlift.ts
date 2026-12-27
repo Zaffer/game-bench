@@ -2,6 +2,8 @@ import {
   CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three/webgpu'
 import type { Battle } from '../game/battle'
+import type { Level } from '../game/level'
+import { TILT } from './projection'
 import { clamp, TAU } from '../game/math'
 import { Kit } from './geometry'
 
@@ -15,7 +17,7 @@ const rubber = 0x111720
 const amber = 0xffa71b
 const white = 0xf2e8bc
 
-function fuselage() {
+export function fuselage() {
   const k = new Kit()
   // Main cabin, windscreen, cheek windows and radar chin.
   k.transform([0,1.336,0],[Math.PI/2,0,0],()=>{
@@ -136,12 +138,41 @@ function shadow() {
     new MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.78}))
 }
 
+// Project the nearest wheel behind the far edge of the combat area, even
+// when the pad sits unusually far south of the perimeter. A low helicopter
+// can hide a squad firing directly into the extraction circle.
+export function approach(level:Level,t:number) {
+  const aim=level.extract
+  const distance=(1-clamp(t/3.25,0,1))**2
+  const hover=(aim.z+level.depth/2+3.56-1.86)*Math.tan(TILT)
+  return {
+    distance,
+    x:aim.x+1.14-27*distance,
+    z:aim.z-1.86-4*distance,
+    y:hover+distance*6.73+.159*Math.sin(t*2.72),
+    pitch:Math.sin(t*1.749)*.035-.11*Math.sin(distance*Math.PI),
+    yaw:1.376+.14*distance,
+    bank:Math.sin(t*1.6)*.028+.134*distance,
+  }
+}
+
+function winch() {
+  const kit=new Kit()
+  kit.drum(0,-.495,0,.037,.99,nearBlack,6)
+  kit.drum(0,-.967,0,.069,.061,amber,6)
+  kit.drum(0,-.931,0,.061,.014,nearBlack,6)
+  const cable=new Mesh(kit.build(),new MeshLambertMaterial({vertexColors:true}))
+  cable.position.set(-1.407,.7,-.886)
+  return cable
+}
+
 export class Airlift {
   readonly root = new Group()
   private body = new Group()
   private main = rotor(5.34)
   private tail = rotor(.798)
   private shade = shadow()
+  private cable = winch()
   private beacon = new MeshBasicMaterial({color:0xff301b})
   private arrival = 0
   private spin = 0
@@ -155,7 +186,7 @@ export class Airlift {
     const k = new Kit()
     k.drum(0,3.721,-7.094,.105,.132,0xffffff)
     k.drum(.714,2.647,-1.484,.105,.132,0xffffff)
-    this.body.add(craft,this.main,this.tail,new Mesh(k.build(),this.beacon))
+    this.body.add(craft,this.main,this.tail,this.cable,new Mesh(k.build(),this.beacon))
     this.root.add(this.body,this.shade)
   }
 
@@ -168,18 +199,17 @@ export class Airlift {
     this.root.visible = true
     this.arrival += dt
     const t = this.arrival
-    const aim = b.level.extract
-    const distance = (1-clamp(t/3.25,0,1))**2
-    const x = aim.x + .62 - 27 * distance
-    const z = aim.z - 2.41 - 4 * distance
-    const y = 1.36 + distance*6.73 + .159*Math.sin(t*2.72)
+    const {x,y,z,pitch,yaw,bank,distance}=approach(b.level,t)
     this.body.position.set(x,y,z)
-    this.body.rotation.set(Math.sin(t*1.749)*.035-.11*Math.sin(distance*Math.PI),
-      1.376 + .14*distance,Math.sin(t*1.6)*.028+.134*distance,'YXZ')
+    this.body.rotation.set(pitch,yaw,bank,'YXZ')
+    const lower=clamp((t-2.14)/1.2,0,1)
+    this.cable.visible=lower>0
+    this.cable.scale.y=(y+.323)*lower
+    this.cable.rotation.z=.051*Math.sin(t*2.27)-bank
     this.spin = (this.spin + dt*12.83) % TAU
     this.main.rotation.y = this.spin
     this.tail.rotation.y = this.spin*2
-    this.shade.position.set(x+y*.421,.029,z+y*.37)
+    this.shade.position.set(x+y*.18,.029,z+y*.16)
     this.shade.rotation.y = this.body.rotation.y
     this.shade.material.opacity = (1-distance)*.713
     this.beacon.color.setHex(t%.94<.176 ? 0xffe392 : 0xed3024)

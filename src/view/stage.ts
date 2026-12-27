@@ -4,7 +4,7 @@ import {
   Scene, UnsignedByteType, WebGPURenderer,
 } from 'three/webgpu'
 import type { Point } from '../game/math'
-import { clamp, damp, Random } from '../game/math'
+import { clamp, damp, distance, Random } from '../game/math'
 import type { Battle, Enemy } from '../game/battle'
 import { release, World } from './world'
 import { makeTrooper } from './troops'
@@ -13,10 +13,9 @@ import { Airlift } from './airlift'
 import { Markers } from './markers'
 import { FieldShadows } from './shadows'
 import { Effects } from './effects'
+import { TILT, FIRE_HEIGHT } from './projection'
 
-export const TILT = Math.PI * .307
 const SIN = Math.sin(TILT), COS = Math.cos(TILT)
-export const FIRE_HEIGHT = 1.35
 type Model = ReturnType<typeof makeTrooper>
 
 export interface Quality {
@@ -54,6 +53,7 @@ export class Stage {
   private center: Point
   private focus: Point = {x: 0, z: -1}
   private rng = new Random(685)
+  private wide = 0
   scale = 1
   width = 1
   height = 1
@@ -140,7 +140,11 @@ export class Stage {
     const maxRatio = Math.sqrt(limit / (this.width * this.height))
     this.renderer.setPixelRatio(Math.min(maxRatio,this.quality.pixelRatio))
     this.renderer.setSize(this.width,this.height,false)
-    this.scale = Math.min(this.width / 18, this.height / 16)
+    this.frameView()
+  }
+
+  private frameView() {
+    this.scale = Math.min(this.width / 18, this.height / 16)*(1-.226*this.wide)
     const halfW = this.width * .5 / this.scale, halfH = this.height * .5 / this.scale
     Object.assign(this.camera,{left: -halfW, right: halfW, top: halfH, bottom: -halfH})
     this.camera.updateProjectionMatrix()
@@ -215,14 +219,24 @@ export class Stage {
     this.scene.add(this.operator.root)
     this.center = { x:battle.player.x, z:battle.player.z-1 }
     this.focus = { x:0,z:-1 }
+    this.wide = 0
+    this.frameView()
     this.render(0)
   }
 
   render(dt: number) {
     const p = this.battle.player
     const c = this.center
+    // Widen the view on approach so defenders and the arriving transport
+    // stay in frame. Leave the normal field of view alone during the raid.
+    const approach = this.battle.exfil ? clamp((12-distance(p,this.battle.level.extract))/7,0,1):0
+    if (this.wide!==approach) {
+      this.wide=damp(this.wide,approach,4.21,dt)
+      if(Math.abs(this.wide-approach)<.001) this.wide=approach
+      this.frameView()
+    }
     c.x = damp(c.x, p.x + this.focus.x, 8, dt)
-    c.z = damp(c.z, p.z - .8 + this.focus.z, 8, dt)
+    c.z = damp(c.z, p.z - .8 + this.focus.z*(1-this.wide*.65)-this.wide*1.74, 8, dt)
     this.camera.position.set(c.x, 45 * SIN, c.z + 45 * COS)
     this.camera.lookAt(c.x,0,c.z)
     this.fx.step(this.battle,dt)

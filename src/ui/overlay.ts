@@ -6,7 +6,7 @@ import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
 import type { Point, Rect } from '../game/math'
 import type { Input } from '../input'
-import { FIRE_HEIGHT, TILT } from '../view/stage'
+import { FIRE_HEIGHT, TILT } from '../view/projection'
 import type { Stage } from '../view/stage'
 
 const white = '#fff7df', orange = '#ff8a23', gold = '#ffd349'
