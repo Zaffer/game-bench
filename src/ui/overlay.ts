@@ -37,7 +37,7 @@ export class Overlay {
   }
 
   event(e: BattleEvent) {
-    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured') {
+    if (e.type === 'kill' || e.type === 'medkit' || e.type === 'resupply' || e.type === 'relay' || e.type === 'captured' || e.type==='barricade') {
       this.floating.push({...e,age:0,life:.91})
     }
     if (e.type === 'kill' || e.type === 'blood') {

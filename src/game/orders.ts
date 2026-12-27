@@ -6,6 +6,7 @@ import type { Point } from './math'
 export type Assignment =
   | { kind:'raid' }
   | { kind:'capture'; stations:Point[] }
+  | { kind:'escort'; destination:number }
 
 export interface Waypoint extends Point {
   id:string
@@ -80,8 +81,68 @@ class Capture implements Orders {
   }
 }
 
+export const CONVOY_RANGE = 5.49
+export const CONVOY_SPEED = 1.96
+
+export class Escort implements Orders {
+  readonly truck: Cover
+  readonly gates: Cover[]
+  private start: number
+  private wave = 3.9
+  private routedAt: number
+  private blocked?: Cover
+  moving = false
+  travel = 0
+
+  constructor(level:Level,private destination:number) {
+    this.truck=level.cover.find(b=>b.kind==='carrier')!
+    this.gates=level.cover.filter(b=>b.kind==='gate')
+    this.start=this.routedAt=this.truck.z
+  }
+
+  get cleared() { return this.truck.z<=this.destination }
+  get task() {
+    if (this.blocked) return 'Destroy barricade'
+    return this.moving?'Escort truck':'Rejoin truck'
+  }
+
+  get status() { return Math.floor(this.travel*100)+'%' }
+  get markers() {
+    if (this.cleared) return []
+    const truck=this.truck
+    const zone:Waypoint={x:truck.x,z:truck.z,id:'T',height:4.26,radius:CONVOY_RANGE,progress:this.travel}
+    const gate=this.blocked
+    if(!gate) return [zone]
+    return [zone,{x:gate.x,z:gate.z,id:'!',height:2.77,progress:gate.hp/gate.maxHp}]
+  }
+
+  advance(b:Battle,dt:number) {
+    const truck=this.truck
+    this.blocked=this.gates.find(g=>g.hp>0 && truck.z>g.z && truck.z-g.z < 5.84)
+    this.moving=!this.blocked && distance(truck,b.player)<CONVOY_RANGE
+    if (this.moving) {
+      truck.z=Math.max(truck.z-CONVOY_SPEED*dt,this.destination)
+      this.travel=(this.start-truck.z)/(this.start-this.destination)
+      if (this.routedAt-truck.z>.47 || this.cleared) {
+        b.refreshRoutes()
+        this.routedAt=truck.z
+      }
+      if (this.cleared) {
+        this.moving=false
+        b.award(2000)
+      }
+    }
+    this.wave-=dt
+    if(this.wave<=0) {
+      this.wave=4.675
+      b.reinforce(['rusher','rifle','rifle','rusher'])
+    }
+  }
+}
+
 export function assign(level:Level):Orders {
   switch(level.assignment.kind) {
+    case 'escort': return new Escort(level,level.assignment.destination)
     case 'raid': return new Sabotage(level)
     case 'capture': return new Capture(level.assignment.stations)
   }

@@ -8,6 +8,7 @@ import type { Loadout } from '../src/game/equipment'
 import { operations, outpost } from '../src/game/level'
 import { along, angle, distance, Random } from '../src/game/math'
 import type { Point } from '../src/game/math'
+import { Escort } from '../src/game/orders'
 import { Navigation } from '../src/game/navigation'
 
 export const habits = {
@@ -37,7 +38,10 @@ export class Pilot {
     if (this.reaction>0) return this.cmd
     this.reaction = skill.reaction * this.rng.range(.7,1.3)
     const objectives=b.level.assignment.kind==='raid'?b.remaining:b.orders.markers
-    const target = objectives[this.order] ?? objectives[0] ?? b.level.extract
+    const escort=b.orders instanceof Escort && !b.exfil ? b.orders : null
+    const gate=escort?.gates.find(g=>g.hp>0 && distance(p,g)<10.4)
+    const target=escort ? {x:3.1,z:escort.truck.z-2.93} :
+      objectives[this.order] ?? objectives[0] ?? b.level.extract
     if (!this.target || distance(this.target,target)>.67) {
       this.nav.invalidate()
       this.nav.update(target)
@@ -51,7 +55,7 @@ export class Pilot {
     const nearby = b.enemies.filter(e=>e.hp>0 && distance(p,e)<10.3 && b.clear(p,e))
       .sort((a,c)=>distance(p,a)-distance(p,c))
     const close = nearby[0]
-    const hasTarget = close || relay
+    const hasTarget = close || relay || gate
     const path = this.nav.steer(p,p.radius,target)
     const repair = b.supplies.filter(s=>s.kind==='medkit' && distance(s,p)<5.5 && b.clear(p,s,p.radius))[0]
     const holding = b.level.assignment.kind==='capture' && dist<3.28 && !b.exfil
@@ -70,15 +74,20 @@ export class Pilot {
       const heading=angle(p,offset)
       cmd.move={x:Math.sin(heading)*skill.pace,z:Math.cos(heading)*skill.pace}
     }
+    if(escort && skill.focus && close && !gate && dist<3.6){
+      const offset={x:3.3+Math.sin(b.elapsed*2.92),z:target.z+Math.cos(b.elapsed*2.92)*1.24}
+      const theta=angle(p,offset)
+      cmd.move={x:Math.sin(theta)*skill.pace,z:Math.cos(theta)*skill.pace}
+    }
     if (hasTarget) {
-      const enemy = close && (!relay || distance(p,close) < 6) ? close : target
+      const enemy = close && ((!relay&&!gate) || distance(p,close) < 6) ? close : gate ? {x:2,z:gate.z} : target
       const range = distance(p,enemy)
       const yaw = angle(p,enemy)+this.rng.range(-skill.error,skill.error)
       cmd.target = along(p,yaw,range)
       cmd.fire = true
-      cmd.strike = skill.focus && b.support>=SUPPORT_KILLS && (!!relay || nearby.length>2)
+      cmd.strike = skill.focus && b.support>=SUPPORT_KILLS && (!!relay || !!gate || nearby.length>2)
       if (skill.grenade && p.grenades && !p.grenadeTimer) {
-        cmd.grenade = !!relay || nearby.filter(e=>distance(e,enemy)<2.9).length>=3
+        cmd.grenade = !!relay || !!gate || nearby.filter(e=>distance(e,enemy)<2.9).length>=3
       }
       const danger = b.rounds.some(r=>!r.friendly && distance(r,p)<2.1)
       cmd.roll = !p.rollCooldown && danger && this.rng.next()<skill.dodge && !relay && dist>4
@@ -98,7 +107,7 @@ export function trial(loadout:Loadout,habit:Habit,seed:number,create=outpost,mod
     cmd.grenade = false
     cmd.roll = false
     cmd.reload = false
-    if (b.events.some(e=>e.type==='relay'||e.type==='captured')) resolved++
+    if (b.events.some(e=>e.type==='relay'||e.type==='captured'||e.type==='barricade')) resolved++
     b.events.length = 0
   }
   return {result:b.state,time:b.elapsed,hp:b.player.hp,kills:b.kills,relays:resolved,accuracy:b.hits/Math.max(1,b.shots)}

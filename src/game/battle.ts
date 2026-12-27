@@ -66,7 +66,7 @@ export type Supply = 'medkit' | 'frag'
 export interface Pickup extends Point { kind: Supply; time: number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
-  | 'online' | 'captured' | 'extract'
+  | 'online' | 'barricade' | 'captured' | 'extract'
   | 'relay' | 'won' | 'lost' | 'throw' | 'warning' | 'strike' | 'ready'
 export interface BattleEvent extends Point {
   type: EventType
@@ -144,6 +144,13 @@ export class Battle {
     const old = this.score
     this.points += points
     return this.score - old
+  }
+
+  get targets() { return this.level.cover.filter(b=>b.hp>0 && (b.kind==='relay' || b.kind==='gate')) }
+
+  refreshRoutes() {
+    this.nav.invalidate()
+    this.repath=0
   }
 
   get remaining() { return this.relays.filter(b => b.hp > 0) }
@@ -387,7 +394,7 @@ export class Battle {
         const yaw = Math.atan2(dx, dz)
         if ('kind' in target) {
           this.event('spark', r, yaw)
-          if (r.friendly || target.kind !== 'relay') this.damageCover(target, r.damage, r.friendly)
+          if (r.friendly || (target.kind !== 'relay' && target.kind !== 'gate')) this.damageCover(target, r.damage, r.friendly)
           if (r.friendly && target.maxHp < Infinity && !r.pierced?.length) this.hits++
         } else if ('role' in target) {
           if (!r.pierced?.length) this.hits++
@@ -448,10 +455,14 @@ export class Battle {
     b.hp -= damage
     b.flash = .09
     if (b.hp > 0) return
-    this.nav.invalidate()
-    this.repath = 0
+    this.refreshRoutes()
     if (b.kind === 'barrel') this.explode(b, 4, 180, false)
-    else if (b.kind === 'relay') {
+    else if (b.kind==='gate') {
+      this.event('barricade',b,0,this.award(750))
+      this.explode(b,3.3,139,true)
+      this.drop({x:b.x+3.15,z:b.z},'medkit')
+      this.drop({x:b.x-3.15,z:b.z},'frag')
+    } else if (b.kind === 'relay') {
       this.event('relay',b,0,this.award(1000))
       this.explode(b, 3.5, 140, true)
       this.drop(b, 'medkit')

@@ -1,7 +1,7 @@
 import type { Assignment } from './orders'
 import type { Point, Rect } from './math'
 
-export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast'
+export type CoverKind = 'sandbags' | 'crate' | 'barrel' | 'container' | 'hut' | 'rock' | 'relay' | 'truck' | 'palm' | 'mast' | 'carrier' | 'gate'
 export interface Cover extends Rect {
   kind: CoverKind
   hp: number
@@ -189,4 +189,57 @@ export function harbor(): Level {
   }
 }
 
-export const operations = [outpost,harbor]
+export function canyon(): Level {
+  const {cover,guards,add,guard,crate,drum,wall}=layout()
+  const rocks=(x:number,z:number,w=4.25,d=4.4)=>add('rock',x,z,w,d)
+  add('carrier',0,25,2.95,5.27)
+  for (const s of [-1,1]) {
+    rocks(s*10.7,29.7,6,5.43)
+    rocks(s*14,16.7,4.88,6.1)
+    rocks(s*14.4,-4.6,5.43,3.91)
+    rocks(s*12.81,-21.2,5.37,4.51)
+    wall(s*7.1,21)
+    crate(s*7.86,22.46)
+    guard('rifle',s*5.56,18.78)
+    guard('rusher',s*9.1,16.52)
+    guard('rifle',s*10,-17.7)
+  }
+  // Ram barriers. Either can be taken out before the armored van gets there.
+  for (const z of [10,-10]) {
+    add('gate',0,z,6.74,1.17,430)
+    wall(-6.42,z,3.11,.91)
+    wall(6.42,z,3.11,.91)
+    drum(-4,z+1.31)
+    drum(3.76,z-.92)
+    crate(6.66,z+1.41)
+    crate(-6.66,z-1.44)
+    add('hut',z>0?-11.94:11.94,z-1.43,5.6,4.3)
+    guard('heavy',0,z-1.77)
+    guard('rifle',4.13,z-2.67)
+    guard('rifle',-4.2,z+3.64)
+    guard('sniper',z>0?10:-10,z-2.41)
+  }
+  add('truck',-7.12,1.07,2.73,5.21)
+  rocks(8.96,.21,5.59,6.4)
+  crate(5.32,-1.83)
+  drum(-5.24,1.28)
+  rocks(-8.517,-23.71,2.76,3.66)
+  add('container',6.57,-21.73,2.64,6.05)
+  wall(-1.54,-31.27)
+  crate(-4.95,-30.91)
+  crate(5.31,-29.64)
+  guard('heavy',-5.99,-25.33)
+  guard('rusher',7.32,-27.31)
+  guard('rifle',3.9,-30.19)
+  guard('rusher',-3.4,3.27)
+  guard('rusher',3.2,2.049)
+  guard('sniper',-2.1,-4.16)
+  return {
+    id:'canyon',name:'Copper Run',
+    assignment:{kind:'escort',destination:-20},
+    briefing:'Stay in the convoy ring to keep the truck moving. Shoot through both barricades and reach the airlift.',
+    width:34,depth:68,start:{x:3.46,z:26.73},extract:{x:0,z:-27.516},cover,guards,
+  }
+}
+
+export const operations = [outpost,harbor,canyon]

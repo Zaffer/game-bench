@@ -47,3 +47,41 @@ test('leaving a zone pauses progress and both uploads must complete before extra
   expect(b.events.filter(e=>e.type==='captured')).toHaveLength(2)
   expect(b.events.filter(e=>e.type==='extract')).toHaveLength(1)
 })
+
+import { canyon } from '../src/game/level'
+import { CONVOY_RANGE, Escort } from '../src/game/orders'
+import { distance } from '../src/game/math'
+
+test('convoy stops for separation and gates and finishes only on delivery',()=>{
+  const level=canyon()
+  level.guards=[]
+  const b = new Battle(level)
+  const route=b.orders as Escort
+  const start=route.truck.z
+  const run=(seconds:number,follow=false)=>{
+    for(let t=0;t<seconds;t+=STEP){
+      b.enemies.length=0
+      if(follow) Object.assign(b.player,{x:3,z:route.truck.z})
+      b.step(neutral())
+    }
+  }
+  run(1)
+  expect(route.truck.z).toBeLessThan(start)
+  b.player.z=32
+  const checkpoint=route.truck.z
+  run(2)
+  expect(route.truck.z).toBe(checkpoint)
+  run(10,true)
+  expect(route.task).toBe('Destroy barricade')
+  expect(route.truck.z).toBeGreaterThan(route.gates[0].z)
+  route.gates[0].hp=0
+  run(12,true)
+  expect(route.truck.z).toBeLessThan(route.gates[0].z)
+  expect(route.truck.z).toBeGreaterThan(route.gates[1].z)
+  expect(b.exfil).toBe(false)
+  route.gates[1].hp=0
+  run(12,true)
+  expect(route.cleared).toBe(true)
+  expect(b.exfil).toBe(true)
+  expect(distance(route.truck,b.player)).toBeLessThan(CONVOY_RANGE)
+})

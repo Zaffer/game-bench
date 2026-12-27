@@ -159,7 +159,7 @@ export class Input {
     const intended = Math.atan2(direction.x,direction.z)
     const player = battle.player
     let best = 1, aim = intended
-    for (const enemy of [...battle.enemies,...battle.remaining]) {
+    for (const enemy of [...battle.enemies,...battle.targets]) {
       const dist = distance(player,enemy)
       const yaw = angle(player,enemy)
       const diff = Math.abs(deltaAngle(intended,yaw))

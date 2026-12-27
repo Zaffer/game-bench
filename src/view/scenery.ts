@@ -1,6 +1,6 @@
 import type { Cover } from '../game/level'
 import { Random } from '../game/math'
-import { patrolTruck } from './vehicles'
+import { barricade, carrier, patrolTruck } from './vehicles'
 import { palm } from './planting'
 import { Kit } from './geometry'
 
@@ -198,6 +198,8 @@ export function buildCover(b: Cover, rng: Random) {
       k.transform([0,0,0],[0,b.z>12 ? 2.926 : -.095,0],()=>patrolTruck(k))
       break
     case 'palm': palm(k,rng,rng.range(4.557,5.43)); break
+    case 'carrier': carrier(k); break
+    case 'gate': barricade(k); break
     case 'mast': mast(k); break
     case 'relay': relay(k); break
   }

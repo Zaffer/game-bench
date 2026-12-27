@@ -2,6 +2,7 @@ import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace
 import type { Level } from '../game/level'
 import { Random, TAU } from '../game/math'
 import { bakeShadows } from './shadows'
+import { paintRoad, cliffs } from './canyon'
 import { dockside, paintPort } from './harbor'
 import { scrub } from './planting'
 import { Kit } from './geometry'
@@ -35,6 +36,8 @@ export function surface(level: Level, fixed: Mesh[]) {
   }
   if (port) {
     paintPort(c,level)
+  } else if(level.id==='canyon') {
+    paintRoad(c,level)
   } else {
     for (let i = 0; i < 470; i++) {
       patch(spot(),spot(),rng.range(1,11),rng.range(1,7),
@@ -139,6 +142,7 @@ export function surface(level: Level, fixed: Mesh[]) {
     c.fillRect(x,z,rng.range(.022,.25),rng.range(.027,.097))
   }
   for (const b of level.cover) {
+    if (b.kind==='carrier') continue
     patch(b.x,b.z,b.w * .74 + 1.2,b.d * .74 + 1.2,port?'#12182ca1':'#572a1c86')
     patch(b.x,b.z,b.w * .72 + .3,b.d * .72 + .3,port?'#0b1835af':'#38241db6')
   }
@@ -197,6 +201,7 @@ export function dressing(level: Level) {
     k.transform([0,0,s * (d + .42)],[0,0,0], () => perimeter(k, level.width))
     k.transform([s * (w + .42),0,0],[0,Math.PI / 2,0], () => perimeter(k,level.depth + .5))
   }
+  if(level.id==='canyon') cliffs(k,level,rng)
   for (let i = 0; i < 140; i++) {
     const x = rng.range(-w-12,w+12), z = rng.range(-d-12,d+12)
     if (Math.abs(x) < w + 3 && Math.abs(z) < d + 3) continue

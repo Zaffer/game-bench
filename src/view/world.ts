@@ -37,7 +37,7 @@ export class World {
       mesh.position.set(b.x,0,b.z)
       mesh.castShadow=mesh.receiveShadow=true
       this.props.set(b,mesh)
-      if (b.maxHp===Infinity) fixed.push(mesh)
+      if (b.maxHp===Infinity && b.kind!=='carrier') fixed.push(mesh)
       this.group.add(mesh)
     }
     const ground=surface(level,dynamicShadows ? []:fixed)
@@ -59,11 +59,12 @@ export class World {
     if(this.sea) this.sea.clock.value=time
     for (const [b,mesh] of this.props) {
       mesh.visible=b.hp>0
+      if (b.kind==='carrier') mesh.position.set(b.x,.017*Math.sin(time*25),b.z)
       if (!(mesh.material instanceof MeshLambertMaterial)) continue
       const mat=mesh.material
       mat.emissive.setRGB(b.flash*8,b.flash*4,b.flash*2)
       const edge=b.z-b.d/2-p.z
-      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='mast'
+      const tall=b.kind==='hut'||b.kind==='container'||b.kind==='relay'||b.kind==='rock'||b.kind==='truck'||b.kind==='carrier'||b.kind==='mast'
       const occluded=b.kind==='palm' ? Math.hypot(b.x-p.x,b.z-2.49-p.z)<3.1 :
         tall && Math.abs(p.x-b.x)<b.w/2+.36 &&
         edge>0 && edge<(b.kind==='hut'||b.kind==='relay'||b.kind==='mast'?2.91:1.87)

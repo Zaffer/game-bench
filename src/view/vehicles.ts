@@ -101,3 +101,42 @@ export function drawCable(k:Kit, start:XYZ, end:XYZ, drop:number, color=0x312932
     p=q
   }
 }
+
+export function carrier(k:Kit) {
+  k.transform([0,0,0],[0,Math.PI,0],()=>{
+    patrolTruck(k,0x406777,0x669194)
+    // Armored communications module replaces the luggage rack.
+    k.box(0,2.62,-.58,1.99,.825,1.65,0x2f4957,.148,.91)
+    k.box(0,2.842,-.58,1.994,.146,1.648,0x48d6c4,.147,.943)
+    k.box(0,3.033,-.58,1.739,.067,1.483,0x667d82,.123)
+    k.drum(0,3.127,-.58,.619,.17,trim)
+    k.drum(0,3.225,-.58,.49,.065,charcoal)
+    k.drum(0,3.267,-.58,.312,.073,0x45e9ed)
+    for (const side of [-1,1]) {
+      k.beam([side*.637,3.09,-1.042],[side*.646,3.822,-1.334],.034,.034,trim)
+      k.box(side*.644,2.359,.566,.412,.132,.219,0x76ffef,.032)
+      k.box(side*1.265,1.044,.01,.117,.226,2.057,0x5dffdc)
+      k.box(side*1.17,1.026,-2.466,.246,.154,.037,0x7cffe4)
+    }
+  })
+}
+
+export function barricade(k:Kit) {
+  const signal=0xef3928
+  for(const side of [-1,1]) {
+    k.box(2.94*side,.83,0,.858,1.66,1.346,trim,.135)
+    k.box(2.94*side,.825,0,.885,1.094,1.364,signal,.127)
+    k.drum(2.94*side,1.741,0,.265,.144,charcoal)
+    k.drum(2.94*side,1.938,0,.174,.315,signal)
+  }
+  k.box(0,.65,0,5.222,1.291,.777,charcoal,.041)
+  k.box(0,1.044,0,5.186,.67,.829,signal)
+  for (let i=-4;i<=4;i++) {
+    k.transform([i*.563,1.049,0],[0,0,-.29],()=>k.box(0,0,0,.241,.664,.873,ivory))
+  }
+  k.box(0,1.386,0,5.23,.134,.956,trim)
+  for(let i=-6;i<=6;i++) {
+    k.box(i*.39,1.464,0,.195,.045,.891,i%2?amber:charcoal)
+    k.beam([i*.39,.137,.199],[i*.39,.687,.639],.093,.114,rivet)
+  }
+}

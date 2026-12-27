@@ -103,6 +103,12 @@ export class Stage {
     this.sky.intensity=port ? 1.53 : 1.72
     this.sun.color.setHex(port ? 0xffd0ba : 0xffe2b9)
     this.sun.intensity=port ? 2.49 : 2.86
+    if (this.battle.level.id==='canyon') {
+      this.sky.color.setHex(0xfad5c9)
+      this.sky.groundColor.setHex(0xf99c71)
+      this.sun.color.setHex(0xffd19e)
+      this.sun.intensity=3.75
+    }
   }
 
   async init() {
