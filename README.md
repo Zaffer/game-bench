@@ -27,7 +27,7 @@ Touch has twin virtual sticks and buttons.
 - `src/game`: combat, player, infantry AI, vehicles and bosses, fire support, mission runner
 - `src/missions`: one file per operation, plus the endless and time-trial modes
 - `src/ui`, `src/core`: menus, HUD, generated map sheets, input, synthesised audio, saves
-- `tools`: headless WebGPU harness, a bot that plays through the normal control struct, survival and performance probes
+- `tools`: headless WebGPU harness and a bot that plays through the normal control struct. `check.sh` parses every module, `flow.mjs` walks the menus, `survive.mjs` plays a whole mode unattended, `coop.mjs`, `perf.mjs`, `soak.mjs` and `audio.mjs` do what they say
 
 Every model, texture, sound and note of music is generated in code. Third-party: Three.js r188 (MIT) and three OFL fonts, licences in `vendor/`.
 
