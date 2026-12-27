@@ -4,6 +4,7 @@ import { PROPS } from '../gfx/props.js';
 import { Kit } from '../gfx/kit.js';
 import { PropBatch, staticMaterial } from '../gfx/materials.js';
 import { Terrain, DecalLayer, Grass, D } from '../gfx/terrain.js';
+import { T } from '../gfx/fx.js';
 import { clamp, dist2, rnd, rndS } from '../core/util.js';
 
 const CELL = 4;
@@ -33,7 +34,11 @@ export class World {
   line(type, x0, z0, x1, z1, step, opt = {}) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / step)), a = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2; const out = []; for (let i = 0; i < n; i++) { if (opt.gaps?.includes(i)) continue; const t = (i + 0.5) / n; out.push(this.prop(type, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, a + (opt.flip ? Math.PI : 0) + (opt.jit ? rndS(opt.jit) : 0), opt)); } return out; }
   // Solid block without a prop (buildings, water, cliffs).
   solid(x, z, w, d, rot = 0, h = 4, opt = {}) { const o = { type: 'solid', def: {}, x, z, rot, hw: w / 2, hd: d / 2, h, low: !!opt.low, mat: opt.mat ?? 'concrete', alive: true, hp: Infinity, idx: -1, water: opt.water }; this._insert(o); return o; }
-  building(fn, opt, x, z, rot = 0, h = opt.h) { this.kit ??= new Kit(); const y = this.at(x, z) - 0.05; this.kit.push().move(x, y, z).rot(0, rot, 0); fn(this.kit, opt); this.kit.pop(); return this.solid(x, z, opt.w, opt.d, rot, h); }
+  // Every building stands alone so explosives can bring it down. Geometry is local; the mesh carries the position.
+  building(fn, opt, x, z, rot = 0, h = opt.h) {
+    const k = new Kit(); fn(k, opt); const m = new THREE.Mesh(k.build(), (this.houseMat ??= staticMaterial())); m.position.set(x, this.at(x, z) - 0.05, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; this.scene.add(m); this.meshes.push(m);
+    const o = this.solid(x, z, opt.w, opt.d, rot, h, { mat: 'brick' }); o.house = m; o.hp = o.maxHp = 900 + opt.w * opt.d * 9; o.tall = opt.h; (this.houses ??= []).push(o); return o;
+  }
   bake(fn) { this.kit ??= new Kit(); fn(this.kit); }
   // Walkable surfaces (bridges, runway paint) are drawn with the ground, under the markers.
   floor(fn) { const k = new Kit(); fn(k); const m = new THREE.Mesh(k.build(), staticMaterial({ cut: false })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -2; this.scene.add(m); this.meshes.push(m); }
@@ -54,6 +59,7 @@ export class World {
   finalize() {
     const cap = {}; for (const t in this.pending) cap[t] = (cap[t] ?? 0) + this.pending[t].length;
     for (let pass = 0; pass < 2; pass++) for (const t in { ...cap }) { const b = PROPS[t].becomes; if (b && pass === 0) cap[b] = (cap[b] ?? 0) + (this.pending[t]?.length ?? 0); if (PROPS[t].falls && pass === 0) cap.stump = (cap.stump ?? 0) + (this.pending[t]?.length ?? 0); }
+    if (this.houses) for (const [t, n] of [['rubble', 6], ['rubbleC', 6], ['wallLow', 7]]) cap[t] = (cap[t] ?? 0) + this.houses.length * n;
     for (const t in cap) { this.batches[t] = new PropBatch(this.scene, PROPS[t].geo(), cap[t] + 4, { top: 1 }); }
     for (const t in this.pending) for (const o of this.pending[t]) o.idx = this.batches[t].add(this.matrix(o));
     this.pending = null;
@@ -148,19 +154,30 @@ export class World {
 
   // -- damage --------------------------------------------------------------
   hit(o, dmg, x, y, z, dx, dz, explosive) {
-    if (!o.alive || o.nohit) return; if (o.hp === Infinity) return; const k = explosive ? 2.2 : o.mat === 'concrete' ? 0.5 : o.mat === 'sand' ? 0.35 : 1; o.hp -= dmg * k; if (o.hp <= 0) this.destroy(o, dx, dz, explosive);
+    if (!o.alive || o.nohit) return; if (o.hp === Infinity || (o.house && !explosive)) return; if (o.house && o.hp > 0) { o.tilt = (o.tilt ?? 0) + 1; this.game.fx.dust(o.x + rndS(o.hw), o.z + rndS(o.hd), 6, 1.3, o.h * 0.8); } const k = explosive ? (o.house ? 1.5 : 2.2) : o.mat === 'concrete' ? 0.5 : o.mat === 'sand' ? 0.35 : 1; o.hp -= dmg * k; if (o.hp <= 0) this.destroy(o, dx, dz, explosive);
   }
   destroy(o, dx = 0, dz = 0, explosive = false) {
-    if (!o.alive) return; const g = this.game, d = o.def; this._remove(o);
+    if (!o.alive) return; const g = this.game, d = o.def; this._remove(o); if (o.house) return this.collapse(o, dx, dz);
     if (d.falls) { this._add('stump', o, 1); o.fallDir = Math.atan2(dx, dz); o.fall = 0; o.fv = explosive ? 1.4 : 0.3; this.falling.push(o); g.audio?.at('treefall', o.x, o.z); } else { this.batches[o.type]?.remove(o.idx); if (d.becomes) this._add(d.becomes, o); g.fx.breakup(o, dx, dz, explosive); }
     if (d.boom) g.combat.queueBoom(o.x, o.z, { ...d.boom, src: 'barrel', delay: rnd(0.04, 0.16) });
     this.cover = this.cover.filter((c) => c.o !== o); g.emit('destroyed', o);
   }
+  // Down through its own floor in under a second, rolling dust outward, leaving rubble you can cross.
+  collapse(o, dx, dz) {
+    const g = this.game; this.cover = this.cover.filter((c) => c.o !== o); o.t = 0; o.lx = dx * 0.24 + rndS(0.06); o.lz = dz * 0.24 + rndS(0.06); (this.sinking ??= []).push(o); g.audio.at('stonebreak', o.x, o.z, 1.3); g.audio.at('explodeBig', o.x, o.z, 0.6); g.shake(0.6, o.x, o.z); g.stats.score += 500; g.hud?.float(o.x, 4, o.z, 'DEMOLISHED +500', '#efe7cf', 1); g.emit('destroyed', o);
+    for (const u of [...g.enemies, ...g.friends]) if (u.alive && !u.air && !u.isVehicle) { const ax = (u.x - o.x) * o.cos - (u.z - o.z) * o.sin, az = (u.x - o.x) * o.sin + (u.z - o.z) * o.cos; if (Math.abs(ax) < o.hw + 1.6 && Math.abs(az) < o.hd + 1.6) u.takeHit(u.team ? 90 : 22, { src: 'blast', kind: 'collapse', blast: 1, x: o.x, z: o.z, dx: Math.sign(u.x - o.x) * 0.7, dz: Math.sign(u.z - o.z) * 0.7, knock: 8, lift: 2, team: u.team ? 0 : 1 }); }
+  }
+  sink(dt) {
+    const g = this.game; for (let i = this.sinking.length - 1; i >= 0; i--) { const o = this.sinking[i], m = o.house; o.t += dt; const k = Math.min(1, o.t / 0.95), e = k * k; m.position.y = this.at(o.x, o.z) - e * (o.tall + 1.2); m.rotation.x = o.lz * e * 1.6; m.rotation.z = -o.lx * e * 1.6; m.position.x = o.x + rndS(0.05); const per = 2 * (o.hw + o.hd);
+      for (let n = 0; n < 3; n++) { const s = Math.random() < o.hw / (o.hw + o.hd), lx = s ? rndS(o.hw) : Math.sign(rndS(1)) * o.hw, lz = s ? Math.sign(rndS(1)) * o.hd : rndS(o.hd), x = o.x + lx * o.cos + lz * o.sin, z = o.z - lx * o.sin + lz * o.cos; const gy = this.at(x, z), ox = Math.sign(lx) * (s ? 0.3 : 1), oz = Math.sign(lz) * (s ? 1 : 0.3), wx = ox * o.cos + oz * o.sin, wz = -ox * o.sin + oz * o.cos; g.fx.p.emit(T.SMOKE, 2, { x, y: gy + 0.5, z, spread: 0.7, dx: wx, dz: wz, dy: 0.18, cone: 0.28, v0: 3, v1: 10, l0: 1.1, l1: 2.6, s0: 1.0, s1: 4.0, color: g.fx.dustCol, g: gy }); g.fx.p.emit(T.SMOKE, 1, { x: o.x + rndS(o.hw), y: gy + o.tall * (1 - e), z: o.z + rndS(o.hd), spread: 0.6, dy: 1, cone: 0.4, v0: 1, v1: 5, l0: 1.1, l1: 2.4, s0: 1.2, s1: 3.6, color: g.fx.dustCol, g: gy }); g.fx.chunks.emit(7, { x, y: this.at(x, z) + o.tall * (1 - e) * 0.8, z, spread: 0.5, dx: Math.sign(x - o.x), dz: Math.sign(z - o.z), dy: 0.6, cone: 0.5, v0: 2, v1: 9, l0: 14, l1: 30, s0: 0.1, s1: 0.75, color: Math.random() < 0.5 ? '#a8967a' : '#7d7467', g: this.at(x, z) }); }
+      if (k >= 1) { this.sinking.splice(i, 1); m.removeFromParent(); m.geometry.dispose(); this.meshes.splice(this.meshes.indexOf(m), 1); for (let n = 0; n < 6; n++) { const s = n % 2, u = rndS(0.6), lx = s ? u * o.hw : (n % 4 ? 1 : -1) * o.hw, lz = s ? (n % 4 > 1 ? 1 : -1) * o.hd : u * o.hd; this._add('wallLow', { x: o.x + lx * o.cos + lz * o.sin, z: o.z - lx * o.sin + lz * o.cos, rot: o.rot + (s ? 0 : 1.571) + rndS(0.12), s: 0.85 + rnd(0.35) }); } for (let n = 0; n < 9; n++) { const lx = rndS(o.hw * 0.8), lz = rndS(o.hd * 0.8); this._add(n % 2 ? 'rubbleC' : 'rubble', { x: o.x + lx * o.cos + lz * o.sin, z: o.z - lx * o.sin + lz * o.cos, rot: rnd(6.28), s: 1.1 + rnd(0.5) }); } this.decals.add(D.SCORCH, o.x, o.z, o.hw * 1.3, o.hd * 1.3, o.rot, '#5a5044', 0.7); this.decals.add(D.SPLAT, o.x, o.z, o.hw * 1.8, o.hd * 1.8, o.rot, '#8f8470', 0.8); g.shake(0.4, o.x, o.z); g.fx.dust(o.x, o.z, 26, 3); void per; } }
+  }
   _add(type, o, s) { const def = PROPS[type], n = { type, def, x: o.x, z: o.z, y: this.at(o.x, o.z), rot: o.rot, s: s ?? o.s, hp: Infinity, h: def.h, low: !!def.low, mat: def.mat, alive: true, idx: -1 }; if (def.r) { n.c = true; n.r = def.r; } else { n.hw = def.w; n.hd = def.d; } n.idx = this.batches[type]?.add(this.matrix(n)) ?? -1; if (!def.ghost) this._insert(n); return n; }
   update(dt) {
+    if (this.sinking?.length) this.sink(dt);
     for (let i = this.falling.length - 1; i >= 0; i--) { const o = this.falling[i]; o.fv += Math.sin(o.fall + 0.12) * 5.2 * dt; o.fall += o.fv * dt; if (o.fall > 1.5) { o.fall = 1.5; this.falling.splice(i, 1); const L = o.h * 0.75; for (let k = 1; k <= 3; k++) this.game.fx.dust(o.x + Math.sin(o.fallDir) * L * k / 3, o.z + Math.cos(o.fallDir) * L * k / 3, 7, 1.1); this.game.shake(0.12, o.x, o.z); this.game.combat.treeCrush(o, L); } this.batches[o.type].set(o.idx, this.matrix(o)); }
     this.updateFlow(dt);
   }
-  dispose() { for (const k in this.batches) this.batches[k].dispose(); for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } this.grass?.dispose(); this.terrain.dispose(); this.decals.dispose(); }
+  dispose() { for (const k in this.batches) this.batches[k].dispose(); for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); if (m.material !== this.houseMat) m.material.dispose(); } this.houseMat?.dispose(); this.grass?.dispose(); this.terrain.dispose(); this.decals.dispose(); }
 }
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
