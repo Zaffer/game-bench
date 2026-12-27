@@ -2,6 +2,7 @@ import {
   CanvasTexture, InstancedMesh, MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace,
 } from 'three/webgpu'
 import type { Group, Mesh } from 'three/webgpu'
+import { blinking } from './supplies'
 import type { Point } from '../game/math'
 import type { Battle, Enemy } from '../game/battle'
 import type { Cover } from '../game/level'
@@ -96,6 +97,9 @@ export class FieldShadows {
       if(e.hp>0 || !e.impact) continue
       const scale=e.radius*Math.min(1,(e.impact.time+.68-battle.elapsed)*5)
       this.add(model.root.position,scale*3.25,scale*5.84,.059,e.impact.yaw)
+    }
+    for (const item of battle.supplies) {
+      if(!blinking(item)) this.add(item,1.098,1.469,.106)
     }
     for (const [b,m] of objects) {
       if (b.kind==='carrier') this.add(b,4.624,7.257,.927)

@@ -32,6 +32,13 @@ window.scene=async(id,index)=>{
   b.elapsed=26.3
   b.enemies.length=0
   const p=b.player
+  if(id==='supply') {
+    Object.assign(p,{x:0,z:1,hp:72,grenades:1})
+    b.drop({x:2.57,z:2.3},'medkit')
+    b.drop({x:-2.71,z:1.83},'frag')
+    b.drop({x:-1.5,z:-1.14},'medkit')
+    b.supplies[2].time-=.18
+  }
   const falling=id.startsWith('fall')
   if(falling) {
     Object.assign(p,{x:0,z:1})

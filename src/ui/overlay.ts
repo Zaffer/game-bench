@@ -1,3 +1,5 @@
+import { blinking, hop } from '../view/supplies'
+import { fragPath, healthPath } from './icons'
 import type { Hud } from './hud'
 import { placePin } from './placement'
 import type { Armor } from '../game/armor'
@@ -11,6 +13,7 @@ import type { Stage } from '../view/stage'
 
 const white = '#fff7df', orange = '#ff8a23', gold = '#ffd349'
 const dark = '#121d22', danger = '#ff412f', blue = '#5ee6ef'
+const supplyIcons={medkit:new Path2D(healthPath),frag:new Path2D(fragPath)}
 const up = -Math.PI / 2
 type Screen = { x:number; y:number }
 type Fleck = BattleEvent & { age:number; life:number }
@@ -205,16 +208,35 @@ export class Overlay {
       this.circle(mid,radius * 1.29,'#14151888',5)
       this.circle(mid,radius * 1.29,gold,3,1-p.reload/battle.weapon.reload)
     }
+  }
+
+  private supplies() {
+    const {stage,ui,ctx:c}=this
+    const {battle}=stage
+    const p=battle.player
     for (const item of battle.supplies) {
-      if (item.time < 3 && item.time % .4 < .17) continue
-      const pos = stage.screen(item,.791 + .131 * Math.sin(battle.elapsed * 4))
-      const health = item.kind === 'medkit'
-      const color = health ? '#81ed9b' : gold
-      const base = stage.screen(item,0)
-      this.glow(base,32 * ui,color,.67)
-      this.circle(pos,15 * ui,dark)
-      this.circle(pos,15 * ui,color,2)
-      this.text(pos,health ? '+' : 'G',color,health ? 25 : 18)
+      if(blinking(item)) continue
+      const health=item.kind==='medkit'
+      const needed=health?p.hp<p.maxHp:p.grenades<battle.kit.capacity
+      const color=health?'#8affad':gold
+      const base=stage.screen(item,0)
+      const near=distance(p,item)<1.45
+      if(near && !needed) continue
+      const pos=stage.screen(item,.51+hop(item))
+      pos.y-=(24+2*Math.sin(battle.elapsed*4))*ui
+      c.save()
+      c.globalAlpha=needed?1:.8
+      this.glow(base,25*ui,color,needed?.44:.24)
+      this.circle(pos,13*ui,dark)
+      this.circle(pos,13*ui,color,1.62*ui)
+      const scale=ui*(health?.731:.882)
+      c.translate(pos.x,pos.y)
+      c.scale(scale,scale)
+      c.translate(-12,-12)
+      c.fillStyle=color
+      c.fill(supplyIcons[item.kind])
+      if(!health) this.circle({x:6.4,y:4.3},2.1,color,1.39)
+      c.restore()
     }
   }
 
@@ -398,6 +420,7 @@ export class Overlay {
       if (this.hurt < .024) this.hurt = 0
       this.wound.style.opacity = String(this.hurt)
     }
+    this.supplies()
     if(stage.battle.armor) this.incoming(stage.battle.armor)
     this.status()
     this.tracer()

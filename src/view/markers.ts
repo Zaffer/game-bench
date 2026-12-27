@@ -4,6 +4,7 @@ import {
 } from 'three/webgpu'
 import { EXTRACT_RADIUS, EXTRACTION_TIME } from '../game/battle'
 import type { Battle } from '../game/battle'
+import { Supplies } from './supplies'
 import { TAU } from '../game/math'
 
 const detail = 96
@@ -22,6 +23,7 @@ function ring(group:Group, radius:number, width:number, color:number, opacity=1)
 /** World-space decals share the depth buffer with boots, cover and effects. */
 export class Markers {
   readonly root = new Group()
+  private supplies = new Supplies()
   private player = new Group()
   private pad = new Group()
   private roll: ReturnType<typeof ring>
@@ -63,10 +65,11 @@ export class Markers {
     line.renderOrder = 1
     this.progress = ring(this.pad,EXTRACT_RADIUS,.142,0xffface)
     this.progress.renderOrder = 2
-    this.root.add(this.player,this.pad)
+    this.root.add(this.player,this.pad,this.supplies.root)
   }
 
   sync(b: Battle) {
+    this.supplies.sync(b.supplies)
     const p = b.player
     this.player.position.set(p.x,.056,p.z)
     this.player.visible = !p.reload

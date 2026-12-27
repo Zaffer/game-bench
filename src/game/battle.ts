@@ -73,7 +73,7 @@ export interface Grenade extends Point {
   duration: number
 }
 export type Supply = 'medkit' | 'frag'
-export interface Pickup extends Point { kind: Supply; time: number }
+export interface Pickup extends Point { kind: Supply; time: number; yaw:number }
 type EventType = 'shot' | 'enemyShot' | 'blast' | 'frag' | 'roll' | 'reload' | 'loaded'
   | 'spark' | 'blood' | 'kill' | 'hurt' | 'shatter' | 'medkit' | 'resupply'
   | 'online' | 'barricade' | 'captured' | 'extract' | 'rear'
@@ -85,6 +85,8 @@ export interface BattleEvent extends Point {
 }
 
 export const STEP = 1 / 120
+export const SUPPLY_TIME = 24
+const CASE_RADIUS = .536
 export const EXTRACTION_TIME = 3
 export const EXTRACT_RADIUS = 3.3
 const infantry = {
@@ -118,6 +120,7 @@ export class Battle {
   readonly relays: Cover[]
   readonly orders: Orders
   private nav: Navigation
+  private vehicles: Cover[]
   private repath = 0
   private rng: Random
   state: 'active' | 'won' | 'lost' = 'active'
@@ -140,6 +143,7 @@ export class Battle {
 
   constructor(readonly level: Level, readonly loadout: Loadout = 'carbine', seed = 194, readonly mode: Difficulty = 'regular') {
     this.nav = new Navigation(level)
+    this.vehicles=level.cover.filter(c=>c.kind==='carrier'||c.kind==='tank')
     this.rng = new Random(seed)
     this.kit=new Kit(loadout)
     this.weapon = this.kit.weapon
@@ -227,15 +231,15 @@ export class Battle {
     a.velocity.z = damp(a.velocity.z, vz, accel, STEP)
     a.x += a.velocity.x * STEP
     a.z += a.velocity.z * STEP
-    this.constrain(a)
+    this.constrain(a,a.radius)
     a.stride += Math.hypot(a.x - oldX, a.z - oldZ) * 2.9
   }
 
-  private constrain(a: Actor) {
+  private constrain(a: Point, radius:number) {
     const { width, depth, cover } = this.level
-    for (const b of cover) if (b.hp > 0) pushOutside(a, a.radius, b)
-    a.x = clamp(a.x, -width / 2 + a.radius, width / 2 - a.radius)
-    a.z = clamp(a.z, -depth / 2 + a.radius, depth / 2 - a.radius)
+    for (const b of cover) if (b.hp > 0) pushOutside(a, radius, b)
+    a.x = clamp(a.x, -width / 2 + radius, width / 2 - radius)
+    a.z = clamp(a.z, -depth / 2 + radius, depth / 2 - radius)
   }
 
   private control(cmd: Command) {
@@ -358,7 +362,7 @@ export class Battle {
       const away = gap > .001 ? angle(p,e) : e.yaw + Math.PI
       e.x = p.x + Math.sin(away)*(p.radius + e.radius)
       e.z = p.z + Math.cos(away)*(p.radius + e.radius)
-      this.constrain(e)
+      this.constrain(e,e.radius)
     }
     if (e.fireTimer > 0) return
     if (locking) {
@@ -577,7 +581,9 @@ export class Battle {
   }
 
   drop(p: Point, kind: Supply) {
-    this.supplies.push({ ...copy(p), kind, time: 24 })
+    const item={ ...copy(p), kind, time:SUPPLY_TIME, yaw:Math.sin(p.x*2+p.z*4)*.419 }
+    this.constrain(item,CASE_RADIUS)
+    this.supplies.push(item)
   }
 
   private collect() {
@@ -585,6 +591,8 @@ export class Battle {
     for (let i = this.supplies.length - 1; i >= 0; i--) {
       const s = this.supplies[i]
       s.time -= STEP
+      // Moving armor can otherwise park on a case and block collection.
+      for(const v of this.vehicles) if(v.hp>0) pushOutside(s,CASE_RADIUS,v)
       if (distance(s, p) < 1.45) {
         if (s.kind === 'medkit' && p.hp < p.maxHp) {
           const amount = Math.min(35, p.maxHp - p.hp)
