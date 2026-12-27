@@ -128,3 +128,4 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600}td,
 .h-sup{background:rgba(20,18,13,.7);padding:6px 10px 12px;border-radius:3px;bottom:14px}.h-sup::before{display:none}.h-sup div.rdy{animation:rdy .5s}@keyframes rdy{0%{background:rgba(255,210,63,.55)}100%{background:transparent}}
 .conds{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.conds button{text-align:left;padding:5px 9px;border:2px solid var(--rule)}.conds strong{display:block;font-size:18px;line-height:1.1}.conds em{font-style:normal;font-size:15px;color:var(--ink2);line-height:1.1}.conds .on{background:var(--ink);border-color:var(--ink);color:var(--paper)}.conds .on em{color:#cfc3a0}
 @media(max-height:800px){.conds em{display:none}.order .foes{gap:3px 18px}.order .foes img{height:52px}}
+.h-banner.kia{padding:14px 0 16px;background:linear-gradient(90deg,transparent,rgba(20,18,13,.82) 28%,rgba(20,18,13,.82) 72%,transparent)}

@@ -186,3 +186,19 @@ answers to round 15. Both are undone: a solid tray that clears only its plate ov
 
 Also raised: campaign short and objectives alike underneath, top of the screen busy, common infantry alike at range,
 shotgun soft at range, reload bonus near constant. Acted on the last two; conditions for replay were added while it ran.
+
+## Round 17: 80/100, mean of two judges  (81 on "avocetta", 79 on "firecrest", same build, 16:12)
+The final build against the one both round 16 judges had preferred, opposite A/B orders: both preferred the final build,
+both "slight". Nothing reported broken. Three small fixes followed it and were checked but not judged: damage tint kept
+to the rim, a backing for the KIA card, a message when there is no special weapon to swap to.
+
+## Where it ended
+- 27 blind scores over 17 rounds, all between 77 and 84. **The 90 target was not reached.**
+- Blind A/B against an earlier build: the newer one preferred 21 times out of 27.
+- Scores stayed near 80 while the build changed a great deal. Each judge starts fresh, measures against Helldivers and
+  Nex Machina, and finds a new top twelve, so the A/B column says more about progress than the score does.
+- What judges still raised at the end: the campaign is short (about 20 minutes at a bot's pace), objectives share a
+  shape under the scenery, fights still drift toward the top of the screen, common infantry look alike at range.
+- Judges could not hear. Every audio score is from meters and spectrograms.
+- Judges ran inside the same tool session as the author, and one noted that its context showed it the original request.
+  They were blind to which build was newer, not guaranteed blind to everything.

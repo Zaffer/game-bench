@@ -103,7 +103,7 @@ export class Player {
     if (press && !this.reloadFail && this.reloadT > 0.08) { if (this.reloadT >= a && this.reloadT <= b) { this.reloadT = 1; this.hot = 1; this.g.stats.perfect++; this.streak = (this.streak ?? 0) + 1; if (g.time - (g.hitT ?? -9) < 3.5) g.feed(this, 'style'); g.audio.ui('perfect'); if (g.stats.perfect <= 3) g.hud?.float(this.x, this.y + 3.1, this.z, 'PERFECT', '#ffd23f', 1.1); g.fx.linger(0.3, 60, (f) => { const q = f.t / 0.3; g.fx.marks.add(1, this.x, this.y, this.z, 1.1 + q * 1.5, '#ffd23f', 1.2 * (1 - q), 1); }); this.flash = 0.35; } else { this.reloadFail = true; this.streak = 0; g.audio.ui('jam'); g.hud?.float(this.x, this.y + 3.1, this.z, 'FUMBLED', '#c9c2b2', 0.9); } } else if (this.reloadT >= 1) { this.hot = 0; this.streak = 0; }
     if (this.reloadT >= 1) { const n = Math.min(G.max - G.mag, G.res); G.mag += n; if (G.res !== Infinity) G.res -= n; this.reloadT = -1; g.audio.at('magin', this.x, this.z); }
   }
-  swap() { if (!this.guns[1] && this.cur === 0) { return; } this.cancelReload(); this.cur = this.cur ? 0 : 1; if (!this.guns[this.cur]) this.cur = 0; this.swapT = 0.22; this.swapped = this.g.time; this.chargeT = 0; this.spin = 0; this.hot = 0; this.g.audio.at('swap', this.x, this.z); this.g.hud?.weapon(this); }
+  swap() { if (!this.guns[1] && this.cur === 0) { this.g.hud?.tip('NO SPECIAL. TAKE ONE OFF THEM', 1); return; } this.cancelReload(); this.cur = this.cur ? 0 : 1; if (!this.guns[this.cur]) this.cur = 0; this.swapT = 0.22; this.swapped = this.g.time; this.chargeT = 0; this.spin = 0; this.hot = 0; this.g.audio.at('swap', this.x, this.z); this.g.hud?.weapon(this); }
   dryOut() { if (this.cur === 1) { this.swap(); this.g.hud?.tip('SPECIAL DRY', 0.6); } }
 
   shoot(G) {

@@ -35,3 +35,7 @@ kills by explosives close to yourself pay the most and refund the support that m
 4. From round 2 it also gets a second build under a random letter and must say which it prefers and why.
 5. Findings go to `JUDGE_LOG.md` verbatim in substance, including the ones I disagree with.
 6. A new judge every round; no judge sees another's report.
+
+## Outcome (16:46)
+90 was not reached. Final round 80, best round 82, best single score 84. The newer build won 21 of 27 blind comparisons.
+Every hard requirement is met. Details in `JUDGE_LOG.md`.

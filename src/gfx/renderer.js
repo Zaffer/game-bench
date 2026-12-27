@@ -34,7 +34,7 @@ export class Gfx {
     const aa = q >= 1 ? smaa(ldr) : ldr;
     const fin = Fn(() => {
       const x = aa.rgb.toVar(), l = luminance(x), d = screenUV.sub(0.5), r = length(d.mul(vec2(1.05, 1.0))); x.assign(mix(vec3(l), x, PU.sat)); x.assign(x.sub(0.5).mul(PU.contrast).add(0.5));
-      x.mulAssign(mix(1, smoothstep(0.86, 0.3, r), PU.vig)); const edge = smoothstep(0.28, 0.72, r); x.assign(mix(x, vec3(0.62, 0.05, 0.02), edge.mul(PU.hurt).mul(0.85))); const pulse = PU.low.mul(edge).mul(sin(time.mul(5.5)).mul(0.25).add(0.55)); x.assign(mix(x, vec3(0.4, 0.02, 0.01), pulse)); x.assign(mix(x, vec3(luminance(x)), PU.low.mul(0.55)));
+      x.mulAssign(mix(1, smoothstep(0.86, 0.3, r), PU.vig)); const edge = smoothstep(0.46, 0.8, r); x.assign(mix(x, vec3(0.62, 0.05, 0.02), edge.mul(PU.hurt).mul(0.8))); const pulse = PU.low.mul(edge).mul(sin(time.mul(5.5)).mul(0.25).add(0.55)); x.assign(mix(x, vec3(0.4, 0.02, 0.01), pulse)); x.assign(mix(x, vec3(luminance(x)), PU.low.mul(edge.mul(0.45).add(0.12))));
       const n = fract(sin(dot(screenCoordinate.xy.add(fract(time).mul(91.7)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5); x.addAssign(n.mul(PU.grain)); x.assign(mix(x, vec3(1, 0.97, 0.9), PU.white)); x.mulAssign(PU.fade); return vec4(x, 1);
     })();
     this.pipe?.dispose?.(); this.pipe = new THREE.RenderPipeline(this.r, fin); this.pipe.outputColorTransform = false;
