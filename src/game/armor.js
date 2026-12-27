@@ -59,7 +59,7 @@ export class Apc extends Vehicle {
 }
 
 export class Tank extends Vehicle {
-  constructor(g, x, z, o = {}) { super(g, { role: 'tank', kind: 'tank', x, z, hp: 1500, r: 2.1, h: 2.2, R: { score: 3000, charge: 45 }, armor: 0.2, rear: 3.2, blastMul: 1.35, boomR: 7.5, fireT: 2.5, coaxT: 1, ...o }); this.aimT = -1; }
+  constructor(g, x, z, o = {}) { super(g, { role: 'tank', kind: 'tank', x, z, hp: 1700, r: 2.1, h: 2.2, R: { score: 3000, charge: 45 }, armor: 0.2, rear: 3.2, blastMul: 1.35, boomR: 7.5, fireT: 2.5, coaxT: 1, ...o }); this.aimT = -1; }
   update(dt) {
     this.damageFx(dt); const g = this.g, [t, d] = near(g.friends, this.x, this.z); if (this.asleep) { if (t && d < (this.wake ?? 26)) this.asleep = false; return; } if (!t) return; g.audio.loopAt('tank', this.x, this.z, 0.6 + Math.abs(this.speed) * 0.1); const los = g.world.los(this.x, this.z, t.x, t.z);
     if (this.aimT < 0) this.drive2(dt, t, d, los); else this.speed = damp(this.speed, 0, 5, dt); this.move(dt, 2, 1.45 * (this.heavy ? 1.28 : 1));
@@ -78,7 +78,7 @@ export class Tank extends Vehicle {
 
 // BASILISK: heavy tank with a missile rack. Loses its skirt at half health and gets angry.
 export class Basilisk extends Tank {
-  constructor(g, x, z, o = {}) { super(g, x, z, { hp: 4200, r: 2.6, heavy: 1, name: 'BASILISK', title: 'HEAVY ASSAULT TANK', isBoss: true, armor: 0.24, rear: 2.6, R: { score: 12000, charge: 100 }, maxS: 3.8, blastMul: 1.05, ...o }); this.salvoT = 5; this.role = 'basilisk'; }
+  constructor(g, x, z, o = {}) { super(g, x, z, { hp: 6200, r: 2.6, heavy: 1, name: 'BASILISK', title: 'HEAVY ASSAULT TANK', isBoss: true, armor: 0.24, rear: 2.6, R: { score: 12000, charge: 100 }, maxS: 3.8, blastMul: 0.72, ...o }); this.salvoT = 5; this.role = 'basilisk'; }
   boss(dt, t) {
     const g = this.g; if (!this.rage && this.hp < this.maxHp * 0.5) { this.rage = 1; this.doubleTap = 1; this.maxS = 5; g.hud?.banner('BASILISK: ARMOUR BREACHED', 'It is faster now. So are the reloads.', 2.6); g.fx.explosion(this.x, this.y + 1, this.z, 5, { big: 1 }); g.shake(0.7, this.x, this.z); g.director.wave(['rusher', 'rusher', 'grunt', 'grunt'], this.x, this.z, 18); }
     this.salvoT -= dt; if (this.salvoT < 0 && this.aimT < 0) { this.salvoT = (this.rage ? 6.5 : 9) * g.diff.rest; const n = this.rage ? 9 : 6; g.audio.at('lock', this.x, this.z); for (let i = 0; i < n; i++) g.after(0.15 * i, () => { if (!this.alive) return; const tx = t.x + t.vx * 0.6 + rndS(i ? 5 : 1), tz = t.z + t.vz * 0.6 + rndS(i ? 5 : 1); g.support.incoming(tx, tz, { r: 2.8, dmg: 48, t: 1.35, fromX: this.x, fromZ: this.z, team: 1 }); g.fx.p.emit(T.FIRE, 8, { x: this.x, y: this.y + 2.8, z: this.z, dy: 1.4, cone: 0.2, v0: 8, v1: 18, l0: 0.2, l1: 0.5, s0: 0.2, s1: 0.8, color: '#ff9a3a', em: 5 }); g.fx.p.emit(T.SMOKE, 5, { x: this.x, y: this.y + 2.8, z: this.z, spread: 0.5, dy: 1, cone: 0.5, v0: 2, v1: 6, l0: 0.7, l1: 1.6, s0: 0.4, s1: 1.8, color: '#a8a29a' }); g.audio.shot('rocket', this.x, this.z, 1, 0.5); }); }
@@ -87,7 +87,7 @@ export class Basilisk extends Tank {
 
 // VULTURE: attack helicopter. Circles with the chin gun, telegraphs a strafing run, hovers to dump rockets.
 export class Gunship extends Vehicle {
-  constructor(g, x, z, o = {}) { super(g, { role: 'gunship', kind: 'gunship', x, z, hp: 3300, r: 2.2, h: 3, air: true, alt: 9, R: { score: 12000, charge: 100 }, armor: 0.62, blastMul: 0.9, boomR: 7, isBoss: true, name: 'VULTURE', title: 'ATTACK HELICOPTER', ...o }); this.mode = 'enter'; this.mt = 0; this.orbit = 1; this.rotor = 0; this.fireT = 1; this.tilt = 0; this.alt = 14; }
+  constructor(g, x, z, o = {}) { super(g, { role: 'gunship', kind: 'gunship', x, z, hp: 5200, r: 2.2, h: 3, air: true, alt: 9, R: { score: 12000, charge: 100 }, armor: 0.62, blastMul: 0.9, boomR: 7, isBoss: true, name: 'VULTURE', title: 'ATTACK HELICOPTER', ...o }); this.mode = 'enter'; this.mt = 0; this.orbit = 1; this.rotor = 0; this.fireT = 1; this.tilt = 0; this.alt = 14; }
   update(dt) {
     this.damageFx(dt); const g = this.g, [t, d] = near(g.friends.filter((u) => u.isPlayer), this.x, this.z); this.rotor += dt * 34; g.audio.loopAt('rotor', this.x, this.z, 1); g.fx.bendAir = 1; if (!t) return; this.mt += dt; const rage = this.hp < this.maxHp * 0.5; const a = Math.atan2(t.x - this.x, t.z - this.z); let tx = this.x, tz = this.z, sp = 8, look = a, alt = 9;
     const next = (m) => { this.mode = m; this.mt = 0; this.k = 0; };

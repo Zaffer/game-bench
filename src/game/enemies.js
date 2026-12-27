@@ -74,11 +74,14 @@ export class Soldier {
     if (this.reactT > 0) { this.reactT -= dt; this.aimAt(t, dt, 6); return null; }
     const los = (this.losT = (this.losT ?? 0) - dt) <= 0 ? ((this.losT = 0.12 + rnd(0.06)), (this.seen = w.los(this.x, this.z, t.x, t.z))) : this.seen; if (los) { this.noLos = 0; this.lastSeen = [t.x, t.z]; } else this.noLos += dt;
     if (R.aura) { this.auraT = (this.auraT ?? 0) - dt; if (this.auraT <= 0) { this.auraT = 0.5; for (const e of g.enemies) if (e !== this && e.alive && e.R && dist2(e.x, e.z, this.x, this.z) < 100) e.buff = 0.8; } g.fx.marks.add(4, this.x, this.y, this.z, 1.5, '#ff5a3a', 0.45, 0); this.callT = (this.callT ?? rnd(5, 8)) - dt; if (this.callT < 0 && this.td < 26) { this.callT = 18; this.bark('CALLING REINFORCEMENTS'); g.director.flare(this); } }
+    // nobody camps out of view: after a few seconds unseen, leave cover and push until the fight is on screen again
+    const seenNow = los && g.onScreen(this.x, this.z, -0.6); this.offT = seenNow ? 0 : (this.offT ?? 0) + dt; if (this.offT > (R.laser === 1 ? 9 : 4)) { if (!this.press && this.cover) { this.cover.used = null; this.cover = null; } this.press = true; } else if (seenNow && this.td < R.far) this.press = false;
     // run from live grenades
     for (const n of g.combat.nades) if (n.team === 0 && n.src !== 'gl' && dist2(n.x, n.z, this.x, this.z) < (n.r + 0.6) ** 2 && n.bounces > 0 && !R.shield && this.scale < 1.1) { if (!this.fled) { this.fled = 1; if (Math.random() < 0.6) this.bark('GRENADE!'); } this.firing = false; this.burst = 0; this.tellT = -1; const a = Math.atan2(this.x - n.x, this.z - n.z); this.turn(a, dt, 12); return [Math.sin(a), Math.cos(a)]; } this.fled = 0;
     const shootOk = this.shoot(dt, t, los);
     if (shootOk === 'hold') return null;
     if (R.shield) this.aimAt(t, dt, 1);
+    if (this.press) { const f = w.flowDir(this.x, this.z, fd); this.crouched = false; this.spot = null; if (f < 1e8 && (fd.x || fd.z)) { this.turn(Math.atan2(fd.x, fd.z), dt, 8); return [fd.x, fd.z]; } return this.goTo(t.x, t.z, dt, true); }
     // positioning
     this.think -= dt; let move = null;
     if (R.cover && this.cover && (this.cover.used !== this || !this.cover.o.alive)) this.cover = null;
@@ -126,7 +129,7 @@ export class Soldier {
     if (R.flame) { const a = this.face + rndS(0.12); g.combat.bullet({ x: m.x, y: m.y, z: m.z, a, speed: 14, range: 6.6, dmg: R.dmg, team: 1, kind: 'f', owner: this, knock: 0 }); if (this.burst % 2) g.fx.flame(m.x, m.y, m.z, a, 1); if (this.burst % 4 === 0) g.audio.at('flamepuff', this.x, this.z, 0.6); return; }
     const n = R.pellets ?? 1; const lead = this.team ? clamp(this.td / R.bs, 0, 0.9) * g.diff.lead : 0; const base = R.sweep || R.laser === 1 ? this.face : Math.atan2(t.x + t.vx * lead - m.x, t.z + t.vz * lead - m.z);
     let ox = m.x, oz = m.z; if (g.world.ray(this.x, this.z, m.x, m.z, (o) => o.low || o.def.passBullets || o.water, {})) { ox = this.x; oz = this.z; }
-    for (let i = 0; i < n; i++) { const a = base + (n > 1 ? ((i / (n - 1)) * 2 - 1) * R.spread : rndS(R.spread * g.diff.spread)); const vy = !this.team && t.air ? clamp((t.y + (t.alt ?? 0) - m.y) / Math.max(0.15, this.td / R.bs), -30, 40) : 0; g.combat.bullet({ x: ox, y: m.y, z: oz, vy, a, speed: R.bs, range: R.laser ? 42 : R.far + 9, dmg: R.dmg, team: this.team, kind: R.splash ? 'r' : 'b', splash: R.splash ?? 0, owner: this, w: this.team ? 0.075 : 0.045, color: col, knock: R.laser === 1 ? 5 : 1.2, len: R.laser === 1 ? 3 : undefined }); }
+    for (let i = 0; i < n; i++) { const a = base + (n > 1 ? ((i / (n - 1)) * 2 - 1) * R.spread : rndS((R.spread ?? 0.02) * g.diff.spread)); const vy = !this.team && t.air ? clamp((t.y + (t.alt ?? 0) - m.y) / Math.max(0.15, this.td / R.bs), -30, 40) : 0; g.combat.bullet({ x: ox, y: m.y, z: oz, vy, a, speed: R.bs, range: R.laser ? 42 : R.far + 9, dmg: R.dmg, team: this.team, kind: R.splash ? 'r' : 'b', splash: R.splash ?? 0, owner: this, w: this.team ? 0.075 : 0.045, color: col, knock: R.laser === 1 ? 5 : 1.2, len: R.laser === 1 ? 3 : undefined }); }
     g.fx.muzzle(m.x, m.y, m.z, base, { color: this.team ? '#ff9a5a' : '#ffc56a', flash: n > 1 ? 1.4 : 0.85 }); if (!R.splash && Math.random() < 0.6) g.fx.casing(m.x - Math.sin(base) * 0.6, m.y, m.z - Math.cos(base) * 0.6, base, n > 1 ? 1.8 : 1); g.audio.shot(R.splash ? 'rocket' : { ak: 'ak', lmg: 'lmg', shotgun: 'shotgun', dmr: 'dmr', pistol: 'pistol', shield: 'pistol', carbine: 'carbine' }[R.arm] ?? 'ak', this.x, this.z, 1, 0.55);
   }
   ally(dt) {

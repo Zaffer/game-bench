@@ -92,7 +92,8 @@ export class Particles extends Emitter {
       const up = vec3(cameraViewMatrix.element(0).y, cameraViewMatrix.element(1).y, cameraViewMatrix.element(2).y);
       vW.assign(vec2(a.y.add(off.y.mul(up.y)).sub(c.w), s));
       const flat = cameraViewMatrix.mul(vec4(a.xyz.add(vec3(q.x, 0, q.y).mul(s)), 1)).xyz;
-      const pos = select(ty.equal(7), flat, vc.add(vec3(off, 0)));
+      const pull = select(ty.equal(5).or(ty.equal(8)), s.mul(0.95).min(7), select(ty.equal(1), s.mul(0.5), 0)); const vp = vc.mul(vc.z.negate().sub(pull).div(vc.z.negate())); // glows are drawn nearer the lens so the ground cannot slice them
+      const pos = select(ty.equal(7), flat, vp.add(vec3(off, 0)));
       const clip = cameraProjectionMatrix.mul(vec4(pos, 1));
       return select(a.w.greaterThan(0), clip, vec4(2, 2, 2, 1));
     })();

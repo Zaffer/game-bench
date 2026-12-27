@@ -81,14 +81,14 @@ export class Terrain {
     const w = positionWorld.xz, suv = w.div(N).add(0.5), duv = vec2(suv.x, suv.y);
     const macro = texture(noiseTex, w.mul(0.011)), macro2 = texture(noiseTex, w.mul(0.037));
     const wob = suv.add(macro2.rg.sub(0.5).mul(1.6 / N));
-    const sp = texture(st, wob).level(0);
+    const fineN = texture(noiseTex, w.mul(0.21)).g; const sp = texture(st, wob).level(0).add(texture(st, wob.add(vec2(0.004, 0.002))).level(0)).add(texture(st, wob.add(vec2(-0.002, 0.004))).level(0)).add(texture(st, wob.add(vec2(-0.002, -0.004))).level(0)).mul(0.25).toVar();
     const L = def.layers, smp = (l) => { const u = w.div(l.scale ?? 4), a = texture(ground, u).depth(l.id), b = texture(ground, u.mul(0.37).add(0.37)).depth(l.id); return mix(a, b, 0.32); };
     const tint = (l) => uniform(new THREE.Color(l.tint));
     const node = Fn(() => {
       const s0 = smp(L[0]).toVar(), nrm = s0.xy.toVar(), alb = tint(L[0]).mul(s0.z).toVar(), h = s0.w.toVar(), ro = float(L[0].rough ?? 0.95).toVar();
       const ws = [sp.r, sp.g, sp.b];
       for (let i = 1; i < L.length; i++) {
-        const s = smp(L[i]).toVar(), wi = ws[i - 1], k = smoothstep(0.38, 0.62, wi.add(s.w.sub(h).mul(0.35).mul(smoothstep(0, 0.1, wi)))).mul(smoothstep(0.02, 0.12, wi)).toVar();
+        const s = smp(L[i]).toVar(), wi = ws[i - 1], k = smoothstep(0.24, 0.76, wi.add(s.w.sub(h).mul(0.2)).add(macro2.b.sub(0.5).mul(0.28)).add(fineN.sub(0.5).mul(0.3))).mul(smoothstep(0.02, 0.2, wi)).toVar();
         alb.assign(mix(alb, tint(L[i]).mul(s.z), k)); nrm.assign(mix(nrm, s.xy, k)); ro.assign(mix(ro, L[i].rough ?? 0.95, k)); h.assign(mix(h, s.w, k));
       }
       alb.mulAssign(mix(0.72, 1.24, macro.r)).mulAssign(mix(0.88, 1.1, macro2.g));
@@ -100,7 +100,7 @@ export class Terrain {
     });
     const dc = texture(decals.color.texture, duv), e = 1 / decals.height.width, dh = (o) => texture(decals.height.texture, duv.add(o)).r;
     const hx = dh(vec2(e, 0)).sub(dh(vec2(-e, 0))), hz = dh(vec2(0, e)).sub(dh(vec2(0, -e))), hC = dh(vec2(0));
-    const base = node(), wetA = clamp(U.wet.mul(1.4).mul(smoothstep(0.42, 0.68, macro2.r.mul(0.7).add(macro.g.mul(0.3)))), 0, 1).add(sp.a.sub(1).mul(0)).toVar();
+    const base = node(), wetA = clamp(U.wet.mul(1.4).mul(smoothstep(0.42, 0.68, macro2.r.mul(0.7).add(macro.g.mul(0.3)))), 0, 1).add(float(0)).toVar();
     const alb = base.rgb.mul(mix(1, 0.55, U.wet)).toVar();
     const n2 = nNode();
     m.colorNode = Fn(() => { const c = alb.toVar(); c.assign(c.mul(clamp(hC.sub(0.5).mul(1.1).add(1), 0.45, 1.3))); c.assign(c.mul(dc.a.oneMinus()).add(dc.rgb)); return vec4(c, 1); })();
