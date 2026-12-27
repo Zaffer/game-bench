@@ -1,35 +1,12 @@
 import { assetURL } from '../asset'
 import type { Battle } from '../game/battle'
-import type { Level } from '../game/level'
+import { objectives, awards, timeText } from '../progress'
+export { timeText } from '../progress'
 import { missions } from '../game/level'
 import type { Profile } from '../profile'
 import { icon } from './icons'
 
-const objectives={
-  train:{type:'Interdiction',par:55},
-  rescue:{type:'Rescue',par:37},
-  raid:{type:'Sabotage',par:35},
-  capture:{type:'Capture',par:55},
-  escort:{type:'Escort',par:45},
-  armor:{type:'Siege',par:50},
-}
-
 export const scoreText = (n:number) => String(n).padStart(6,'0')
-export function timeText(t:number) {
-  return [Math.floor(t/60), Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':')
-}
-
-export function awards(level:Level,complete:boolean,time:number,veteran:boolean) {
-  const kind=level.assignment.kind
-  if(kind==='waves') return []
-  const {par}=objectives[kind]
-  return [
-    {label:'Extract',earned:complete},
-    {label:'Under '+timeText(par),earned:complete && time>0 && time<par},
-    {label:'Veteran',earned:complete && veteran},
-  ]
-}
-
 function stars(list:ReturnType<typeof awards>) {
   return '<span class="stars">'+list.map(a=>`<span class="${a.earned?'earned':''}" aria-label="${a.label}, ${a.earned?'earned':'unearned'}">${icon('star')}${a.label}</span>`).join('')+'</span>'
 }

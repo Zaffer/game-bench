@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { Battle } from '../src/game/battle'
 import { flightDeck, missions, outpost } from '../src/game/level'
 import { recordRun,readProfile } from '../src/profile'
-import { awards } from '../src/ui/campaign'
+import { available, awards, earnedSince, outfits, progress } from '../src/progress'
 
 test('failed campaign runs do not grant stars or overwrite extraction records',()=>{
   const p=readProfile()
@@ -53,4 +53,34 @@ test('survival waves and high scores are banked before extraction',()=>{
   expect(p.bestWave).toBe(3)
   expect(p.fastest.deck).toBeUndefined()
   expect(awards(b.level,true,12,true)).toHaveLength(0)
+})
+
+test('cosmetics are permanent and use prior records without a reset',()=>{
+  const p=readProfile()
+  const before=progress(p)
+  expect(p.outfit).toBe('dune')
+  expect(outfits.filter(k=>available(k,before))).toEqual(['dune'])
+  const extract=(i:number,expert=false)=>{
+    const b=new Battle(missions[i](),'carbine',18,expert?'veteran':'regular')
+    b.elapsed=expert?24:68
+    b.state='won'
+    b.award(2000)
+    recordRun(p,b)
+  }
+  extract(0)
+  expect(earnedSince(before,progress(p))).toEqual(['canopy'])
+  const first=progress(p)
+  extract(0)
+  expect(earnedSince(first,progress(p))).toEqual([])
+  for(let i=1;i<missions.length;i++) extract(i)
+  expect(earnedSince(first,progress(p))).toEqual(['frost','night'])
+  expect(progress(p).clears).toBe(6)
+  const campaign=progress(p)
+  p.bestWave=5
+  expect(earnedSince(campaign,progress(p))).toEqual(['flight'])
+  const survivor=progress(p)
+  for(let i=0;i<missions.length;i++) extract(i,true)
+  expect(progress(p).stars).toBe(18)
+  expect(earnedSince(survivor,progress(p))).toEqual(['honor'])
+  expect(outfits.every(k=>available(k,progress(p)))).toBe(true)
 })

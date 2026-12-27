@@ -4,6 +4,8 @@ import { operations,missions } from './game/level'
 import { weapons } from './game/equipment'
 import type { Loadout } from './game/equipment'
 import type { Battle } from './game/battle'
+import { available, progress, uniforms } from './progress'
+import type { Outfit } from './progress'
 
 export interface Profile {
   best: number
@@ -14,6 +16,7 @@ export interface Profile {
   fastest: Record<string,number>
   veteran: Record<string,boolean>
   loadout: Loadout
+  outfit: Outfit
   muted: boolean
   music: number
   effects: number
@@ -24,7 +27,7 @@ export interface Profile {
   assist: boolean
 }
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true}
 
 export function readProfile(): Profile {
   const profile:Profile = { ...initial,records:{},fastest:{},veteran:{} }
@@ -52,6 +55,7 @@ export function readProfile(): Profile {
       profile.veteran[id]=raw.veteran?.[id]===true
     }
     if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
+    if (!Object.hasOwn(uniforms,profile.outfit) || !available(profile.outfit,progress(profile))) profile.outfit='dune'
   } catch { /* Local progress is optional. */ }
   return profile
 }
