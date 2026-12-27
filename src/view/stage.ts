@@ -5,6 +5,7 @@ import {
 } from 'three/webgpu'
 import type { Point } from '../game/math'
 import type { Outfit } from '../progress'
+import type { Graphics } from '../profile'
 import { clamp, damp, distance, Random } from '../game/math'
 import type { Battle } from '../game/battle'
 import { release, World } from './world'
@@ -26,13 +27,19 @@ export interface Quality {
   maxPixels?: number
 }
 
-export async function chooseQuality(): Promise<Quality> {
-  // Probe before creating the canvas context so software adapters never pay for MSAA.
+export async function chooseQuality(preset:Graphics='auto'): Promise<Quality> {
+  // The DOM, reticle and hit feedback stay at native resolution for all
+  // presets. Only the WebGPU scene pays the cost of a high sample count.
+  const high={msaa:true, shadows:2048, pixelRatio:Math.min(1.75,devicePixelRatio), maxPixels:3700000}
+  if(preset==='high') return high
   const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).catch(()=>null)
   const software = !adapter || adapter.info?.isFallbackAdapter || adapter.info?.architecture === 'swiftshader'
-  return software
-    ? {msaa:false, shadows:0, pixelRatio:1, maxPixels:690000}
-    : {msaa:true, shadows:2048, pixelRatio:Math.min(1.75,devicePixelRatio), maxPixels:3700000}
+  if(preset==='performance') return {msaa:false,shadows:0,pixelRatio:1,maxPixels:software?465000:1150000}
+  if(software) return {msaa:false,shadows:0,pixelRatio:1,maxPixels:690000}
+  if(matchMedia('(pointer:coarse)').matches) {
+    return {msaa:true,shadows:0,pixelRatio:Math.min(1.55,devicePixelRatio),maxPixels:1490000}
+  }
+  return high
 }
 
 function makeRenderer(canvas:HTMLCanvasElement,quality:Quality,forceWebGL=false) {

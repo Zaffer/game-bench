@@ -278,7 +278,7 @@ h1:has(.printed) span { opacity: 0; }
   letter-spacing:.04em;
 }
 .binds dd, .backend b { font:500 .688em var(--mono); color:#f9b752; }
-.option { padding:.788em 0; }
+.option { padding:.588em 0; }
 .option span { display:flex; align-items:center; gap:.7em; font-size:.805em; color:#b6b4a8; }
 .option[aria-pressed=true] span { color:var(--accent); }
 .option span i { width:1.94em; height:1em; background:#39474c; padding:.161em; }
@@ -287,8 +287,18 @@ h1:has(.printed) span { opacity: 0; }
 .option input { accent-color:var(--accent); margin-left:auto; width:40%; }
 .option b { min-width:4em; text-align:right; font:500 .704em var(--mono); }
 .option:hover { color:#ffb251; }
-.backend { margin-top:1em; border:0; color:var(--muted); font-size:.818em; }
+.backend { padding:.1em 0; border:0; color:var(--muted); font-size:.818em; }
 .backend b { font-size:.85em; }
+.quality { display:flex; justify-content:space-between; align-items:baseline; padding:.75em 0 .61em; }
+.quality b { letter-spacing:.046em; font-weight:600; }
+.quality span { font-size:.817em; color:#b6b4a8; text-transform:none; }
+[data-view=settings] .panel .difficulty p { min-height:0; margin-bottom:.385em; }
+[data-view=settings] .tabs { margin-bottom:.531em; }
+@media(max-width:390px){
+  [data-view=settings] .panel { padding:1em; }
+  [data-view=settings] .tabs button { font-size:.77em; }
+  .quality span { font-size:.743em; }
+}
 .summary { display:grid; grid-template-columns:repeat(2,1fr); gap:.6em; margin-top:1em; }
 .summary div { padding:.7em; background:#1d2b30; }
 .summary dt { color:#b8b9ad; font-size:.74em; letter-spacing:.12em; }

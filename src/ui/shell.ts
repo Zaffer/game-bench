@@ -7,7 +7,8 @@ import type { Difficulty } from '../game/difficulty'
 import { missions, SURVIVAL } from '../game/level'
 import { weapons } from '../game/equipment'
 import type { Loadout } from '../game/equipment'
-import type { Profile } from '../profile'
+import { presets } from '../profile'
+import type { Graphics, Profile } from '../profile'
 import type { Device } from '../input'
 import { available, outfits, progress, uniforms } from '../progress'
 import type { Outfit } from '../progress'
@@ -181,6 +182,8 @@ export class Shell {
   }
 
   private settingsPanel() {
+    const graphics=presets.map(name=>
+      '<button data-action="graphics-'+name+'" aria-pressed="'+(this.profile.graphics===name)+'">'+name+'</button>').join('')
     const toggle = (key:Toggle, label:string) => {
       const enabled = key === 'muted' ? !this.profile.muted : this.profile[key]
       return `<button class="option" data-action="switch-${key}" aria-pressed="${enabled}">
@@ -194,7 +197,10 @@ export class Shell {
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
       ${slider('radio','Radio')}${toggle('captions','Radio captions')}
       ${toggle('shake','Camera shake')}${toggle('lead','Camera follows aim')}${toggle('assist','Stick aim assist')}
-      </div><div class="backend">Renderer <b>${this.backend}</b></div>`,'System')
+      </div>
+      <div class="quality"><b>Graphics</b><span>Applies on next deployment</span></div>
+      <div class="tabs" aria-label="Graphics quality">${graphics}</div>
+      <div class="backend">Renderer <b>${this.backend}</b></div>`,'System')
   }
 
   get selection() { return this.selected }
@@ -305,6 +311,10 @@ export class Shell {
     else if (name==='ease') {
       this.profile.mode='recruit'
       this.callbacks.deploy(this.retry)
+    } else if (name.startsWith('graphics-')) {
+      this.profile.graphics=name.slice(9) as Graphics
+      this.callbacks.settings()
+      this.settingsPanel()
     } else if (name.startsWith('mode-')) {
       this.profile.mode=name.slice(5) as Difficulty
       this.callbacks.settings()

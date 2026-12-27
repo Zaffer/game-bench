@@ -36,6 +36,7 @@ let accumulator = 0
 let session = 0
 let ready = false
 let recovering=false
+let preset=profile.graphics
 
 function connected() {
   stage.renderer.onDeviceLost=()=>void reconnect()
@@ -81,10 +82,11 @@ async function reconnect() {
   }
 }
 
-async function prepare() {
+async function prepare(index=profile.mission) {
   const [{Stage,chooseQuality}] = await graphics
-  battle = new Battle(operations[profile.mission](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
-  stage = new Stage(canvas,battle,await chooseQuality(),profile.outfit)
+  preset=profile.graphics
+  battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
+  stage = new Stage(canvas,battle,await chooseQuality(preset),profile.outfit)
   try {
     await stage.init()
   } catch (error) {
@@ -96,10 +98,11 @@ async function prepare() {
   }
   connected()
 }
-const boot = prepare().catch(error => {
+function failed(error:unknown) {
   shell.renderer='Offline'
   console.error('Unable to start graphics',error)
-})
+}
+const boot = prepare().catch(failed)
 
 function settings() {
   saveProfile(profile)
@@ -126,13 +129,23 @@ async function deploy(index=profile.mission) {
   shell.show('loading')
   await boot
   if (id !== session) return
+  const changed=profile.graphics!==preset
+  if(changed) {
+    ready=false
+    if(stage) {
+      stage.renderer.onDeviceLost=()=>{}
+      await stage.renderer.dispose()
+    }
+    replaceCanvas()
+    await prepare(index).catch(failed)
+  }
   if (!ready) {
     shell.show('error')
     return
   }
   restoreCanvas()
   const [, {Overlay}] = await graphics
-  if (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || stage.outfit!==profile.outfit || battle.level.id!==operations[index]().id) {
+  if (!changed && (overlay || battle.mode!==profile.mode || battle.loadout !== profile.loadout || stage.outfit!==profile.outfit || battle.level.id!==operations[index]().id)) {
     battle = new Battle(operations[index](),profile.loadout,Math.floor(Math.random()*1e9),profile.mode)
     stage.restart(battle,profile.outfit)
   }

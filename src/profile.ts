@@ -25,9 +25,12 @@ export interface Profile {
   shake: boolean
   lead:boolean
   assist: boolean
+  graphics: Graphics
 }
+export const presets=['auto','performance','high'] as const
+export type Graphics=typeof presets[number]
 const key = 'dustline.v1'
-const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true}
+const initial: Profile = {best:0,bestWave:0, mission:0, mode:'regular', records:{}, fastest:{}, veteran:{}, loadout:'carbine', outfit:'dune', muted:false, music:.56, effects:.78, radio:.86, captions:true, shake:true, lead:true,assist:true,graphics:'auto'}
 
 export function readProfile(): Profile {
   const profile:Profile = { ...initial,records:{},fastest:{},veteran:{} }
@@ -55,6 +58,7 @@ export function readProfile(): Profile {
       profile.veteran[id]=raw.veteran?.[id]===true
     }
     if (!Object.hasOwn(weapons,profile.loadout)) profile.loadout = 'carbine'
+    if (!presets.includes(profile.graphics)) profile.graphics='auto'
     if (!Object.hasOwn(uniforms,profile.outfit) || !available(profile.outfit,progress(profile))) profile.outfit='dune'
   } catch { /* Local progress is optional. */ }
   return profile
