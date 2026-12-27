@@ -23,7 +23,18 @@ export const SUPPORT = {
   sentry: { name: 'SENTRY GUN', short: 'SENTRY', cost: 42, icon: 'sentry', r: 1.2, desc: 'Drops in, holds a corner for 35 seconds.' },
   resupply: { name: 'RESUPPLY DROP', short: 'RESUPPLY', cost: 34, icon: 'resupply', r: 1.4, desc: 'Plates, a medkit and special ammunition.' },
 };
-export const SUPPORT_ORDER = ['mortar', 'gunrun', 'sentry', 'resupply'];
+export const SUPPORT_ORDER = ['mortar', 'gunrun', 'sentry', 'resupply', 'smoke', 'mines', 'fpv'];
+Object.assign(SUPPORT, {
+  smoke: { name: 'SMOKE SCREEN', short: 'SMOKE', cost: 22, icon: 'smoke', r: 5.5, desc: 'Ten seconds nobody can aim through.' },
+  mines: { name: 'CLAYMORE LINE', short: 'MINES', cost: 28, icon: 'mines', r: 1.0, strip: 9, across: 1, desc: 'Five across the way they are coming.' },
+  fpv: { name: 'FPV DRONE', short: 'FPV', cost: 34, icon: 'fpv', r: 1.2, self: 1, desc: 'You fly it. Fire to detonate. Eight seconds of battery.' },
+});
+// One attachment on the primary.
+export const ATTACH = {
+  ext: { name: 'Extended magazine', desc: '35% more rounds before the reload' },
+  comp: { name: 'Compensator', desc: 'Spread and climb cut by 45%' },
+  supp: { name: 'Suppressor', desc: 'Nobody hears it past 5 m. Double damage to anyone who has not seen you' },
+};
 
 // Permanent armory upgrades, bought with requisition.
 export const UPGRADES = {
@@ -39,5 +50,6 @@ export const PERKS = {
   double: { name: 'Double tap', desc: 'Every fourth round fires twice' }, vamp: { name: 'Field dressing', desc: 'Kills inside 5 m restore 6 health' }, shrap: { name: 'Shrapnel', desc: 'Enemies killed by blasts burst again' },
   hot: { name: 'Tracer mix', desc: 'Rounds set targets alight after 5 hits' }, spring: { name: 'Quick feet', desc: 'Rolling recharges 40% faster and reloads 25% of the magazine' }, rico: { name: 'Ricochet', desc: 'Rounds bounce once off hard cover' },
   ghost: { name: 'Second wind', desc: 'Once per wave, survive a killing hit' }, big: { name: 'Bigger bang', desc: '+30% blast radius' }, mag: { name: 'Taped magazines', desc: '+40% magazine size' }, dc: { name: 'Danger close', desc: 'Blasts never hurt you, and heal 2 per kill' },
+  first: { name: 'First round', desc: 'The first round of every magazine hits four times as hard' }, split: { name: 'Cluster frags', desc: 'Frags break into three more' }, scav: { name: 'Scavenger', desc: 'One kill in ten hands you a plate' }, calm: { name: 'Steady nerves', desc: 'Close calls last twice as long and refill the magazine' }, cheap: { name: 'Priority net', desc: 'Fire support costs a quarter less' },
   sentry2: { name: 'Battle buddy', desc: 'A sentry deploys free at each wave' }, kev: { name: 'Trauma plates', desc: '+1 plate, refilled each wave' }, tempo: { name: 'Tempo', desc: '+3% fire rate per multiplier step' }, pierce: { name: 'Steel core', desc: 'Rounds pierce one more body' },
 };
