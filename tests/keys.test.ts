@@ -27,3 +27,50 @@ test('explicit bindings override secondary shortcuts and an invalid keymap falls
   expect(canBind('Escape')).toBe(false)
   expect(readKeys({ west: 'KeyE' })).toEqual(defaultKeys)
 })
+
+test('denied, malformed and stale local storage leave playable defaults', () => {
+  const blocked = readProfile({
+    getItem() {
+      throw new Error('blocked')
+    },
+  })
+  expect(blocked.mode).toBe('regular')
+  expect(readProfile({ getItem: () => '{bad json' }).loadout).toBe('carbine')
+  const legacy = readProfile({
+    getItem: () =>
+      JSON.stringify({
+        best: -1,
+        bestWave: 1.1,
+        mission: -2,
+        mode: 'retired',
+        graphics: 'gone',
+        records: { relay: -1 },
+        veteran: { relay: true },
+        speed: { relay: true },
+        range: { smg: -1 },
+        loadout: 'gone',
+        outfit: 'honor',
+        deadzone: 1,
+        effects: 33,
+        music: -1,
+        radio: 0.4,
+        swapPad: true,
+      }),
+  })
+  expect(legacy.records).toEqual({})
+  expect(legacy.best).toBe(0)
+  expect(legacy.bestWave).toBe(0)
+  expect(legacy.mission).toBe(0)
+  expect(legacy.mode).toBe('regular')
+  expect(legacy.graphics).toBe('auto')
+  expect(legacy.veteran.relay).toBeFalsy()
+  expect(legacy.speed.relay).toBeFalsy()
+  expect(legacy.range.smg).toBeUndefined()
+  expect(legacy.loadout).toBe('carbine')
+  expect(legacy.outfit).toBe('dune')
+  expect(legacy.deadzone).toBe(0.19)
+  expect(legacy.effects).toBe(0.78)
+  expect(legacy.music).toBe(0.56)
+  expect(legacy.radio).toBe(0.4)
+  expect(legacy.swapPad).toBe(true)
+})

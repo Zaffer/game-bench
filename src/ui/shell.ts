@@ -41,6 +41,7 @@ type ControlPage = 'desktop' | 'pad' | 'touch'
 type Toggle = 'shake' | 'lead' | 'assist' | 'muted' | 'captions' | 'rumble'
 interface Callbacks {
   device: () => Device
+  noAudio: () => boolean
   select: (option: number) => void
   deploy: (index?: number | 'range', weapon?: Loadout) => void
   resume: () => void
@@ -118,6 +119,17 @@ export class Shell {
   private preview?: Outfit
   screen: Screen = 'home'
   private backend = 'Detecting…'
+
+  private temporary = false
+  set sessionOnly(value: boolean) {
+    if (value === this.temporary) return
+    this.temporary = value
+    const record = this.menu.querySelector<HTMLElement>('.record span')!
+    record.textContent = value ? 'Session only' : 'Best score'
+    record.title = value ? 'Browser storage unavailable. Progress will be lost on reload.' : ''
+    const message = this.content.querySelector<HTMLElement>('.storage-note')
+    if (message) message.hidden = !value
+  }
 
   set renderer(label: string) {
     this.backend = label
@@ -354,7 +366,9 @@ export class Shell {
       </div>
       <div class="quality"><b>Graphics</b><span>Applies on next deployment</span></div>
       <div class="tabs" aria-label="Graphics quality">${graphics}</div>
-      <div class="backend">Renderer <b>${this.backend}</b></div>`,
+      <div class="backend">Renderer <b>${this.backend}</b></div>
+      <p class="storage-note" ${this.temporary ? '' : 'hidden'}>Browser storage is unavailable. Reloading will clear this session’s progress.</p>
+      ${this.callbacks.noAudio() ? '<p>Audio is unavailable in this browser. Radio captions still work.</p>' : ''}`,
       'System',
     )
   }

@@ -72,7 +72,15 @@ const initial: Profile = {
 // Preserve speed stars and the uniforms they unlocked before the par times changed.
 const originalPars = { train: 55, rescue: 37, raid: 35, capture: 55, escort: 45, armor: 50 }
 
-export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
+export function profileStorage() {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
+export function readProfile(storage: Pick<Storage, 'getItem'> | undefined = profileStorage()): Profile {
   const profile: Profile = {
     ...initial,
     keys: { ...defaultKeys },
@@ -85,7 +93,7 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     profile.lead = profile.shake = profile.rumble = false
   try {
-    const raw = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
+    const raw = JSON.parse(storage?.getItem(key) ?? '{}')
     profile.keys = readKeys(raw.keys)
     for (const [k, v] of Object.entries(initial)) {
       if (typeof v !== 'object' && typeof raw[k] === typeof v) Object.assign(profile, { [k]: raw[k] })
@@ -106,8 +114,8 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
       } = create()
       const score = raw.records?.[id]
       const time = raw.fastest?.[id]
-      profile.records[id] = Number.isSafeInteger(score) && score > 0 ? score : 0
-      if (!profile.records[id]) continue
+      if (!Number.isSafeInteger(score) || score <= 0) continue
+      profile.records[id] = score
       if (Number.isFinite(time) && time > 0) profile.fastest[id] = time
       if (kind !== 'waves' && kind !== 'practice') {
         profile.speed[id] =
@@ -134,8 +142,9 @@ export function readProfile(storage?: Pick<Storage, 'getItem'>): Profile {
 export function saveProfile(data: Profile) {
   try {
     localStorage.setItem(key, JSON.stringify(data))
+    return true
   } catch {
-    /* Private mode may deny storage. */
+    return false
   }
 }
 

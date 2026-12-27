@@ -30,6 +30,7 @@ export function scoreFor(b: Battle): Score {
 /** Shared buses for one-shots, score and master mute. The score stays in phase across pauses. */
 export class Mixer {
   private ctx?: AudioContext
+  unavailable = !window.AudioContext
   private master!: GainNode
   private bed!: GainNode
   private radio!: GainNode
@@ -56,9 +57,20 @@ export class Mixer {
 
   constructor(private profile: Profile) {
     const unlock = () => {
-      if (!window.AudioContext) return
-      if (!this.ctx) this.start()
-      if (this.ctx?.state === 'suspended') void this.ctx.resume()
+      if (this.unavailable) return
+      try {
+        if (!this.ctx) this.start()
+        if (this.ctx?.state === 'suspended')
+          void this.ctx.resume().catch(() => {
+            // A rejected activation may be allowed on the next user gesture.
+          })
+      } catch {
+        // Some embeds expose the API but reject constructing an audio device.
+        this.unavailable = true
+        const context = this.ctx
+        this.ctx = undefined
+        if (context) void context.close().catch(() => {})
+      }
     }
     window.addEventListener('pointerdown', unlock, { capture: true })
     window.addEventListener('pointerup', unlock, { capture: true })

@@ -6,7 +6,7 @@ import { Review } from './ui/review'
 import { ReplayTape } from './game/replay'
 import { Shell } from './ui/shell'
 import { Hud } from './ui/hud'
-import { readProfile, recordRun, saveProfile } from './profile'
+import { readProfile, recordRun, saveProfile, profileStorage } from './profile'
 import { Mixer } from './audio'
 import { Radio } from './radio'
 import { Input } from './input'
@@ -34,7 +34,9 @@ const shell: Shell = new Shell(profile, {
   select,
   review: watch,
   device: () => input.device,
+  noAudio: () => audio.unavailable,
 })
+shell.sessionOnly = !profileStorage()
 const input = new Input(field, {
   pause,
   mapOpen: () => shell.screen === 'paused',
@@ -126,7 +128,7 @@ function failed(error: unknown) {
 const boot = prepare().catch(failed)
 
 function settings() {
-  saveProfile(profile)
+  shell.sessionOnly = !saveProfile(profile)
   audio.update()
   input.bind(profile.keys)
   input.assist = profile.assist
@@ -319,14 +321,14 @@ function frame(now: number) {
     input.active = false
     input.reset()
     recordRun(profile, battle)
-    saveProfile(profile)
+    shell.sessionOnly = !saveProfile(profile)
     audio.update('pause')
     shell.show('supply', battle)
   } else if (battle.state !== 'active') {
     input.active = false
     input.reset()
     recordRun(profile, battle)
-    saveProfile(profile)
+    shell.sessionOnly = !saveProfile(profile)
     if (battle.state === 'won' && !battle.practice) {
       field.classList.add('airborne')
       audio.hover(1.26)
