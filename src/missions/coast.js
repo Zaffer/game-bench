@@ -13,7 +13,7 @@ export const coast = {
   id: 'coast', num: 1, title: 'FIRST LIGHT', place: 'Grey Shore, 54th parallel', clock: '05:42', theatre: 'coast', music: 'coast',
   brief: 'Nobody has a beachhead until somebody has this one. Take the shore bunkers, push through the village, and kill the three guns keeping our aircraft out. A bird will meet you at the far field if there is still a sky for it.',
   outro: 'The beach is ours. Everyone else can stop getting wet.', par: 270, intel: 2,
-  side: { kind: 'kill', text: 'Signals officer in the east farmhouse yard', at: [33, -30], guard: ['officer', 'grunt', 'grunt', 'grunt'], line: 'Their signals man is in the yard east of the village. If you happen to be passing.', prize: 'launcher' },
+  side: { kind: 'kill', text: 'Kill the signals officer, east yard', at: [33, -30], guard: ['officer', 'grunt', 'grunt', 'grunt'], line: 'Their signals man is in the yard east of the village. If you happen to be passing.', prize: 'launcher' },
   bet: { text: 'Five danger-close kills', now: (g) => Math.min(5, g.stats.dc) + ' of 5', won: (g) => g.stats.dc >= 5 },
   foes: ['grunt', 'rusher', 'grenadier', 'heavy', 'sniper', 'kami'],
   look: { cloud: 0.75, sun: [-0.72, 0.42, 0.42], sunCol: '#ffb877', sunI: 5.6, sky: '#8fb0cf', bounce: '#6b5a46', fill: 1.9, envI: 0.8, fog: ['#c9b6a6', 38, 105], exposure: 1.42, tintLo: '#e3ecff', tintHi: '#fff3e2', sat: 1.12, dust: '#b39a76', grime: '#6e5b42', weather: 'motes', wind: [0.9, -0.3], windAmt: 0.7, bloom: 0.4 },
