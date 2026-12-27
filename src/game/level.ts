@@ -458,6 +458,6 @@ export function flightDeck():Level {
   }
 }
 
-export const missions = [outpost,harbor,canyon,summit,delta]
+export const missions = [outpost,harbor,canyon,summit,delta,terminal]
 export const operations = [...missions,flightDeck]
 export const SURVIVAL = operations.length-1

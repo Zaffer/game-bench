@@ -65,8 +65,15 @@ export function campaign(profile:Profile) {
 
 export function advice(b:Battle) {
   if (b.exfil) return 'Stay in the landing circle for '+b.extractionTime+' seconds. Roll inside it to dodge incoming rounds.'
+  if (b.train) {
+    const {guns,remaining}=b.train
+    if(!remaining) return 'All three guns were down. Take the medkits by the tracks and clear out the guards before you cross.'
+    if(guns[1].car.kind==='railgun') return 'Gun B calls in artillery. Hit it with grenades and keep moving until the red circles disappear.'
+    if(remaining===2 && b.support>=b.kit.requiredKills) return 'Line up with the tracks and call your airstrike along the train to hit both guns.'
+    const tactic=guns[2].car.kind==='railgun'?'Step between the lines when gun C fires.':'Roll across gun A’s burst when the line turns yellow.'
+    return tactic+' Each destroyed gun drops a medkit and a frag on your side of the tracks.'
+  }
   if (b.support>=b.kit.requiredKills) return 'Your airstrike was ready. Aim through a group and use the jet to clear a path.'
-  if (b.train) return 'The middle car fires artillery. Destroy it first, then aim your airstrike along the track to hit both remaining guns.'
   if (b.patrol) return 'Stay in the ring to revive each soldier. Step out to dodge incoming fire. Your team will cover you once they’re up.'
   if (b.armor) return 'Save grenades for the tank. Roll clear of the mortar rings and attack during the gaps between bursts.'
   if (b.waves) return 'Each supply drop restores health and refills your magazine. Spend your ammo and keep moving.'

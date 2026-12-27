@@ -18,7 +18,7 @@ import { Overlay } from '../src/ui/overlay'
 import { Input } from '../src/input'
 import { Battle } from '../src/game/battle'
 import { neutral } from '../src/game/controls'
-import { operations, terminal } from '../src/game/level'
+import { operations } from '../src/game/level'
 const hud=new Hud(document.querySelector('#hud'))
 const input=new Input(document.querySelector('#game'),{})
 const high=location.search.includes('high')
@@ -26,7 +26,7 @@ const quality={pixelRatio:1,msaa:high,shadows:high?2048:0}
 let stage
 await document.fonts.ready
 window.scene=async(id,index)=>{
-  const level=index===7?terminal():operations[index]()
+  const level=operations[index]()
   const b=new Battle(level)
   hud.update(b,input)
   b.elapsed=26.3

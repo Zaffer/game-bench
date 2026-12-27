@@ -57,6 +57,7 @@ export class Hud {
     if(b.events.some(e=>e.type==='treat')) this.lesson='Hold the ring to bring a rifleman into your squad.'
     else if(b.events.some(e=>e.type==='online')) this.lesson='Leaving the ring keeps your progress.'
     else if(b.events.some(e=>e.type==='phase')) this.lesson='Shoot the yellow rear grille for double damage.'
+    else if(b.events.some(e=>e.type==='artillery')) this.lesson='Destroy gun B to stop the artillery.'
     if(this.lesson) this.lessonUntil=b.elapsed+5.1
   }
 
@@ -147,7 +148,8 @@ export class Hud {
       this.lesson=''
       this.lessonUntil=0
     }
-    const lesson=b.elapsed<this.lessonUntil && !b.exfil ? this.lesson : ''
+    const disarmed=b.train?.guns[1].car.kind==='wreck'
+    const lesson=b.elapsed<this.lessonUntil && !b.exfil && !disarmed ? this.lesson : ''
     this.fields.get('comms')!.hidden=!caption && !lesson
     text('source',caption?'HQ':'Tip')
     text('caption',caption || lesson)

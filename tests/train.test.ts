@@ -8,6 +8,7 @@ import type { RailGun } from '../src/game/train'
 import { weapons } from '../src/game/equipment'
 import type { Loadout } from '../src/game/equipment'
 import { trial } from './pilot'
+import { advice } from '../src/ui/campaign'
 
 function yard() {
   const level=terminal()
@@ -83,6 +84,19 @@ test('an artillery kill cancels the salvo, wrecks block shots until the train ex
   expect(b.clear({x:mid.car.x,z:2},{x:mid.car.x,z:-6})).toBe(true)
   expect(t.cars.every(c=>c.hp===0)).toBe(true)
   expect(b.supplies).toHaveLength(6)
+})
+
+test('debriefing advice reflects the guns left at the time of defeat',()=>{
+  const {b,t,disable}=yard()
+  expect(advice(b)).toContain('Gun B')
+  disable(t.guns[1])
+  expect(advice(b)).toContain('gun C')
+  b.support=b.kit.requiredKills
+  expect(advice(b)).toContain('airstrike')
+  disable(t.guns[2])
+  expect(advice(b)).toContain('gun A')
+  disable(t.guns[0])
+  expect(advice(b)).toContain('All three')
 })
 
 test('an operator running into the train does not slip through a coupling',()=>{

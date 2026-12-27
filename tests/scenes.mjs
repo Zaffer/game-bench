@@ -18,7 +18,7 @@ try {
   const args=process.argv.slice(2)
   const fixtures=['jet-'+SURVIVAL,'fall290-'+SURVIVAL,'fall590-'+SURVIVAL,
     'supply-'+SURVIVAL,'supply-3','tank-3','rear-3','uplink-1','river-4','rescue-4','boarding-4',
-    ...operations.map((_,i)=>'exfil-'+i)]
+    'train-5','engine-5','damage-5',...operations.map((_,i)=>'exfil-'+i)]
   for(const spec of args.length?args:fixtures){
     const [id,index]=spec.split('-')
     await page.evaluate(([id,index])=>window.scene(id,index),[id,Number(index)])
