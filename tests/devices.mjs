@@ -141,7 +141,12 @@ async function controller() {
   const page=await browser.newPage({viewport:{width:1280,height:720}})
   monitor(page)
   await page.addInitScript(()=>{
+    window.rumbles=[]
     const pad=window.pad={index:0,id:'Standard controller',connected:true,mapping:'standard',
+      vibrationActuator:{
+        playEffect:async(mode,effect)=>{window.rumbles.push({mode,...effect});return 'complete'},
+        reset:async()=>{window.rumbles.push({mode:'reset'});return 'complete'},
+      },
       axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad.connected?pad:null]})
   })
@@ -182,6 +187,8 @@ async function controller() {
     assert.equal(await page.locator('#hud').getAttribute('data-device'),'pad')
     const ammo=Number(await field(page,'ammo').innerText())
     assert.ok(ammo>0&&ammo<42,'Independent right stick fire')
+    const pulses=()=>page.evaluate(()=>window.rumbles)
+    assert.ok((await pulses()).some(p=>p.mode==='dual-rumble' && p.duration===31))
     await press(5)
     await press(4)
     assert.equal(await field(page,'grenades').innerText(),'2')
@@ -210,6 +217,7 @@ async function controller() {
     await sticks(0,0,0,0)
     await press(9)
     await page.waitForSelector('[data-view=paused]')
+    assert.equal((await pulses()).at(-1).mode,'reset')
     await focus('plot')
     await press(0)
     await press(15)
@@ -227,6 +235,15 @@ async function controller() {
     await focus('resume')
     await press(0)
     await waitActive(page)
+    await press(9)
+    await action(page,'settings').click()
+    await action(page,'switch-rumble').click()
+    await press(1)
+    await action(page,'resume').click()
+    const count=(await pulses()).length
+    await sticks(0,0,.7,-.7)
+    await page.waitForTimeout(295)
+    assert.equal((await pulses()).length,count,'Disabled rumble')
     await page.evaluate(()=>{window.pad.connected=false})
     await page.waitForSelector('[data-view=paused]:visible')
     await action(page,'resume').click()

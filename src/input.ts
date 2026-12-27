@@ -6,6 +6,7 @@ import { FRAG_DEFAULT, FRAG_RANGE } from './game/equipment'
 import { TILT } from './view/projection'
 import type { Point } from './game/math'
 import type { Stage } from './view/stage'
+import { Haptics } from './haptics'
 
 export type Device = 'mouse' | 'keys' | 'touch' | 'pad'
 interface Stick { id: number; cx: number; cy: number; value: Point }
@@ -47,6 +48,8 @@ export class Input {
   private keyAim?:Point
   private keepAimUntil=0
   private padBlocked=false
+  private haptics=new Haptics()
+  private actuator?:GamepadHapticActuator
   private repeatIn=0
   private direction=0
   private stage?:Stage
@@ -153,6 +156,7 @@ export class Input {
   }
 
   reset() {
+    this.haptics.stop()
     this.order=undefined
     this.left = this.right = undefined
     this.shots=this.tap=false
@@ -161,6 +165,10 @@ export class Input {
     this.down.clear()
     this.triggers.clear()
     this.atPress=undefined
+  }
+
+  feedback(b:Battle) {
+    if(this.device==='pad' && this.active) this.haptics.respond(b,this.actuator)
   }
 
   poll() {
@@ -172,6 +180,7 @@ export class Input {
       // Embedded sites can disallow the gamepad API via Permissions Policy.
       this.padBlocked=true
     }
+    this.actuator=pad?.vibrationActuator
     if (!pad) {
       if(this.order && !this.order.touch) this.order=undefined
       if (this.device==='pad') {

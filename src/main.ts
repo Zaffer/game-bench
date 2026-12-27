@@ -243,6 +243,7 @@ function frame(now:number) {
     stage.fx.event(e,battle.level)
     overlay.event(e)
   }
+  if(profile.rumble && battle.events.length) input.feedback(battle)
   const call=radio.update(battle)
   if(call) audio.transmit(call)
   hud.teach(battle)

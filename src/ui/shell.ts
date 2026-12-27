@@ -22,7 +22,7 @@ import { timeText, objectives } from '../progress'
 
 export type Screen = 'home' | 'missions' | 'armory' | 'controls' | 'settings' | 'paused' | 'won' | 'lost' | 'live' | 'loading' | 'error' | 'survival' | 'supply'
 type ControlPage = 'desktop' | 'pad' | 'touch'
-type Toggle = 'shake'|'lead'|'assist'|'muted'|'captions'
+type Toggle = 'shake'|'lead'|'assist'|'muted'|'captions'|'rumble'
 interface Callbacks {
   device:()=>Device
   select: (option:number)=>void
@@ -202,6 +202,7 @@ export class Shell {
       ${toggle('muted','Sound')}${slider('music','Music')}${slider('effects','Effects')}
       ${slider('radio','Radio')}${toggle('captions','Radio captions')}
       ${toggle('shake','Camera shake')}${toggle('lead','Camera follows aim')}${toggle('assist','Stick aim assist')}
+      ${toggle('rumble','Controller vibration')}
       </div>
       <div class="quality"><b>Graphics</b><span>Applies on next deployment</span></div>
       <div class="tabs" aria-label="Graphics quality">${graphics}</div>
