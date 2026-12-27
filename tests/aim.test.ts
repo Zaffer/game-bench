@@ -5,6 +5,15 @@ import { neutral } from '../src/game/controls'
 import { outpost, terminal } from '../src/game/level'
 import { FRAG_DEFAULT, FRAG_RANGE } from '../src/game/equipment'
 import { angle, distance } from '../src/game/math'
+import { unprojectStick, TILT } from '../src/view/projection'
+
+test('diagonal controller and thumb input preserves screen direction at every speed',()=>{
+  for(const x of [0,.1,-.28,.32,-.79]) for(const z of [0,.01,.573,-.19,-.63]) {
+    const v=unprojectStick({x,z})
+    expect(Math.hypot(v.x,v.z)).toBeCloseTo(Math.hypot(x,z),9)
+    expect(Math.atan2(v.x,v.z*Math.sin(TILT))).toBeCloseTo(Math.atan2(x,z),9)
+  }
+})
 
 function pit() {
   const level=outpost()

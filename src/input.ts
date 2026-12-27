@@ -3,7 +3,7 @@ import type { Command } from './game/controls'
 import { angle, along, clamp, distance } from './game/math'
 import { assistShot, assistThrow } from './game/aim'
 import { FRAG_DEFAULT, FRAG_RANGE } from './game/equipment'
-import { TILT } from './view/projection'
+import { unprojectStick, TILT } from './view/projection'
 import type { Point } from './game/math'
 import type { Stage } from './view/stage'
 import { Haptics } from './haptics'
@@ -230,8 +230,8 @@ export class Input {
     const key = (code: string) => Number(this.down.has(code))
     const move = { x:key('KeyD') - key('KeyA'), z:key('KeyS') - key('KeyW') }
     const analog = this.device === 'pad'
-    const walk = this.left?.value ?? (analog ? this.padMove : move)
-    const direction = this.right?.value ?? (analog ? this.padAim : arrow)
+    const walk = this.left ? unprojectStick(this.left.value) : analog ? unprojectStick(this.padMove) : move
+    const direction = this.right ? unprojectStick(this.right.value) : analog ? unprojectStick(this.padAim) : arrow
     const mouse = this.device === 'mouse' && !(arrow.x || arrow.z)
     const manual=analog && this.order && !this.order.touch
     const aim = this.assist && !mouse && !manual ? assistShot(direction,battle,this.device==='keys') : direction
@@ -283,7 +283,7 @@ export class Input {
   }
 
   private aimWithPad(order:AimOrder) {
-    const {x,z}=this.padAim
+    const {x,z}=unprojectStick(this.padAim)
     const magnitude=Math.hypot(x,z)
     order.cancel=order.dragged && magnitude<.09
     if(magnitude<.09) return
