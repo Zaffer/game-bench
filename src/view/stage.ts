@@ -9,6 +9,7 @@ import type { Cover } from '../game/level'
 import { buildCover } from './scenery'
 import { desert, dressing } from './terrain'
 import { makeTrooper } from './troops'
+import { Airlift } from './airlift'
 import { Markers } from './markers'
 import { FieldShadows } from './shadows'
 import { Effects } from './effects'
@@ -41,6 +42,7 @@ export class Stage {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, .1, 150)
   readonly renderer: WebGPURenderer
   private sun = new DirectionalLight(0xffe2b9, 2.86)
+  private airlift = new Airlift()
   private markers = new Markers()
   private decals?: FieldShadows
   private operator: Model
@@ -102,7 +104,7 @@ export class Stage {
       this.decals = new FieldShadows()
       this.scene.add(this.decals.mesh)
     }
-    this.scene.add(this.markers.root)
+    this.scene.add(this.markers.root,this.airlift.root)
     this.fx = new Effects(this.scene)
     this.resize()
   }
@@ -234,6 +236,7 @@ export class Stage {
       }
     }
     this.markers.sync(this.battle)
+    this.airlift.sync(this.battle,dt)
     this.decals?.sync(this.battle,this.props)
     this.renderer.render(this.scene,this.camera)
   }

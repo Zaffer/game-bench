@@ -23,6 +23,7 @@ export class Effects {
   private chips: InstancedMesh
   private puffs: InstancedMesh
   private dustTime = 0
+  private washTime = 0
   shake = 0
 
   constructor(scene: Scene) {
@@ -110,6 +111,15 @@ export class Effects {
     if (this.dustTime <= 0 && Math.hypot(p.velocity.x,p.velocity.z) > 2.2) {
       this.dustTime = p.rolling ? .016 : .092
       this.scatter(p,.091,'dust',p.rolling ? 4 : 2,.13,1.3,.33,[0xe6ac71,0xfac27a,0xbc8656])
+    }
+    if (battle.remaining.length===0) {
+      this.washTime -= dt
+      if (this.washTime<=0) {
+        this.washTime = .048
+        const yaw = this.rng.range(0,Math.PI*2)
+        this.scatter(along(battle.level.extract,yaw,2.89),.114,'dust',4,.193,3.18,.438,
+          [0xd19159,0xdca66e,0xffdc92],yaw,.254)
+      }
     }
     this.chips.count = this.puffs.count = 0
     if (this.debris.length > poolSize) this.debris.splice(0,this.debris.length-poolSize)

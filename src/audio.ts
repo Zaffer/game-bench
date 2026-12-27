@@ -4,7 +4,7 @@ import type { Profile } from './profile'
 
 const files = {
   carbine: 'carbine.wav', heavy: 'heavy.wav', blast: 'blast.wav',
-  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3',
+  eject: 'eject.wav', bolt: 'bolt.wav', score: 'raid.mp3', rotors:'rotors.mp3',
 } as const
 type Clip = keyof typeof files
 type MixState = 'menu' | 'battle' | 'pause' | 'end'
@@ -15,6 +15,8 @@ export class Mixer {
   private master!: GainNode
   private effects!: GainNode
   private music!: GainNode
+  private rotors!: GainNode
+  private rotorLevel = 0
   private filter!: BiquadFilterNode
   private clips = new Map<Clip,AudioBuffer>()
   private noise!: AudioBuffer
@@ -58,6 +60,9 @@ export class Mixer {
     this.master.connect(ceiling).connect(ctx.destination)
     this.effects = ctx.createGain()
     this.effects.connect(this.master)
+    this.rotors = ctx.createGain()
+    this.rotors.gain.value = 0
+    this.rotors.connect(this.effects)
     this.music = ctx.createGain()
     this.filter = ctx.createBiquadFilter()
     this.filter.type = 'lowpass'
@@ -79,11 +84,11 @@ export class Mixer {
     if (!res.ok) throw new Error(res.statusText)
     const buffer = await ctx.decodeAudioData(await res.arrayBuffer())
     this.clips.set(name,buffer)
-    if (name === 'score') {
+    if (name === 'score' || name === 'rotors') {
       const source = ctx.createBufferSource()
       source.buffer = buffer
       source.loop = true
-      source.connect(this.music)
+      source.connect(name === 'score' ? this.music : this.rotors)
       source.start()
     }
   }
@@ -93,11 +98,18 @@ export class Mixer {
     if (!this.ctx) return
     const now = this.ctx.currentTime
     const live = state === 'battle'
+    if (!live) this.hover(0)
     const silence = this.profile.muted || document.hidden
     this.master.gain.setTargetAtTime(silence ? 0 : .887,now,.019)
     this.effects.gain.setTargetAtTime(this.profile.effects,now,.021)
     this.music.gain.setTargetAtTime(this.profile.music * (live ? .74 : state==='menu' ? .37 : .245),now,.23)
     this.filter.frequency.setTargetAtTime(live ? 17200 : state==='menu' ? 3400 : 884,now,.19)
+  }
+
+  hover(volume:number) {
+    if (!this.ctx || volume === this.rotorLevel) return
+    this.rotorLevel = volume
+    this.rotors.gain.setTargetAtTime(volume,this.ctx.currentTime,.245)
   }
 
   private play(clip:Clip, volume:number, rate=1, pan=0, delay=0) {

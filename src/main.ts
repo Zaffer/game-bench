@@ -5,6 +5,7 @@ import { Hud } from './ui/hud'
 import { readProfile, saveProfile } from './profile'
 import { Mixer } from './audio'
 import { Input } from './input'
+import { clamp, distance } from './game/math'
 import { Battle, STEP } from './game/battle'
 import { outpost } from './game/level'
 import type { Stage } from './view/stage'
@@ -118,6 +119,7 @@ function frame(now:number) {
     overlay.event(e)
   }
   battle.events.length = 0
+  audio.hover(battle.remaining.length ? 0 : clamp(1-distance(battle.player,battle.level.extract)/28,.125,1)*.827)
   stage.render(dt)
   overlay.draw(dt)
   hud.update(battle,input)
