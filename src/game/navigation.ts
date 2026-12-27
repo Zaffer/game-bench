@@ -51,6 +51,17 @@ export class Navigation {
     this.dirty = true
   }
 
+  /** The grid coordinates never change. A replay can share them while
+   * keeping its own traversability, pursuit field and scratch queue. */
+  fork(level: Level): Navigation {
+    return Object.assign(Object.create(Navigation.prototype), this, {
+      level,
+      open: this.open.slice(),
+      link: this.link.slice(),
+      queue: new Int32Array(this.queue.length),
+    })
+  }
+
   private rasterize() {
     this.open.fill(1)
     const { columns, rows, origin } = this
