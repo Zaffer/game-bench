@@ -4,6 +4,7 @@ import type { Hud } from './hud'
 import { placePin } from './placement'
 import type { Salvo } from '../game/armor'
 import { EXTRACT_RADIUS } from '../game/battle'
+import { STRIKE_COUNT, STRIKE_GAP, STRIKE_START } from '../game/equipment'
 import type { BattleEvent } from '../game/battle'
 import { along, clamp, distance, hitBox, TAU } from '../game/math'
 import type { Point, Rect } from '../game/math'
@@ -441,6 +442,7 @@ export class Overlay {
 
   private reticle() {
     const { input, ui, stage } = this
+    if(input.order?.dragged && !input.right) return
     const p = stage.battle.player
     const cursor = input.device === 'mouse' ? input.pointer : stage.screen(along(p,p.yaw,4.35),FIRE_HEIGHT)
     const c = this.ctx
@@ -480,6 +482,60 @@ export class Overlay {
         this.circle({x:at.x+s.value.x*radius,y:at.y+s.value.z*radius},radius*.438,'#ffebbbd9')
       } else this.text(at,i ? 'FIRE' : 'MOVE',white,17)
     }
+    this.preview()
+  }
+
+  private preview() {
+    const {stage,ui,ctx:c}=this
+    const order=this.input.order
+    const b=stage.battle
+    if(!order || (!order.dragged && b.elapsed-order.start<.15)) return
+    const {yaw,range,action,cancel,cx,cy}=order
+    const ring={x:cx,y:cy}
+    this.circle(ring,31*ui,cancel?danger:gold,2.2)
+    if(cancel) {
+      this.text({x:cx,y:cy-52*ui},'RELEASE TO CANCEL',white,16)
+      return
+    }
+    const p=b.player
+    c.save()
+    const guide=(a:Point,d:Point)=>{
+      const from=stage.screen(a,0),to=stage.screen(d,0)
+      this.line(from,to,'#171f27bb',4.3)
+      this.line(from,to,gold,2.21)
+    }
+    if(action==='grenade') {
+      const at=along(p,yaw,range),target=stage.screen(at,0)
+      const radius=stage.scale*b.kit.radius
+      c.save()
+      c.translate(target.x,target.y)
+      c.scale(1,Math.sin(TILT))
+      const center={x:0,y:0}
+      this.circle(center,radius,'#ffd0431f')
+      this.circle(center,radius,'#251918a1',4.32)
+      this.circle(center,radius,'#fff58ede',1.91)
+      c.restore()
+      c.setLineDash([6,4])
+      guide(along(p,yaw,.9),at)
+      c.setLineDash([])
+      this.circle(target,10.7,dark)
+      this.circle(target,9.38,gold,2.2)
+      this.circle(target,3.12,white)
+      this.text({x:target.x,y:target.y-20},range.toFixed(1)+' M',white,17)
+    } else {
+      const end=STRIKE_START+(STRIKE_COUNT-1)*STRIKE_GAP
+      c.setLineDash([9,4])
+      for(const s of [-1,1]) {
+        const edge=along(p,yaw+s*Math.PI/2,2.33)
+        guide(along(edge,yaw,1.6),along(edge,yaw,end+1.3))
+      }
+      c.setLineDash([])
+      for(let i=0;i<STRIKE_COUNT;i++) {
+        const at=along(p,yaw,STRIKE_START+i*STRIKE_GAP)
+        for(const s of [-1,1]) guide(along(at,yaw+s*2.21,.816),at)
+      }
+    }
+    c.restore()
   }
 
   draw(dt: number) {

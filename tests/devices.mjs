@@ -32,13 +32,23 @@ async function touch(width,height) {
   const change=async(type,id,x,y)=>{
     const i=points.findIndex(p=>p.id===id)
     if(type==='touchStart') points.push({id,x,y})
-    if(type==='touchEnd') points.splice(i,1)
     if(type==='touchMove') Object.assign(points[i],{x,y})
-    await client.send('Input.dispatchTouchEvent',{type,touchPoints:[...points]})
+    // Chrome's touchEnd lists the released contacts. An empty list
+    // releases every finger, which would also interrupt both sticks.
+    const touchPoints=type==='touchEnd'?points.splice(i,1):[...points]
+    await client.send('Input.dispatchTouchEvent',{type,touchPoints})
   }
   try {
     await page.goto(url)
     await page.waitForSelector('[data-backend]',{state:'attached',timeout:12000})
+    if(process.env.TRACE_TOUCH) {
+      page.on('console',m=>console.log(m.text()))
+      await page.evaluate(()=>{
+        for(const type of ['pointerdown','pointerup','pointermove','pointercancel','gotpointercapture','lostpointercapture']) {
+          window.addEventListener(type,e=>console.log(type,e.pointerId,e.target.tagName,e.target.dataset.trigger,e.clientX,e.clientY))
+        }
+      })
+    }
     await capture(page,tag+'-home')
     await action(page,'deploy').tap()
     await waitActive(page)

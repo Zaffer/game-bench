@@ -38,7 +38,7 @@ const controls = {
   ],
   touch: [
     ['Move','Drag left side'], ['Aim & fire','Drag right side'], ['Combat roll','Double chevron'],
-    ['Throw frag','Grenade'], ['Airstrike','Jet'], ['Reload','Automatic'], ['Pause','Pause button'],
+    ['Throw frag','Tap or drag grenade'], ['Airstrike','Tap or drag jet'], ['Reload','Automatic'], ['Pause','Pause button'],
   ],
 }
 
@@ -162,7 +162,7 @@ export class Shell {
       '<button data-action="tab-'+k+'" aria-pressed="'+(this.controls===k)+'">'+['Keyboard','Controller','Touch'][i]+'</button>').join('')
     this.panel('Controls',`<div class="tabs">${tabs}</div><dl class="binds">${controls[this.controls].map(
       ([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')}</dl>
-      <p>Roll through fire and break crates for supplies. Seven kills earn an airstrike. Aim down the lane you want to hit, then call it in.</p>`,'Field manual')
+      <p>${this.controls==='touch'?'Tap to use your last aim. Drag from the grenade or jet to line up a strike. Release to fire, or drag back to cancel. Seven kills earn an airstrike.':'Roll through fire and break crates for supplies. Seven kills earn an airstrike. Aim down the lane you want to hit, then call it in.'}</p>`,'Field manual')
   }
 
   private settingsPanel() {
