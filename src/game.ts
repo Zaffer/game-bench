@@ -382,7 +382,7 @@ export class Game {
       }
       if (!ok) continue;
       placed.push({ x, z });
-      this.addStatic("crate", x, z, 0.4, 0.45, 0.4, rng() * 3);
+      this.addStatic("crate", x, z, 0.4, 0.69, 0.4, rng() * 3);
     }
     for (let i = 0; i < 8; i++) {
       let x = 0, z = 0, ok = false;
@@ -395,25 +395,48 @@ export class Game {
       }
       if (!ok) continue;
       placed.push({ x, z });
-      this.addStatic("sandbag", x, z, 0.55, 0.4, 0.22, rng() * 3);
+      this.addStatic("sandbag", x, z, 0.55, 0.72, 0.22, rng() * 3);
     }
     const walls = biome === "compound" || biome === "citadel" ? 8 : 5;
     for (let i = 0; i < walls; i++) {
       const a = (i / walls) * Math.PI * 2 + 0.3;
-      this.addStatic("wall", Math.cos(a) * 16, Math.sin(a) * 16, 1.2, 1.1, 0.22, a);
+      const x = Math.cos(a) * 16, z = Math.sin(a) * 16;
+      placed.push({ x, z });
+      this.addStatic("wall", x, z, 1.2, 1.1, 0.22, a);
     }
     if (biome !== "beach") {
+      placed.push({ x: -14, z: -12 }, { x: 13, z: 11 });
       this.addStatic("building", -14, -12, 2.1, 1.6, 1.7, 0.2);
       this.addStatic("building", 13, 11, 2.1, 1.6, 1.7, -0.4);
     }
+    placed.push({ x: 18, z: -16 });
     this.addStatic("tower", 18, -16, 0.9, 1.7, 0.9);
     for (let i = 0; i < 7; i++) {
-      const x = (rng() - 0.5) * 44;
-      const z = (rng() - 0.5) * 44;
-      if (Math.hypot(x, z) < 8) continue;
+      let x = 0, z = 0, ok = false;
+      for (let tries = 0; tries < 12; tries++) {
+        x = (rng() - 0.5) * 44;
+        z = (rng() - 0.5) * 44;
+        if (Math.hypot(x, z) < 8 || !farEnough(x, z, 1.8)) continue;
+        ok = true;
+        break;
+      }
+      if (!ok) continue;
+      placed.push({ x, z });
       this.addStatic("tree", x, z, 0.25, 1.2, 0.25);
     }
-    for (let i = 0; i < 6; i++) this.spawnBarrel((rng() - 0.5) * 30, (rng() - 0.5) * 30);
+    for (let i = 0; i < 6; i++) {
+      let x = 0, z = 0, ok = false;
+      for (let tries = 0; tries < 12; tries++) {
+        x = (rng() - 0.5) * 30;
+        z = (rng() - 0.5) * 30;
+        if (Math.hypot(x, z) < 4 || !farEnough(x, z, 1.7)) continue;
+        ok = true;
+        break;
+      }
+      if (!ok) continue;
+      placed.push({ x, z });
+      this.spawnBarrel(x, z);
+    }
     // arena rim
     const rim = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed());
     const t = 1;
