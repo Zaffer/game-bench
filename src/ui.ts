@@ -294,12 +294,14 @@ export class UI {
         this.game.audio.play("click", 0.3);
       }
     }
-    if (this.game.input.menuConfirm && this.lastNav <= 0) {
+    const confirm = this.game.input.menuConfirm || this.game.input.keys.has("Enter") || this.game.input.keys.has("NumpadEnter");
+    if (confirm && this.lastNav <= 0) {
       const items = this.focusables();
       items[this.focus]?.click();
       this.lastNav = 0.25;
     }
-    if (this.game.input.menuBack && this.lastNav <= 0) {
+    const back = this.game.input.menuBack || (!this.game.inMission && this.game.input.keys.has("Escape"));
+    if (back && this.lastNav <= 0) {
       if (this.screen === "pause") this.resume();
       else if (this.screen === "settings" && this.fromPause) { this.fromPause = false; this.show("pause"); }
       else if (this.screen === "brief") this.show("campaign");
