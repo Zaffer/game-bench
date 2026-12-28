@@ -297,6 +297,7 @@ export class UI {
     if (this.game.input.menuBack && this.lastNav <= 0) {
       if (this.screen === "pause") this.resume();
       else if (this.screen === "settings" && this.fromPause) { this.fromPause = false; this.show("pause"); }
+      else if (this.screen === "brief") this.show("campaign");
       else if (this.screen !== "main" && this.screen !== "title") this.show("main");
       this.lastNav = 0.25;
     }

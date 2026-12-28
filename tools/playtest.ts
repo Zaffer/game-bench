@@ -4,7 +4,7 @@ const url = process.argv[2] ?? "http://127.0.0.1:4173/";
 const out = process.argv[3] ?? "/tmp/ironhail-play";
 
 const browser = await puppeteer.launch({
-  executablePath: "/usr/bin/google-chrome",
+  executablePath: "/snap/bin/chromium",
   headless: true,
   args: [
     "--no-sandbox",

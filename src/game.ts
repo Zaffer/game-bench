@@ -32,6 +32,8 @@ interface Enemy extends Actor {
   telegraph: number;
   speed: number;
   laser?: THREE.Mesh;
+  mark?: THREE.Mesh;
+  beam?: THREE.Mesh;
 }
 
 interface Pickup {
@@ -296,6 +298,7 @@ export class Game {
     this.attract = false;
     this.inMission = true;
     this.paused = false;
+    this.input.latch.dash = this.input.latch.grenade = this.input.latch.reload = this.input.latch.swap = this.input.latch.pause = false;
     this.upgradeWait = false;
     this.score = 0;
     this.combo = 0;
@@ -500,24 +503,33 @@ export class Game {
     if (edge === 3) { x = rim; z = (Math.random() - 0.5) * 22; }
     const mesh = this.assets.clone(def.model);
     mesh.scale.setScalar(def.scale * (def.flying ? 1.25 : 1.4));
-    const tint = kind === "sniper" ? 0x3a1848 : kind === "rusher" ? 0x6a2808 : kind === "shield" ? 0x143048 : kind === "drone" ? 0x4a2010 : 0x4a140c;
-    const ring = kind === "sniper" ? 0xc070ff : kind === "rusher" ? 0xff8844 : kind === "shield" ? 0x66a0ff : 0xff5533;
+    const tint = kind === "sniper" ? 0x3a1848 : kind === "rusher" ? 0x6a2808 : kind === "shield" ? 0x143048 : kind === "drone" ? 0x6a1808 : kind === "heli" ? 0x6a2208 : 0x4a140c;
+    const ring = kind === "sniper" ? 0xc070ff : kind === "rusher" ? 0xff8844 : kind === "shield" ? 0x66a0ff : kind === "heli" ? 0xffcc44 : kind === "drone" ? 0xff7744 : 0xff5533;
     mesh.traverse((o: THREE.Object3D) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const src = m.material as THREE.MeshStandardMaterial;
       const mat = src.clone();
       mat.emissive = new THREE.Color(tint);
-      mat.emissiveIntensity = 0.48;
+      mat.emissiveIntensity = kind === "heli" || kind === "drone" ? 0.85 : 0.48;
       m.material = mat;
     });
+    const inner = kind === "heli" ? 1.35 : kind === "tank" || kind === "technical" ? 0.95 : kind === "drone" ? 0.78 : 0.48;
     const mark = new THREE.Mesh(
-      new THREE.RingGeometry(0.48, 0.68, 18),
+      new THREE.RingGeometry(inner, inner + 0.22, 20),
       new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }),
     );
     mark.rotation.x = -Math.PI / 2;
-    mark.position.y = 0.05;
-    mesh.add(mark);
+    mark.position.set(x, 0.06, z);
+    this.scene.add(mark);
+    let beam: THREE.Mesh | undefined;
+    if (def.flying) {
+      beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 1, 6),
+        new THREE.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.72 }),
+      );
+      this.scene.add(beam);
+    }
     this.scene.add(mesh);
     const y = def.flying ? 1.6 : 0.7;
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
@@ -530,7 +542,7 @@ export class Game {
     const hpMul = this.settings.difficulty === "veteran" ? 1.25 : this.settings.difficulty === "recruit" ? 0.8 : 1;
     this.enemies.push({
       id, kind, mesh, body, collider, hp: def.hp * hpMul, maxHp: def.hp * hpMul,
-      yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed,
+      yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed, mark, beam,
     });
     if (kind === "sniper") {
       const laser = new THREE.Mesh(
@@ -578,6 +590,7 @@ export class Game {
       return;
     }
     if (!this.inMission) {
+      this.input.latch.dash = this.input.latch.grenade = this.input.latch.reload = this.input.latch.swap = this.input.latch.pause = false;
       this.render();
       return;
     }
@@ -1071,6 +1084,8 @@ export class Game {
     }
     this.world.removeRigidBody(e.body);
     this.scene.remove(e.mesh);
+    if (e.mark) this.scene.remove(e.mark);
+    if (e.beam) this.scene.remove(e.beam);
     if (e.laser) this.scene.remove(e.laser);
     this.enemies = this.enemies.filter((x) => x.id !== e.id);
     this.audio.play("hurt", 0.25, 0.7);
@@ -1219,8 +1234,15 @@ export class Game {
     p.mesh.position.y = Math.abs(Math.sin(this.timeAlive * 10)) * (Math.hypot(this.input.actions.moveX, this.input.actions.moveZ) > 0.1 ? 0.05 : 0);
     for (const e of this.enemies) {
       const et = e.body.translation();
-      e.mesh.position.set(et.x, ENEMIES[e.kind].flying ? et.y - 0.3 : 0, et.z);
+      const fly = ENEMIES[e.kind].flying;
+      e.mesh.position.set(et.x, fly ? et.y - 0.3 : 0, et.z);
       e.mesh.rotation.y = e.yaw;
+      if (e.mark) e.mark.position.set(et.x, 0.06, et.z);
+      if (e.beam) {
+        const top = Math.max(0.5, et.y);
+        e.beam.position.set(et.x, top * 0.5, et.z);
+        e.beam.scale.set(1, top, 1);
+      }
     }
     for (const u of this.pickups) {
       const ut = u.body.translation();
@@ -1353,9 +1375,22 @@ export class Game {
     }
   }
 
+  clearCombatFx() {
+    for (const e of this.enemies) {
+      if (e.laser) e.laser.visible = false;
+    }
+    for (const p of this.particles) {
+      this.scene.remove(p.mesh);
+      if ((p.mesh as unknown as THREE.Line).isLine) this.tracerPool.push(p.mesh as unknown as THREE.Line);
+      else this.sparkPool.push(p.mesh);
+    }
+    this.particles = [];
+  }
+
   finish(victory: boolean) {
     if (!this.inMission) return;
     this.inMission = false;
+    this.clearCombatFx();
     this.showHud(false);
     this.audio.playMusic("menu");
     if (victory) {
