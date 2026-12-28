@@ -62,6 +62,7 @@ interface Particle {
 }
 
 const ARENA = 28;
+const PLAY = 21;
 
 export class Game {
   renderer: THREE.WebGPURenderer;
@@ -338,7 +339,7 @@ export class Game {
     this.scene.add(this.muzzle);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA * 2.4, ARENA * 2.4),
+      new THREE.PlaneGeometry(PLAY * 2.35, PLAY * 2.35),
       new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x3d4a58 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x5c5850 : 0x6a6758, roughness: 0.94 }),
     );
     ground.rotation.x = -Math.PI / 2;
@@ -376,8 +377,8 @@ export class Game {
     for (let i = 0; i < 10; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 12; tries++) {
-        x = (rng() - 0.5) * 40;
-        z = (rng() - 0.5) * 40;
+        x = (rng() - 0.5) * 32;
+        z = (rng() - 0.5) * 32;
         if (Math.hypot(x, z) < 6 || !farEnough(x, z, 2.4)) continue;
         ok = true;
         break;
@@ -389,8 +390,8 @@ export class Game {
     for (let i = 0; i < 8; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 12; tries++) {
-        x = (rng() - 0.5) * 36;
-        z = (rng() - 0.5) * 36;
+        x = (rng() - 0.5) * 30;
+        z = (rng() - 0.5) * 30;
         if (Math.hypot(x, z) < 5 || !farEnough(x, z, 2.1)) continue;
         ok = true;
         break;
@@ -411,13 +412,13 @@ export class Game {
       this.addStatic("building", -14, -12, 2.1, 1.6, 1.7, 0.2);
       this.addStatic("building", 13, 11, 2.1, 1.6, 1.7, -0.4);
     }
-    placed.push({ x: 18, z: -16 });
-    this.addStatic("tower", 18, -16, 0.9, 1.7, 0.9);
+    placed.push({ x: 15, z: -13 });
+    this.addStatic("tower", 15, -13, 0.9, 1.7, 0.9);
     for (let i = 0; i < 7; i++) {
       let x = 0, z = 0, ok = false;
       for (let tries = 0; tries < 12; tries++) {
-        x = (rng() - 0.5) * 44;
-        z = (rng() - 0.5) * 44;
+        x = (rng() - 0.5) * 34;
+        z = (rng() - 0.5) * 34;
         if (Math.hypot(x, z) < 8 || !farEnough(x, z, 1.8)) continue;
         ok = true;
         break;
@@ -443,7 +444,7 @@ export class Game {
     const rim = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed());
     const t = 1;
     const h = 2;
-    const s = ARENA + 1;
+    const s = PLAY;
     this.world.createCollider(this.rapier.ColliderDesc.cuboid(s, h, t).setTranslation(0, h, s), rim);
     this.world.createCollider(this.rapier.ColliderDesc.cuboid(s, h, t).setTranslation(0, h, -s), rim);
     this.world.createCollider(this.rapier.ColliderDesc.cuboid(t, h, s).setTranslation(s, h, 0), rim);
