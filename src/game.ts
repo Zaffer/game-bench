@@ -458,22 +458,27 @@ export class Game {
   }
 
   nextWave() {
-    this.wave++;
     this.spawnQueue = [];
     if (this.mode === "campaign") {
       const m = MISSIONS[this.missionId - 1];
-      if (this.wave > m.waves.length) {
+      if (this.wave >= m.waves.length && this.wave > 0) {
         if (m.objective === "survive" && this.surviveLeft > 0) {
           this.spawnQueue = [...m.waves[m.waves.length - 1]];
-        } else {
-          this.extractReady = true;
-          this.toast("EXTRACT");
-          this.finish(true);
+          this.spawnT = 0.2;
+          this.toast("REINFORCEMENTS");
+          this.audio.play("alarm", 0.5);
           return;
         }
-      } else {
-        this.spawnQueue = [...m.waves[this.wave - 1]];
+        this.extractReady = true;
+        this.toast("EXTRACT");
+        this.finish(true);
+        return;
       }
+    }
+    this.wave++;
+    if (this.mode === "campaign") {
+      const m = MISSIONS[this.missionId - 1];
+      this.spawnQueue = [...m.waves[this.wave - 1]];
       if (m.objective === "survive" && this.surviveLeft <= 0) this.surviveLeft = m.surviveTime ?? 75;
     } else {
       const n = Math.min(16, 3 + this.wave * 2);
@@ -1137,6 +1142,7 @@ export class Game {
 
   spawnPickup(x: number, z: number, kind: "med" | "ammo") {
     const mesh = this.assets.clone(kind === "med" ? "medkit" : "ammobox");
+    mesh.scale.setScalar(1.55);
     this.scene.add(mesh);
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.3, z));
     const collider = this.world.createCollider(this.rapier.ColliderDesc.ball(0.35).setSensor(true), body);
