@@ -6,6 +6,9 @@ const MODELS = [
   "tank", "drone", "heli", "technical", "tree", "tower", "medkit", "ammobox",
 ];
 
+// The models that have a front: soldiers and vehicles.
+const FACING = new Set(["soldier", "enemy", "heavy", "tank", "drone", "heli", "technical"]);
+
 export class Assets {
   models = new Map<string, THREE.Object3D>();
   loader = new GLTFLoader();
@@ -22,7 +25,16 @@ export class Assets {
           m.receiveShadow = true;
         }
       });
-      this.models.set(name, root);
+      if (FACING.has(name)) {
+        // These models were exported with their front along -Z, and the game aims along +Z at yaw 0.
+        // The half turn sits on the model inside a holder, since the game sets the holder's yaw.
+        root.rotation.y = Math.PI;
+        const holder = new THREE.Group();
+        holder.add(root);
+        this.models.set(name, holder);
+      } else {
+        this.models.set(name, root);
+      }
       done++;
       onProgress?.(done / MODELS.length);
     }));
