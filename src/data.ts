@@ -90,7 +90,7 @@ export const MISSIONS: MissionDef[] = [
     waves: [
       ["technical", "rifle", "rifle", "drone"],
       ["technical", "drone", "drone", "heavy", "rusher"],
-      ["technical", "technical", "sniper", "drone", "rifle"],
+      ["technical", "sniper", "drone", "drone", "rifle"],
     ],
   },
   {
