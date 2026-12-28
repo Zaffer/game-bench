@@ -56,9 +56,9 @@ body,
 }
 
 #ui-root.large-hud .support-slot {
-  min-width: 118px;
-  padding: 9px 12px;
-  font-size: 0.9em;
+  min-width: 112px;
+  padding: 7px 10px;
+  font-size: 0.88em;
 }
 
 #ui-root.large-hud .hud-icon-btn {
@@ -337,6 +337,10 @@ body,
   justify-content: space-between;
   gap: 14px;
 }
+.hud-bottom > * {
+  margin-bottom: 0;
+  align-self: flex-end;
+}
 
 .vitals-panel {
   min-width: 230px;
@@ -416,12 +420,18 @@ body,
   gap: 6px;
 }
 .support-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1.18;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text-dim);
   border-radius: 4px;
-  padding: 5px 8px;
-  min-width: 78px;
+  padding: 6px 9px;
+  min-width: 82px;
   text-align: center;
   cursor: pointer;
   font-size: 0.72em;
@@ -436,7 +446,10 @@ body,
   box-shadow: 0 0 12px rgba(56, 226, 255, 0.28);
 }
 .support-slot .slot-key {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   font-size: 0.85em;
   color: var(--accent-amber);
 }
@@ -963,6 +976,12 @@ body,
 .touch-btn.accent {
   border-color: var(--accent-amber);
   color: #ffdc94;
+  box-shadow: 0 0 10px rgba(245, 166, 35, 0.28);
+}
+.touch-btn.charging {
+  opacity: 0.62;
+  border-color: rgba(154, 192, 222, 0.34);
+  color: var(--text-dim);
 }
 .touch-btn:active {
   transform: scale(0.93);
@@ -1059,7 +1078,7 @@ body,
     color: var(--accent-amber);
     font-size: 0.78em;
   }
-  /* Float Radio & Boss cleanly BELOW top header + mobile strip — NEVER overlaps minimap! */
+  /* Float Radio & Boss cleanly BELOW top header + mobile strip — NEVER overlaps minimap or vitals! */
   .hud-center-top {
     position: absolute;
     top: 132px;
@@ -1078,7 +1097,7 @@ body,
     display: none;
   }
   .touch-actions {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 148px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 124px);
     gap: 4px;
   }
   .touch-btn {
@@ -1089,9 +1108,15 @@ body,
     white-space: nowrap;
   }
   .stick-zone {
-    width: 118px;
-    height: 118px;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    width: 108px;
+    height: 108px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .stick-knob {
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
   }
   .menu-card {
     padding: 16px;

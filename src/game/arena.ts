@@ -73,7 +73,9 @@ export class ArenaBuilder {
   public radarDishes: THREE.Object3D[] = [];
   public playableMinZ = -28;
 
-  // Instanced pools for destructible crates & explosive barrels (cuts ~65 draw calls -> 4!)
+  // Instanced pools for destructible barriers, crates & explosive barrels (cuts ~95 draw calls -> 6!)
+  private barrierMesh: THREE.InstancedMesh | null = null;
+  private barrierStripeMesh: THREE.InstancedMesh | null = null;
   private crateMesh: THREE.InstancedMesh | null = null;
   private crateAoMesh: THREE.InstancedMesh | null = null;
   private barrelMesh: THREE.InstancedMesh | null = null;
@@ -403,7 +405,7 @@ export class ArenaBuilder {
       true
     );
 
-    // 2. Stepped Jersey Barriers (1 merged geometry per barrier + shared material!)
+    // 2. Stepped Jersey Barriers — 2 SINGLE InstancedMeshes! (Cuts 20+10 shadow draw calls -> 2!)
     const barrierColor =
       theme.groundKind === 'desert' ? 0xc2a472 : theme.groundKind === 'arctic' ? 0x94a8b8 : 0x8a929b;
     const barrierMatBase = new THREE.MeshStandardMaterial({
@@ -417,62 +419,70 @@ export class ArenaBuilder {
       metalness: 0.15,
     });
 
+    const barrierPlacements: Array<{ x: number; z: number; horiz: boolean }> = [];
     for (let i = 0; i < 10; i++) {
       for (let attempt = 0; attempt < 24; attempt++) {
         const x = (rand() - 0.5) * (hw * 1.6);
         const z = theme.groundKind === 'dock' ? -7.5 + rand() * (hd + 3.0) : (rand() - 0.5) * (hd * 1.5);
         const horiz = rand() > 0.5;
-        const w = horiz ? 3.4 : 1.1;
-        const d = horiz ? 1.1 : 3.4;
-        const h = 1.42;
         if (!canPlace(x, z, 2.1)) continue;
+        barrierPlacements.push({ x, z, horiz });
+        occupied.push({ x, z, r: 2.0 });
+        break;
+      }
+    }
 
-        const grp = new THREE.Group();
-        grp.position.set(x, 0, z);
+    if (barrierPlacements.length > 0) {
+      const gFoot = new THREE.BoxGeometry(3.4, 0.55, 1.1);
+      gFoot.translate(0, 0.275, 0);
+      const gUpper = new THREE.BoxGeometry(3.26, 0.88, 0.64);
+      gUpper.translate(0, 0.98, 0);
+      const mergedBarrierGeo = mergeGeometries([gFoot, gUpper], false)!;
+      gFoot.dispose();
+      gUpper.dispose();
 
-        const gFoot = new THREE.BoxGeometry(w, 0.55, d);
-        gFoot.translate(0, 0.275, 0);
-        const gUpper = new THREE.BoxGeometry(horiz ? w * 0.96 : w * 0.58, 0.88, horiz ? d * 0.58 : d * 0.96);
-        gUpper.translate(0, 0.98, 0);
-        const mergedBarrier = mergeGeometries([gFoot, gUpper], false);
-        gFoot.dispose();
-        gUpper.dispose();
+      this.barrierMesh = new THREE.InstancedMesh(mergedBarrierGeo, barrierMatBase, barrierPlacements.length);
+      this.barrierMesh.castShadow = true;
+      this.barrierMesh.receiveShadow = true;
 
-        if (mergedBarrier) {
-          const bMesh = new THREE.Mesh(mergedBarrier, barrierMatBase);
-          bMesh.castShadow = true;
-          bMesh.receiveShadow = true;
-          grp.add(bMesh);
-        }
-        const stripe = new THREE.Mesh(
-          new THREE.BoxGeometry(horiz ? w * 0.97 : w * 0.62, 0.16, horiz ? d * 0.62 : d * 0.97),
-          hazardPaintMat
-        );
-        stripe.position.y = 1.3;
-        grp.add(stripe);
-        this.group.add(grp);
+      const stripeGeo = new THREE.BoxGeometry(3.3, 0.16, 0.68);
+      stripeGeo.translate(0, 1.3, 0);
+      this.barrierStripeMesh = new THREE.InstancedMesh(stripeGeo, hazardPaintMat, barrierPlacements.length);
 
-        const body = physics.createStaticBox(x, h / 2, z, w / 2, h / 2, d / 2, COLLISION_GROUPS.COVER);
+      barrierPlacements.forEach((bp, idx) => {
+        const w = bp.horiz ? 3.4 : 1.1;
+        const d = bp.horiz ? 1.1 : 3.4;
+        const h = 1.42;
+        this.dummy.position.set(bp.x, 0, bp.z);
+        this.dummy.rotation.set(0, bp.horiz ? 0 : Math.PI / 2, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        this.barrierMesh!.setMatrixAt(idx, this.dummy.matrix);
+        this.barrierStripeMesh!.setMatrixAt(idx, this.dummy.matrix);
+
+        const body = physics.createStaticBox(bp.x, h / 2, bp.z, w / 2, h / 2, d / 2, COLLISION_GROUPS.COVER);
         this.covers.push({
           id: this.nextCoverId++,
           kind: 'barrier',
           destructible: true,
-          x,
+          x: bp.x,
           y: h / 2,
-          z,
+          z: bp.z,
           hx: w / 2,
           hy: h / 2,
           hz: d / 2,
           hp: 150,
           maxHp: 150,
-          mesh: grp,
+          mesh: null,
+          instanceIndex: idx,
           body,
           colorHex: barrierColor,
           alive: true,
         });
-        occupied.push({ x, z, r: 2.0 });
-        break;
-      }
+      });
+      this.barrierMesh.instanceMatrix.needsUpdate = true;
+      this.barrierStripeMesh.instanceMatrix.needsUpdate = true;
+      this.group.add(this.barrierMesh, this.barrierStripeMesh);
     }
 
     // 3. Destructible Military Supply Crates — 1 SINGLE InstancedMesh + 1 AO InstancedMesh! (2 draw calls total!)
@@ -633,7 +643,26 @@ export class ArenaBuilder {
 
   public syncCoverDamage(c: DestructibleCover): void {
     const ratio = Math.max(0.2, c.hp / c.maxHp);
-    if (c.kind === 'crate' && c.instanceIndex !== undefined && this.crateMesh && this.crateAoMesh) {
+    if (c.kind === 'barrier' && c.instanceIndex !== undefined && this.barrierMesh && this.barrierStripeMesh) {
+      if (!c.alive) {
+        this.dummy.position.set(0, -50, 0);
+        this.dummy.scale.setScalar(0.001);
+        this.dummy.updateMatrix();
+        this.barrierMesh.setMatrixAt(c.instanceIndex, this.dummy.matrix);
+        this.barrierStripeMesh.setMatrixAt(c.instanceIndex, this.dummy.matrix);
+      } else {
+        const horiz = c.hx > c.hz;
+        const sy = 0.72 + ratio * 0.28;
+        this.dummy.position.set(c.x, 0, c.z);
+        this.dummy.rotation.set(0, horiz ? 0 : Math.PI / 2, 0);
+        this.dummy.scale.set(1, sy, 1);
+        this.dummy.updateMatrix();
+        this.barrierMesh.setMatrixAt(c.instanceIndex, this.dummy.matrix);
+        this.barrierStripeMesh.setMatrixAt(c.instanceIndex, this.dummy.matrix);
+      }
+      this.barrierMesh.instanceMatrix.needsUpdate = true;
+      this.barrierStripeMesh.instanceMatrix.needsUpdate = true;
+    } else if (c.kind === 'crate' && c.instanceIndex !== undefined && this.crateMesh && this.crateAoMesh) {
       if (!c.alive) {
         this.dummy.position.set(0, -50, 0);
         this.dummy.scale.setScalar(0.001);
@@ -749,8 +778,8 @@ export class ArenaBuilder {
       addMergedBatch(this.group, bagGeos, sandbagMat, true, true);
 
       this.addHelipad(0, 0, 0xf5a623);
-      this.buildArmoredHumvee(-12.5, -10.5, 0.35, 0x9c8862, physics);
-      this.buildArmoredHumvee(hw - 6.5, hd - 9.0, Math.PI - 0.2, 0x867452, physics);
+      this.buildArmoredHumvee(-12.5, -10.5, 0.35, 0x9c8862, physics, textures);
+      this.buildArmoredHumvee(hw - 6.5, hd - 9.0, Math.PI - 0.2, 0x867452, physics, textures);
     } else if (kind === 'dock') {
       const waterMat = createAnimatedSurfaceMaterial(0x0b2a48, 0x1c5d8f, 1.5, 'water');
       const oceanBay = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 24, 18), waterMat);
@@ -955,12 +984,48 @@ export class ArenaBuilder {
 
       const iceStrip = new THREE.Mesh(
         new THREE.PlaneGeometry(hw * 2 - 4, 8.8),
-        new THREE.MeshStandardMaterial({ color: 0x7094b0, roughness: 0.32, metalness: 0.18 })
+        new THREE.MeshStandardMaterial({ color: 0x628098, roughness: 0.38, metalness: 0.16 })
       );
       iceStrip.rotation.x = -Math.PI / 2;
       iceStrip.position.y = 0.015;
       iceStrip.receiveShadow = true;
       this.group.add(iceStrip);
+
+      // Crisp painted Arctic airfield runway edge borders & centerline dashes (reads unmistakably as an airstrip, never a snow seam!)
+      const rwyWhiteGeos: THREE.BufferGeometry[] = [];
+      for (const ez of [-4.15, 4.15]) {
+        const border = new THREE.PlaneGeometry(hw * 2 - 4.5, 0.28);
+        border.rotateX(-Math.PI / 2);
+        border.translate(0, 0.026, ez);
+        rwyWhiteGeos.push(border);
+      }
+      for (let rx = -hw + 6; rx <= hw - 6; rx += 6.2) {
+        if (Math.abs(rx) < 6.4) continue;
+        const dash = new THREE.PlaneGeometry(3.1, 0.24);
+        dash.rotateX(-Math.PI / 2);
+        dash.translate(rx, 0.026, 0);
+        rwyWhiteGeos.push(dash);
+      }
+      addMergedBatch(
+        this.group,
+        rwyWhiteGeos,
+        new THREE.MeshBasicMaterial({ color: 0xe6f2ff, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+
+      const rwyAmberGeos: THREE.BufferGeometry[] = [];
+      for (const tx of [-hw + 4.4, hw - 4.4]) {
+        for (const tz of [-3.0, -1.5, 1.5, 3.0]) {
+          const bar = new THREE.PlaneGeometry(2.4, 0.45);
+          bar.rotateX(-Math.PI / 2);
+          bar.translate(tx, 0.027, tz);
+          rwyAmberGeos.push(bar);
+        }
+      }
+      addMergedBatch(
+        this.group,
+        rwyAmberGeos,
+        new THREE.MeshBasicMaterial({ color: 0xf5b832, transparent: true, opacity: 0.76, depthWrite: false })
+      );
 
       this.addHelipad(0, 0, 0x38e2ff);
     } else {
@@ -1035,7 +1100,7 @@ export class ArenaBuilder {
         })
       );
 
-      this.buildArmoredHumvee(-12.5, 0, Math.PI / 2, 0x56606a, physics);
+      this.buildArmoredHumvee(-12.5, 0, Math.PI / 2, 0x56606a, physics, textures);
     }
   }
 
@@ -1080,14 +1145,22 @@ export class ArenaBuilder {
     z: number,
     rotY: number,
     baseColor: number,
-    physics: PhysicsWorld
+    physics: PhysicsWorld,
+    textures: TextureBank
   ): void {
     const grp = new THREE.Group();
     grp.position.set(x, 0, z);
     grp.rotation.y = rotY;
     this.pushStaticContactAo(x, z, 4.4, 6.2);
 
-    const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.56, metalness: 0.36 });
+    const baseCss = `#${baseColor.toString(16).padStart(6, '0')}`;
+    const camoCol = new THREE.Color(baseColor).multiplyScalar(0.76);
+    const camoCss = `#${camoCol.getHexString()}`;
+    const hullMat = new THREE.MeshStandardMaterial({
+      map: textures.getArmorPlateTexture(baseCss, camoCss),
+      roughness: 0.54,
+      metalness: 0.38,
+    });
     const darkSteel = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.48, metalness: 0.68 });
     const rimMat = new THREE.MeshStandardMaterial({ color: 0x7b8692, roughness: 0.35, metalness: 0.8 });
     const glassMat = new THREE.MeshStandardMaterial({
@@ -1222,6 +1295,8 @@ export class ArenaBuilder {
     this.covers = [];
     this.barrels = [];
     this.radarDishes = [];
+    this.barrierMesh = null;
+    this.barrierStripeMesh = null;
     this.crateMesh = null;
     this.crateAoMesh = null;
     this.barrelMesh = null;

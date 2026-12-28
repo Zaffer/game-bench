@@ -1,6 +1,14 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { EnemyType } from '../config/enemies';
 import type { WeaponId } from '../config/weapons';
+import type { TextureBank } from '../engine/textures';
+
+function mergeParts(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  return merged ?? new THREE.BoxGeometry(0.5, 0.5, 0.5);
+}
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -25,23 +33,35 @@ function makeMat(
   roughness = 0.65,
   metalness = 0.25,
   emissive = 0x000000,
-  emissiveIntensity = 0
+  emissiveIntensity = 0,
+  map?: THREE.Texture
 ): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color,
+  const params: THREE.MeshStandardMaterialParameters = {
+    color: map ? 0xffffff : color,
     roughness,
     metalness,
     emissive,
     emissiveIntensity,
-  });
+  };
+  if (map) {
+    params.map = map;
+  }
+  return new THREE.MeshStandardMaterial(params);
 }
 
-export function buildPlayerRig(): CharacterRig {
+function getArmorTex(textures: TextureBank | undefined, primaryHex: number): THREE.Texture | undefined {
+  if (!textures) return undefined;
+  const base = new THREE.Color(primaryHex);
+  const camo = base.clone().multiplyScalar(0.74);
+  return textures.getArmorPlateTexture(`#${base.getHexString()}`, `#${camo.getHexString()}`);
+}
+
+export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   const root = new THREE.Group();
   const flashMaterials: THREE.MeshStandardMaterial[] = [];
 
-  const armorMat = makeMat(0x526a80, 0.44, 0.42);
-  const clothMat = makeMat(0x6e8068, 0.74, 0.12);
+  const armorMat = makeMat(0x5e7892, 0.44, 0.42, 0x000000, 0, getArmorTex(textures, 0x627e98));
+  const clothMat = makeMat(0x74886e, 0.72, 0.12);
   const patchMat = makeMat(0xf5a623, 0.4, 0.25, 0xf5a623, 0.55);
   const darkMetal = makeMat(0x28303a, 0.38, 0.7);
   const visorMat = makeMat(0x4bf0ff, 0.15, 0.2, 0x38e2ff, 1.8);
@@ -64,53 +84,43 @@ export function buildPlayerRig(): CharacterRig {
   upperBody.position.set(0, 0.72, 0);
   root.add(upperBody);
 
-  // Tactical plate carrier torso
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.72, 0.46), armorMat);
-  torso.position.set(0, 0.36, 0);
-  torso.castShadow = true;
-  upperBody.add(torso);
+  // Merged Armor (Torso + Pauldrons + Combat Helmet -> 1 draw call!)
+  const torsoG = new THREE.BoxGeometry(0.74, 0.72, 0.46);
+  torsoG.translate(0, 0.36, 0);
+  const leftPG = new THREE.BoxGeometry(0.28, 0.28, 0.42);
+  leftPG.translate(-0.48, 0.58, 0);
+  const rightPG = new THREE.BoxGeometry(0.28, 0.28, 0.42);
+  rightPG.translate(0.48, 0.58, 0);
+  const helmetG = new THREE.SphereGeometry(0.31, 10, 8);
+  helmetG.scale(1, 0.92, 1.08);
+  helmetG.translate(0, 0.94, 0);
+  const armorMesh = new THREE.Mesh(mergeParts([torsoG, leftPG, rightPG, helmetG]), armorMat);
+  armorMesh.castShadow = true;
+  upperBody.add(armorMesh);
 
-  // Shoulder pauldrons with amber Vanguard unit chevrons + tactical arms
-  const pauldronGeo = new THREE.BoxGeometry(0.28, 0.28, 0.42);
-  const leftP = new THREE.Mesh(pauldronGeo, armorMat);
-  leftP.position.set(-0.48, 0.58, 0);
-  leftP.castShadow = true;
-  upperBody.add(leftP);
+  // Merged Vanguard amber shoulder patches (1 draw call)
+  const sLG = new THREE.BoxGeometry(0.3, 0.08, 0.28);
+  sLG.translate(-0.48, 0.62, 0);
+  const sRG = new THREE.BoxGeometry(0.3, 0.08, 0.28);
+  sRG.translate(0.48, 0.62, 0);
+  upperBody.add(new THREE.Mesh(mergeParts([sLG, sRG]), patchMat));
 
-  const rightP = new THREE.Mesh(pauldronGeo, armorMat);
-  rightP.position.set(0.48, 0.58, 0);
-  rightP.castShadow = true;
-  upperBody.add(rightP);
+  // Merged Tactical Arms (1 draw call)
+  const armRG = new THREE.BoxGeometry(0.18, 0.18, 0.52);
+  armRG.translate(0.38, 0.44, -0.26);
+  const armLG = new THREE.BoxGeometry(0.18, 0.18, 0.56);
+  armLG.rotateY(-0.45);
+  armLG.translate(-0.22, 0.42, -0.34);
+  upperBody.add(new THREE.Mesh(mergeParts([armRG, armLG]), clothMat));
 
-  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.28), patchMat);
-  stripeL.position.set(-0.48, 0.62, 0);
-  const stripeR = stripeL.clone();
-  stripeR.position.x = 0.48;
-  upperBody.add(stripeL, stripeR);
-
-  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.52), clothMat);
-  armR.position.set(0.38, 0.44, -0.26);
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.56), clothMat);
-  armL.position.set(-0.22, 0.42, -0.34);
-  armL.rotation.y = -0.45;
-  upperBody.add(armR, armL);
-
-  // Radio pack + antenna
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.54, 0.24), darkMetal);
-  pack.position.set(0, 0.42, 0.33);
-  pack.castShadow = true;
-  upperBody.add(pack);
-
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.8, 6), darkMetal);
-  antenna.position.set(-0.18, 0.9, 0.35);
-  upperBody.add(antenna);
-
-  // Combat helmet + glowing tactical NVG visor
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.31, 12, 10), armorMat);
-  helmet.scale.set(1, 0.92, 1.08);
-  helmet.position.set(0, 0.94, 0);
-  helmet.castShadow = true;
-  upperBody.add(helmet);
+  // Merged Radio pack + antenna (1 draw call)
+  const packG = new THREE.BoxGeometry(0.52, 0.54, 0.24);
+  packG.translate(0, 0.42, 0.33);
+  const antG = new THREE.CylinderGeometry(0.018, 0.025, 0.8, 6);
+  antG.translate(-0.18, 0.9, 0.35);
+  const packMesh = new THREE.Mesh(mergeParts([packG, antG]), darkMetal);
+  packMesh.castShadow = true;
+  upperBody.add(packMesh);
 
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.16), visorMat);
   visor.position.set(0, 0.94, -0.24);
@@ -262,13 +272,20 @@ export function setPlayerWeaponVisual(rig: CharacterRig, weapon: WeaponId): void
   rig.muzzleFlash.position.copy(rig.muzzlePoint.position).add(new THREE.Vector3(0, 0, -0.25));
 }
 
-export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: number): CharacterRig {
+export function buildEnemyRig(
+  type: EnemyType,
+  primaryHex: number,
+  accentHex: number,
+  textures?: TextureBank
+): CharacterRig {
   const root = new THREE.Group();
   const flashMaterials: THREE.MeshStandardMaterial[] = [];
 
-  const bodyMat = makeMat(primaryHex, 0.62, 0.32);
-  const darkMat = makeMat(0x1f242a, 0.45, 0.65);
-  const accentMat = makeMat(accentHex, 0.3, 0.25, accentHex, 0.9);
+  // Slightly lift albedo & apply riveted camo armor plating so actors & bosses read with crisp military fidelity
+  const liftedPrimary = new THREE.Color(primaryHex).offsetHSL(0, 0.02, 0.06).getHex();
+  const bodyMat = makeMat(liftedPrimary, 0.54, 0.34, 0x000000, 0, getArmorTex(textures, liftedPrimary));
+  const darkMat = makeMat(0x2a313a, 0.46, 0.62);
+  const accentMat = makeMat(accentHex, 0.28, 0.25, accentHex, 1.05);
   flashMaterials.push(bodyMat, darkMat);
 
   const upperBody = new THREE.Group();
@@ -341,45 +358,38 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
     const scale =
       type === 'boss_goliath' ? 1.85 : type === 'boss_kraken' ? 1.55 : type === 'boss_sandviper' ? 1.45 : 1.0;
 
-    // Armored chassis + sloped front glacis plate + side armor skirts + treads
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1 * scale, 0.92 * scale, 3.0 * scale), bodyMat);
-    hull.position.set(0, 0.72 * scale, 0);
+    // Merged Armored chassis + side reactive skirts -> 1 draw call!
+    const hullG = new THREE.BoxGeometry(2.1 * scale, 0.92 * scale, 3.0 * scale);
+    hullG.translate(0, 0.72 * scale, 0);
+    const sLG = new THREE.BoxGeometry(0.14 * scale, 0.48 * scale, 2.5 * scale);
+    sLG.translate(-1.42 * scale, 0.65 * scale, 0);
+    const sRG = new THREE.BoxGeometry(0.14 * scale, 0.48 * scale, 2.5 * scale);
+    sRG.translate(1.42 * scale, 0.65 * scale, 0);
+    const hull = new THREE.Mesh(mergeParts([hullG, sLG, sRG]), bodyMat);
     hull.castShadow = true;
     hull.receiveShadow = true;
     root.add(hull);
 
-    const glacis = new THREE.Mesh(new THREE.BoxGeometry(1.95 * scale, 0.55 * scale, 0.9 * scale), darkMat);
-    glacis.rotation.x = 0.45;
-    glacis.position.set(0, 0.75 * scale, -1.55 * scale);
-    root.add(glacis);
+    // Merged glacis + left/right treads -> 1 draw call!
+    const glacisG = new THREE.BoxGeometry(1.95 * scale, 0.55 * scale, 0.9 * scale);
+    glacisG.rotateX(0.45);
+    glacisG.translate(0, 0.75 * scale, -1.55 * scale);
+    const tLG = new THREE.BoxGeometry(0.48 * scale, 0.68 * scale, 3.3 * scale);
+    tLG.translate(-1.14 * scale, 0.42 * scale, 0);
+    const tRG = new THREE.BoxGeometry(0.48 * scale, 0.68 * scale, 3.3 * scale);
+    tRG.translate(1.14 * scale, 0.42 * scale, 0);
+    const treads = new THREE.Mesh(mergeParts([glacisG, tLG, tRG]), darkMat);
+    treads.castShadow = true;
+    root.add(treads);
 
-    const treadGeo = new THREE.BoxGeometry(0.48 * scale, 0.68 * scale, 3.3 * scale);
-    const tL = new THREE.Mesh(treadGeo, darkMat);
-    tL.position.set(-1.14 * scale, 0.42 * scale, 0);
-    tL.castShadow = true;
-    const tR = new THREE.Mesh(treadGeo, darkMat);
-    tR.position.set(1.14 * scale, 0.42 * scale, 0);
-    tR.castShadow = true;
-    root.add(tL, tR);
-
-    // Side reactive armor plates & rear glowing exhaust vents
-    const skirtGeo = new THREE.BoxGeometry(0.14 * scale, 0.48 * scale, 2.5 * scale);
-    const sL = new THREE.Mesh(skirtGeo, bodyMat);
-    sL.position.set(-1.42 * scale, 0.65 * scale, 0);
-    const sR = sL.clone();
-    sR.position.x = 1.42 * scale;
-    root.add(sL, sR);
-
-    const exhaust = new THREE.Mesh(new THREE.BoxGeometry(1.1 * scale, 0.22 * scale, 0.25 * scale), accentMat);
-    exhaust.position.set(0, 0.95 * scale, 1.52 * scale);
-    root.add(exhaust);
-
-    // Front headlights / warning core
-    const headL = new THREE.Mesh(new THREE.BoxGeometry(0.25 * scale, 0.16 * scale, 0.1 * scale), accentMat);
-    headL.position.set(-0.65 * scale, 0.9 * scale, -1.65 * scale);
-    const headR = headL.clone();
-    headR.position.x = 0.65 * scale;
-    root.add(headL, headR);
+    // Merged rear exhaust + front headlights -> 1 draw call!
+    const exG = new THREE.BoxGeometry(1.1 * scale, 0.22 * scale, 0.25 * scale);
+    exG.translate(0, 0.95 * scale, 1.52 * scale);
+    const hLG = new THREE.BoxGeometry(0.25 * scale, 0.16 * scale, 0.1 * scale);
+    hLG.translate(-0.65 * scale, 0.9 * scale, -1.65 * scale);
+    const hRG = new THREE.BoxGeometry(0.25 * scale, 0.16 * scale, 0.1 * scale);
+    hRG.translate(0.65 * scale, 0.9 * scale, -1.65 * scale);
+    root.add(new THREE.Mesh(mergeParts([exG, hLG, hRG]), accentMat));
 
     // Rotating turret + side rocket pod on bosses
     turret = new THREE.Group();

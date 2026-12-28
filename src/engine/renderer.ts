@@ -229,16 +229,16 @@ export function createAnimatedSurfaceMaterial(
   const wz = positionWorld.z;
 
   if (mode === 'lava') {
-    // High-frequency ridge cracks between dark volcanic basalt plates!
-    const warpX = wx.add(sin(wz.mul(1.7).add(time.mul(speed * 0.6))).mul(0.65));
-    const warpZ = wz.add(sin(wx.mul(1.5).sub(time.mul(speed * 0.5))).mul(0.65));
-    const crack1 = float(1.0).sub(abs(sin(warpX.mul(1.9).add(warpZ.mul(1.1)))));
-    const crack2 = float(1.0).sub(abs(sin(warpX.mul(1.2).sub(warpZ.mul(2.3)).add(time.mul(speed * 0.4)))));
-    const fissure = smoothstep(float(0.64), float(0.95), crack1.mul(0.6).add(crack2.mul(0.55)));
-    const hotCore = smoothstep(float(0.84), float(0.99), crack1.mul(crack2).mul(1.35));
-    const crust = color(0x1f1410);
+    // Glowing molten orange/gold magma rivers flowing between dark volcanic basalt crust islands!
+    const warpX = wx.add(sin(wz.mul(1.2).add(time.mul(speed * 0.55))).mul(0.85));
+    const warpZ = wz.add(sin(wx.mul(1.1).sub(time.mul(speed * 0.45))).mul(0.85));
+    const vein1 = float(1.0).sub(abs(sin(warpX.mul(1.35).add(warpZ.mul(0.85)))));
+    const vein2 = float(1.0).sub(abs(sin(warpX.mul(0.85).sub(warpZ.mul(1.65)).add(time.mul(speed * 0.35)))));
+    const magmaMask = smoothstep(float(0.36), float(0.76), vein1.mul(0.58).add(vein2.mul(0.54)));
+    const hotCore = smoothstep(float(0.62), float(0.95), vein1.mul(0.5).add(vein2.mul(0.5)));
+    const crust = color(0x281711);
     const magma = mix(color(colorAHex), color(colorBHex), hotCore);
-    mat.colorNode = mix(crust, magma, fissure);
+    mat.colorNode = mix(crust, magma, magmaMask);
   } else {
     // Crisp directional choppy naval waves with thin specular crests (no round blobs!)
     const w1 = sin(wx.mul(0.65).add(wz.mul(2.2)).add(time.mul(speed * 1.4))).mul(0.5).add(0.5);

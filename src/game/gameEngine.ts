@@ -151,6 +151,8 @@ export interface FloatingCallout {
   age: number;
   duration: number;
   big?: boolean;
+  enemyId?: number;
+  accumDmg?: number;
 }
 
 export interface CompletionReport {
@@ -459,7 +461,7 @@ export class GameEngine {
     this.input.attach(this.renderer.renderer.domElement);
 
     // Build initial live battlefield showcase behind the Main Menu!
-    this.playerRig = buildPlayerRig();
+    this.playerRig = buildPlayerRig(this.textures);
     this.renderer.scene.add(this.playerRig.root);
 
     // 3D world-space tactical aim reticle gliding along the battlefield floor
@@ -493,6 +495,10 @@ export class GameEngine {
 
     this.loadOperationArena('dustbreak');
 
+    // Warm up GPU pipelines once during boot so first live frame never hitches
+    if (this.playerRig.laserLine) this.playerRig.laserLine.visible = false;
+    this.renderer.render(this.tacticalCamera.camera);
+
     this.setPhase('menu');
     this.lastFrameMs = performance.now();
     this.loop(this.lastFrameMs);
@@ -518,6 +524,12 @@ export class GameEngine {
 
   public setPhase(next: GamePhase): void {
     this.phase = next;
+    if (this.playerRig?.laserLine) {
+      this.playerRig.laserLine.visible = next === 'playing';
+    }
+    if (this.aimReticleMesh) {
+      this.aimReticleMesh.visible = next === 'playing';
+    }
     if (next === 'menu') this.audio.setIntensity(0.08);
     else if (next === 'paused') this.audio.setIntensity(0.05);
     else if (next === 'victory' || next === 'gameover') this.audio.setIntensity(0.12);
@@ -616,6 +628,7 @@ export class GameEngine {
     this.damageVignette = 0;
     this.hitmarkerTimer = 0;
     this.callouts = [];
+    this.frameTimesMs = [];
     // Keep this.lastCompletionReport persisted across restarts per AGENTS.md contract!
 
     this.setPhase('playing');
@@ -758,6 +771,42 @@ export class GameEngine {
     }
   }
 
+  private addDamageCallout(e: EnemyEntity, dmg: number, blocked: boolean): void {
+    // Aggregate rapid consecutive hits on the same target within 0.24s so numbers never clump!
+    const existing = this.callouts.find(
+      (c) => c.enemyId === e.id && c.age < 0.24 && !c.big
+    );
+    if (existing && existing.accumDmg !== undefined) {
+      existing.accumDmg += dmg;
+      existing.age = 0;
+      const total = Math.round(existing.accumDmg);
+      existing.text = blocked ? `${total} ARMOR` : `${total}`;
+      existing.color = blocked ? '#7cd8ff' : total >= 75 ? '#ffe052' : '#ffffff';
+      return;
+    }
+
+    this.tmpVec3.set(e.x, e.def.height + 0.55, e.z);
+    this.tmpVec3.project(this.tacticalCamera.camera);
+    if (this.tmpVec3.z > 1) return;
+    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 2.2));
+    const sy = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100));
+    const rounded = Math.round(dmg);
+    this.callouts.push({
+      id: this.nextCalloutId++,
+      text: blocked ? `${rounded} ARMOR` : `${rounded}`,
+      color: blocked ? '#7cd8ff' : rounded >= 75 ? '#ffe052' : '#ffffff',
+      screenX: sx,
+      screenY: sy,
+      age: 0,
+      duration: 0.72,
+      enemyId: e.id,
+      accumDmg: dmg,
+    });
+    if (this.callouts.length > 16) {
+      this.callouts.shift();
+    }
+  }
+
   private loop = (nowMs: number): void => {
     this.rafId = window.requestAnimationFrame(this.loop);
     const rawMs = Math.max(0.5, nowMs - this.lastFrameMs);
@@ -800,10 +849,10 @@ export class GameEngine {
       if (this.phase === 'menu') {
         this.menuOrbitTime += dt;
         this.arena.updateAmbient(dt);
-    this.arena.updateSunTarget(this.playerX, this.playerZ);
+        this.arena.updateSunTarget(this.playerX, this.playerZ);
         this.aimReticleMesh.visible = false;
         this.tacticalCamera.update(dt, 0, 0, 0, -1, this.currentOp.halfWidth, this.currentOp.halfDepth, this.menuOrbitTime);
-        this.vfx.update(dt, 0, 0);
+        this.vfx.update(dt, 0, 0, this.tacticalCamera.camera.quaternion);
       }
       this.renderer.render(this.tacticalCamera.camera);
       this.hudEmitAccum += dt;
@@ -1054,7 +1103,7 @@ export class GameEngine {
     this.updatePickups(dt);
     this.updateDebris(dt);
     this.updateCallouts(dt);
-    this.vfx.update(dt, this.playerX, this.playerZ);
+    this.vfx.update(dt, this.playerX, this.playerZ, this.tacticalCamera.camera.quaternion);
 
     const activeBoss = this.enemies.find((e) => e.def.isBoss && e.alive);
     this.tacticalCamera.update(
@@ -1417,7 +1466,7 @@ export class GameEngine {
     const sx = best.x + (Math.random() - 0.5) * 2.4;
     const sz = best.z + (Math.random() - 0.5) * 2.4;
 
-    const rig = buildEnemyRig(type, def.primaryColor, def.accentColor);
+    const rig = buildEnemyRig(type, def.primaryColor, def.accentColor, this.textures);
     rig.root.position.set(sx, 0, sz);
     this.renderer.scene.add(rig.root);
 
@@ -2078,14 +2127,8 @@ export class GameEngine {
       this.hitmarkerKill = e.hp <= 0;
       this.audio.playHitmarker(blocked, e.hp <= 0);
       this.vfx.spawnImpactSparks(e.x, 1.15, e.z, blocked ? 0x80d4ff : 0xffaa44, blocked ? 4 : 6);
-      if (finalDmg >= 20 || blocked) {
-        this.addCallout(
-          e.x + (Math.random() - 0.5) * 0.8,
-          e.def.height + 0.5,
-          e.z,
-          blocked ? `${Math.round(finalDmg)} ARMOR` : `${Math.round(finalDmg)}`,
-          blocked ? '#7cd8ff' : finalDmg >= 75 ? '#ffe052' : '#ffffff'
-        );
+      if (finalDmg >= 16 || blocked) {
+        this.addDamageCallout(e, finalDmg, blocked);
       }
     }
 
@@ -2098,6 +2141,7 @@ export class GameEngine {
     if (!e.alive) return;
     e.alive = false;
     this.renderer.scene.remove(e.rig.root);
+    for (const m of e.rig.flashMaterials) m.dispose();
     if (e.telegraphLine) this.renderer.scene.remove(e.telegraphLine);
     this.physics.removeBody(e.body);
 
@@ -2364,6 +2408,7 @@ export class GameEngine {
 
     const rank = this.save.recordMissionResult({
       opId: this.currentOpId,
+      difficulty: this.difficulty,
       victory,
       score: this.score,
       wave: this.waveIndex,

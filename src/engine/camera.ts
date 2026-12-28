@@ -86,10 +86,10 @@ export class TacticalCamera {
     const leadDist = bossPos ? 2.4 : 4.2;
     let rawX = playerX + aimDirX * leadDist;
     let rawZ = playerZ + aimDirZ * leadDist;
-    // Dynamic Boss-Framing: blend camera midpoint toward Boss + pull height up so Boss is NEVER cropped off-screen!
+    // Dynamic Boss-Framing: blend camera midpoint toward Boss + pull height up so Boss has generous HUD clearance!
     if (bossPos) {
-      rawX = rawX * 0.68 + bossPos.x * 0.32;
-      rawZ = rawZ * 0.68 + bossPos.z * 0.32;
+      rawX = rawX * 0.62 + bossPos.x * 0.38;
+      rawZ = rawZ * 0.62 + bossPos.z * 0.38;
     }
 
     const desiredX = clamp(rawX, -arenaHalfW + 5.5, arenaHalfW - 5.5);
@@ -99,7 +99,7 @@ export class TacticalCamera {
     this.currentLook.x += (desiredX - this.currentLook.x) * smooth;
     this.currentLook.z += (desiredZ - this.currentLook.z) * smooth;
 
-    const targetExtraH = bossPos ? 4.4 : 0;
+    const targetExtraH = bossPos ? 5.6 : 0;
     this.currentExtraHeight += (targetExtraH - this.currentExtraHeight) * (1 - Math.exp(-4.0 * dt));
 
     const kickDecay = Math.exp(-16 * dt);

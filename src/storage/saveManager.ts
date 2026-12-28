@@ -207,6 +207,7 @@ export class SaveManager {
 
   public recordMissionResult(params: {
     opId: OperationId;
+    difficulty?: DifficultyId;
     victory: boolean;
     score: number;
     wave: number;
@@ -230,12 +231,17 @@ export class SaveManager {
       }
     }
 
+    const isRecruit = params.difficulty === 'recruit';
     let rank: OperationRecord['rank'] = 'C';
-    if (params.victory || params.wave >= 8) {
-      if (params.score >= 7000 && params.accuracy >= 0.42) rank = 'S';
-      else if (params.score >= 4500) rank = 'A';
-      else if (params.score >= 2500) rank = 'B';
-    } else if (params.score >= 3000) {
+    if (params.victory || params.wave >= 10) {
+      if (params.accuracy >= 0.52 && ((!isRecruit && params.score >= 9000) || params.score >= 14000)) {
+        rank = 'S';
+      } else if (params.score >= 6000 && params.accuracy >= 0.35) {
+        rank = 'A';
+      } else if (params.score >= 3200) {
+        rank = 'B';
+      }
+    } else if (params.score >= 4500) {
       rank = 'B';
     }
 

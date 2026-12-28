@@ -107,29 +107,49 @@ export class TextureBank {
         bCtx.stroke();
       }
     } else if (kind === 'desert') {
-      // Natural organic wind-sculpted desert sand ripples & subtle dune bands (zero graph-paper grid!)
-      for (let y = 0; y < size; y += 14) {
-        ctx.strokeStyle = y % 28 === 0 ? 'rgba(138, 100, 56, 0.14)' : 'rgba(236, 204, 148, 0.16)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.bezierCurveTo(size * 0.33, y + 7, size * 0.66, y - 7, size, y);
-        ctx.stroke();
-      }
-    } else if (kind === 'arctic') {
-      // Natural organic wind-packed arctic snowdrifts & ice streaks (zero bathroom-tile grid!)
-      for (let i = 0; i < 24; i++) {
+      // Seamless isotropic 2D mottled desert sand + wind-scattered pebbles (ZERO wood-grain horizontal lines!)
+      for (let i = 0; i < 64; i++) {
         const sx = rand() * size;
         const sy = rand() * size;
-        const sw = 48 + rand() * 90;
-        const sh = 14 + rand() * 26;
-        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sw * 0.5);
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(138,172,198,0.2)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(sx, sy, sw * 0.5, sh * 0.5, 0.25, 0, Math.PI * 2);
-        ctx.fill();
+        const rad = 22 + rand() * 54;
+        const warm = rand() > 0.5;
+        // Draw wrapped across tile edges for 100% seamless periodic tiling
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            const cx = sx + ox;
+            const cy = sy + oy;
+            if (cx + rad < 0 || cx - rad > size || cy + rad < 0 || cy - rad > size) continue;
+            const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+            g.addColorStop(0, warm ? 'rgba(226, 192, 138, 0.22)' : 'rgba(138, 102, 58, 0.16)');
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    } else if (kind === 'arctic') {
+      // Seamless periodic 2D snow mounds & windblown frost mottling
+      for (let i = 0; i < 54; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        const rad = 24 + rand() * 56;
+        const bright = rand() > 0.45;
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            const cx = sx + ox;
+            const cy = sy + oy;
+            if (cx + rad < 0 || cx - rad > size || cy + rad < 0 || cy - rad > size) continue;
+            const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+            g.addColorStop(0, bright ? 'rgba(255, 255, 255, 0.28)' : 'rgba(138, 174, 202, 0.18)');
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     }
 
@@ -187,14 +207,12 @@ export class TextureBank {
         ctx.fillRect(x, 0, 14, 10);
       }
     } else if (kind === 'desert') {
-      // Wind-blown sand ripples
-      ctx.strokeStyle = 'rgba(235, 206, 152, 0.16)';
-      ctx.lineWidth = 4;
-      for (let y = 16; y < size; y += 28) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.bezierCurveTo(size * 0.3, y + 8, size * 0.7, y - 8, size, y);
-        ctx.stroke();
+      // Subtle gravel & tire track flecks (isotropic, no wood-grain stripes!)
+      for (let i = 0; i < 160; i++) {
+        const gx = rand() * size;
+        const gy = rand() * size;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(105, 76, 44, 0.24)' : 'rgba(240, 214, 166, 0.2)';
+        ctx.fillRect(gx, gy, 3 + rand() * 4, 2 + rand() * 3);
       }
     } else if (kind === 'urban') {
       // Subtle road markings & cracks
@@ -395,6 +413,60 @@ export class TextureBank {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getArmorPlateTexture(baseHex: string, camoHex: string): THREE.CanvasTexture {
+    const key = `armor_${baseHex}_${camoHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle angular military camo patches
+    const rand = seededRandom(baseHex.charCodeAt(1) * 313 + camoHex.charCodeAt(2) * 97);
+    ctx.fillStyle = camoHex;
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath();
+      const px = rand() * 256;
+      const py = rand() * 256;
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + 28 + rand() * 36, py + (rand() - 0.5) * 32);
+      ctx.lineTo(px + 18 + rand() * 26, py + 26 + rand() * 30);
+      ctx.lineTo(px - 12, py + 16 + rand() * 24);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Welded armor panel seams & rivets
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.38)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 6, 244, 244);
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.lineTo(256, 128);
+    ctx.moveTo(128, 0);
+    ctx.lineTo(128, 256);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    for (const rx of [16, 118, 138, 240]) {
+      for (const ry of [16, 118, 138, 240]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     this.propCache.set(key, tex);
     return tex;

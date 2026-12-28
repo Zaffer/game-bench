@@ -224,8 +224,8 @@ export class UiManager {
           <button class="touch-btn" data-touch="swap">SWAP</button>
           <button class="touch-btn" data-touch="reload">RLD</button>
           <button class="touch-btn" data-touch="grenade">FRAG</button>
-          <button class="touch-btn" id="touch-sup-cycle">CAS</button>
-          <button class="touch-btn accent" data-touch="support" id="touch-sup-btn">55%</button>
+          <button class="touch-btn" id="touch-sup-cycle">SUP ▸</button>
+          <button class="touch-btn charging" data-touch="support" id="touch-sup-btn">A-10 55%</button>
           <button class="touch-btn accent" data-touch="dash">DASH</button>
         </div>
       </div>
@@ -1095,10 +1095,17 @@ export class UiManager {
     this.elSupportChargeText.textContent = `${s.supportCharge}%`;
     this.elSupportChargeFill.style.width = `${s.supportCharge}%`;
     const activeSupDef = SUPPORTS[s.selectedSupport];
+    const supCd = s.supportCooldowns[s.selectedSupport] ?? 0;
+    const supReady = s.supportCharge >= activeSupDef.chargeCost && supCd <= 0;
     this.elTouchSupportCycle.textContent = 'SUP ▸';
     const shortTag = activeSupDef.id === 'airstrike' ? 'A-10' : activeSupDef.id === 'sentry' ? 'TURR' : activeSupDef.id === 'supply' ? 'MED' : 'EMP';
-    this.elTouchSupportBtn.textContent =
-      s.supportCharge >= activeSupDef.chargeCost ? `CALL ${shortTag}` : `${shortTag} ${s.supportCharge}%`;
+    this.elTouchSupportBtn.classList.toggle('accent', supReady);
+    this.elTouchSupportBtn.classList.toggle('charging', !supReady);
+    this.elTouchSupportBtn.textContent = supReady
+      ? `CALL ${shortTag}`
+      : supCd > 0
+        ? `${shortTag} ${Math.ceil(supCd)}s`
+        : `${shortTag} ${s.supportCharge}%`;
 
     // Bold high-contrast SVG D-pad directional chevrons for 10-foot TV / Gamepad legibility
     const dpadSvgs = [
