@@ -1079,13 +1079,14 @@ body,
   }
   .touch-actions {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 148px);
-    gap: 5px;
+    gap: 4px;
   }
   .touch-btn {
     min-width: 48px;
-    height: 38px;
+    height: 36px;
     padding: 0 7px;
-    font-size: 0.65em;
+    font-size: 0.62em;
+    white-space: nowrap;
   }
   .stick-zone {
     width: 118px;

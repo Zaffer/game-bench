@@ -341,39 +341,64 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
     const scale =
       type === 'boss_goliath' ? 1.85 : type === 'boss_kraken' ? 1.55 : type === 'boss_sandviper' ? 1.45 : 1.0;
 
-    // Armored chassis + treads
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1 * scale, 0.95 * scale, 3.0 * scale), bodyMat);
+    // Armored chassis + sloped front glacis plate + side armor skirts + treads
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1 * scale, 0.92 * scale, 3.0 * scale), bodyMat);
     hull.position.set(0, 0.72 * scale, 0);
     hull.castShadow = true;
     hull.receiveShadow = true;
     root.add(hull);
 
-    const treadGeo = new THREE.BoxGeometry(0.45 * scale, 0.65 * scale, 3.2 * scale);
+    const glacis = new THREE.Mesh(new THREE.BoxGeometry(1.95 * scale, 0.55 * scale, 0.9 * scale), darkMat);
+    glacis.rotation.x = 0.45;
+    glacis.position.set(0, 0.75 * scale, -1.55 * scale);
+    root.add(glacis);
+
+    const treadGeo = new THREE.BoxGeometry(0.48 * scale, 0.68 * scale, 3.3 * scale);
     const tL = new THREE.Mesh(treadGeo, darkMat);
-    tL.position.set(-1.12 * scale, 0.42 * scale, 0);
+    tL.position.set(-1.14 * scale, 0.42 * scale, 0);
     tL.castShadow = true;
     const tR = new THREE.Mesh(treadGeo, darkMat);
-    tR.position.set(1.12 * scale, 0.42 * scale, 0);
+    tR.position.set(1.14 * scale, 0.42 * scale, 0);
     tR.castShadow = true;
     root.add(tL, tR);
 
+    // Side reactive armor plates & rear glowing exhaust vents
+    const skirtGeo = new THREE.BoxGeometry(0.14 * scale, 0.48 * scale, 2.5 * scale);
+    const sL = new THREE.Mesh(skirtGeo, bodyMat);
+    sL.position.set(-1.42 * scale, 0.65 * scale, 0);
+    const sR = sL.clone();
+    sR.position.x = 1.42 * scale;
+    root.add(sL, sR);
+
+    const exhaust = new THREE.Mesh(new THREE.BoxGeometry(1.1 * scale, 0.22 * scale, 0.25 * scale), accentMat);
+    exhaust.position.set(0, 0.95 * scale, 1.52 * scale);
+    root.add(exhaust);
+
     // Front headlights / warning core
     const headL = new THREE.Mesh(new THREE.BoxGeometry(0.25 * scale, 0.16 * scale, 0.1 * scale), accentMat);
-    headL.position.set(-0.65 * scale, 0.9 * scale, -1.52 * scale);
+    headL.position.set(-0.65 * scale, 0.9 * scale, -1.65 * scale);
     const headR = headL.clone();
     headR.position.x = 0.65 * scale;
     root.add(headL, headR);
 
-    // Rotating turret
+    // Rotating turret + side rocket pod on bosses
     turret = new THREE.Group();
     turret.position.set(0, 1.38 * scale, 0);
     root.add(turret);
     upperBody.position.set(0, 0, 0);
     turret.add(upperBody);
 
-    const tHead = new THREE.Mesh(new THREE.BoxGeometry(1.45 * scale, 0.72 * scale, 1.7 * scale), bodyMat);
+    const tHead = new THREE.Mesh(new THREE.BoxGeometry(1.5 * scale, 0.72 * scale, 1.8 * scale), bodyMat);
     tHead.castShadow = true;
     upperBody.add(tHead);
+
+    if (type.startsWith('boss_')) {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.45 * scale, 0.55 * scale, 0.95 * scale), darkMat);
+      pod.position.set(0.95 * scale, 0.15 * scale, 0.1 * scale);
+      const podCore = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.32 * scale, 0.12 * scale), accentMat);
+      podCore.position.set(0.95 * scale, 0.15 * scale, -0.4 * scale);
+      upperBody.add(pod, podCore);
+    }
 
     const barrelCount = type === 'boss_goliath' ? 3 : type === 'boss_sandviper' ? 2 : 1;
     for (let b = 0; b < barrelCount; b++) {
@@ -563,10 +588,11 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
 
   const barW = isBoss ? 3.2 : type === 'tank' ? 2.1 : type === 'heavy' ? 1.5 : 1.1;
   const barY = isBoss ? 4.5 : type === 'tank' ? 2.75 : type === 'heavy' ? 2.7 : 2.25;
+  // Overhead diegetic HP bar (shown ONLY on non-boss damaged enemies — Bosses use the prominent top HUD Boss Bar!)
   const hpBarGroup = new THREE.Group();
   hpBarGroup.position.set(0, barY, 0);
   hpBarGroup.rotation.x = -0.65;
-  hpBarGroup.visible = isBoss;
+  hpBarGroup.visible = false;
 
   const hpBg = new THREE.Mesh(
     new THREE.PlaneGeometry(barW + 0.08, 0.2),
@@ -604,16 +630,24 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
 
 export function buildSentryTurretMesh(): { root: THREE.Group; head: THREE.Group; muzzleFlash: THREE.Mesh } {
   const root = new THREE.Group();
-  const steel = makeMat(0x3a4654, 0.4, 0.75);
-  const cyan = makeMat(0x36e6ff, 0.2, 0.3, 0x22ccff, 1.4);
+  const steel = makeMat(0x4a5a6c, 0.38, 0.72);
+  const cyan = makeMat(0x36e6ff, 0.15, 0.3, 0x22ccff, 1.6);
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 0.55, 8), steel);
-  base.position.y = 0.28;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.78, 0.94, 20),
+    new THREE.MeshBasicMaterial({ color: 0x38e2ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  root.add(ring);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 0.75, 8), steel);
+  base.position.y = 0.38;
   base.castShadow = true;
   root.add(base);
 
   const head = new THREE.Group();
-  head.position.y = 0.82;
+  head.position.y = 1.05;
   root.add(head);
 
   const pod = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.78), steel);

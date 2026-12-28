@@ -616,7 +616,7 @@ export class GameEngine {
     this.damageVignette = 0;
     this.hitmarkerTimer = 0;
     this.callouts = [];
-    this.lastCompletionReport = null;
+    // Keep this.lastCompletionReport persisted across restarts per AGENTS.md contract!
 
     this.setPhase('playing');
     this.startWave(1);
@@ -1056,6 +1056,7 @@ export class GameEngine {
     this.updateCallouts(dt);
     this.vfx.update(dt, this.playerX, this.playerZ);
 
+    const activeBoss = this.enemies.find((e) => e.def.isBoss && e.alive);
     this.tacticalCamera.update(
       dt,
       this.playerX,
@@ -1063,7 +1064,9 @@ export class GameEngine {
       this.playerAimDirX,
       this.playerAimDirZ,
       this.currentOp.halfWidth,
-      this.currentOp.halfDepth
+      this.currentOp.halfDepth,
+      undefined,
+      activeBoss ? { x: activeBoss.x, z: activeBoss.z } : null
     );
   }
 
@@ -1500,13 +1503,15 @@ export class GameEngine {
         }
       }
 
-      // Hit flash visual
+      // Hit flash visual (subtle amber flash on bosses so armor silhouettes stay razor-sharp!)
       e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
       e.muzzleFlashTimer = Math.max(0, e.muzzleFlashTimer - dt);
       e.rig.muzzleFlash.visible = e.muzzleFlashTimer > 0;
-      const flash = e.hitFlashTimer > 0 ? 0.85 : e.stunTimer > 0 ? 0.5 : 0;
+      const flash = e.hitFlashTimer > 0 ? (e.def.isBoss ? 0.36 : 0.72) : e.stunTimer > 0 ? 0.45 : 0;
       for (const m of e.rig.flashMaterials) {
-        m.emissive.setHex(e.hitFlashTimer > 0 ? 0xffffff : e.stunTimer > 0 ? 0x8855ff : 0x000000);
+        m.emissive.setHex(
+          e.hitFlashTimer > 0 ? (e.def.isBoss ? 0xff7a2e : 0xffd8b0) : e.stunTimer > 0 ? 0x8855ff : 0x000000
+        );
         m.emissiveIntensity = flash;
       }
 
@@ -1682,7 +1687,7 @@ export class GameEngine {
           e.type === 'boss_kraken' ? 42 : 30,
           baseDmg * 0.78,
           e.def.accentColor,
-          1.6,
+          1.05,
           e.type === 'boss_goliath'
         );
       }
@@ -1943,14 +1948,12 @@ export class GameEngine {
 
   private damageCover(c: import('./arena').DestructibleCover, dmg: number): void {
     c.hp -= dmg;
-    const ratio = Math.max(0.2, c.hp / c.maxHp);
-    c.mesh.scale.set(1, 0.72 + ratio * 0.28, 1);
     if (c.hp <= 0) {
       c.alive = false;
-      this.arena.group.remove(c.mesh);
+      this.arena.syncCoverDamage(c);
       this.physics.removeBody(c.body);
-      this.spawnCoverDebris(c.x, c.y, c.z, c.colorHex, 7);
-      this.vfx.spawnImpactSparks(c.x, c.y, c.z, c.colorHex, 14);
+      this.spawnCoverDebris(c.x, c.y, c.z, c.colorHex, 6);
+      this.vfx.spawnImpactSparks(c.x, c.y, c.z, c.colorHex, 12);
       this.audio.playExplosion(0.35);
       if (c.kind === 'crate' && Math.random() < 0.58) {
         const roll = Math.random();
@@ -1960,13 +1963,15 @@ export class GameEngine {
           roll < 0.34 ? 'medkit' : roll < 0.62 ? 'armor' : roll < 0.82 ? 'ammo' : 'credits'
         );
       }
+    } else {
+      this.arena.syncCoverDamage(c);
     }
   }
 
   private detonateBarrel(b: import('./arena').ExplosiveBarrel): void {
     if (!b.alive) return;
     b.alive = false;
-    this.arena.group.remove(b.mesh);
+    this.arena.hideBarrel(b);
     this.physics.removeBody(b.body);
     this.spawnCoverDebris(b.x, 0.8, b.z, 0xb9261c, 5);
     this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#ffe666', true);
@@ -2059,7 +2064,7 @@ export class GameEngine {
 
     e.hp -= finalDmg;
     e.hitFlashTimer = 0.085;
-    if (e.rig.hpBarGroup && e.rig.hpBarFill) {
+    if (!e.def.isBoss && e.rig.hpBarGroup && e.rig.hpBarFill) {
       e.rig.hpBarGroup.visible = true;
       e.rig.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
     }
@@ -2391,6 +2396,7 @@ export class GameEngine {
     };
 
     this.lastCompletionReport = report;
+    this.callouts = [];
     this.setPhase(outcome);
     this.audio.playRadioBeep(true);
     this.emitHud();

@@ -386,10 +386,12 @@ export class UiManager {
     } else if (phase === 'victory' || phase === 'gameover') {
       this.hudWrap.style.display = 'none';
       this.touchLayer.classList.remove('visible');
+      this.calloutsLayerEl.innerHTML = '';
       this.openScreen('debrief');
     } else if (phase === 'menu') {
       this.hudWrap.style.display = 'none';
       this.touchLayer.classList.remove('visible');
+      this.calloutsLayerEl.innerHTML = '';
       this.openScreen('main');
     }
   }

@@ -61,6 +61,8 @@ export class TacticalCamera {
     this.camera.lookAt(x, 0.6, z);
   }
 
+  private currentExtraHeight = 0;
+
   public update(
     dt: number,
     playerX: number,
@@ -69,10 +71,10 @@ export class TacticalCamera {
     aimDirZ: number,
     arenaHalfW: number,
     arenaHalfD: number,
-    menuOrbitTime?: number
+    menuOrbitTime?: number,
+    bossPos?: { x: number; z: number } | null
   ): void {
     if (menuOrbitTime !== undefined) {
-      // Dramatic low-angle slow orbital camera sweeping over the live illuminated 3D base
       const radius = 19.5;
       const cx = Math.cos(menuOrbitTime * 0.16) * radius;
       const cz = Math.sin(menuOrbitTime * 0.16) * radius;
@@ -81,13 +83,24 @@ export class TacticalCamera {
       return;
     }
 
-    const leadDist = 4.2;
-    const desiredX = clamp(playerX + aimDirX * leadDist, -arenaHalfW + 5.5, arenaHalfW - 5.5);
-    const desiredZ = clamp(playerZ + aimDirZ * leadDist, -arenaHalfD + 4.5, arenaHalfD - 4.5);
+    const leadDist = bossPos ? 2.4 : 4.2;
+    let rawX = playerX + aimDirX * leadDist;
+    let rawZ = playerZ + aimDirZ * leadDist;
+    // Dynamic Boss-Framing: blend camera midpoint toward Boss + pull height up so Boss is NEVER cropped off-screen!
+    if (bossPos) {
+      rawX = rawX * 0.68 + bossPos.x * 0.32;
+      rawZ = rawZ * 0.68 + bossPos.z * 0.32;
+    }
 
-    const smooth = 1 - Math.exp(-9.0 * dt);
+    const desiredX = clamp(rawX, -arenaHalfW + 5.5, arenaHalfW - 5.5);
+    const desiredZ = clamp(rawZ, -arenaHalfD + 4.5, arenaHalfD - 4.5);
+
+    const smooth = 1 - Math.exp(-8.5 * dt);
     this.currentLook.x += (desiredX - this.currentLook.x) * smooth;
     this.currentLook.z += (desiredZ - this.currentLook.z) * smooth;
+
+    const targetExtraH = bossPos ? 4.4 : 0;
+    this.currentExtraHeight += (targetExtraH - this.currentExtraHeight) * (1 - Math.exp(-4.0 * dt));
 
     const kickDecay = Math.exp(-16 * dt);
     this.kickX *= kickDecay;
@@ -101,8 +114,8 @@ export class TacticalCamera {
 
     this.camera.position.set(
       this.currentLook.x + this.kickX + sx,
-      this.baseHeight + sy,
-      this.currentLook.z + this.baseBack + this.kickZ + sz
+      this.baseHeight + this.currentExtraHeight + sy,
+      this.currentLook.z + this.baseBack + this.currentExtraHeight * 0.62 + this.kickZ + sz
     );
     this.camera.lookAt(this.currentLook.x + sx * 0.3, 0.75, this.currentLook.z + sz * 0.3);
   }

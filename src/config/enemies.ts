@@ -162,7 +162,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
     type: 'boss_sandviper',
     name: 'SAND VIPER — ARMORED HALFTRACK',
     isBoss: true,
-    hp: 1650,
+    hp: 2250,
     speed: 4.6,
     radius: 2.3,
     height: 2.7,

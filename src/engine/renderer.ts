@@ -92,7 +92,8 @@ export class TacticalRenderer {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.18;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = this.isSoftwareGpu ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    // Always use PCFShadowMap so directional shadows are crisp & smooth — ZERO sawtooth staircases!
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.info.autoReset = false;
     return r;
   }
@@ -126,9 +127,8 @@ export class TacticalRenderer {
   }
 
   public getShadowMapSize(): number {
-    if (this.isSoftwareGpu) return 512;
-    if (this.quality === 'low') return 512;
-    if (this.quality === 'medium' || this.backend === 'webgl2') return 1024;
+    if (this.quality === 'low') return 1024;
+    if (this.isSoftwareGpu || this.quality === 'medium' || this.backend === 'webgl2') return 1024;
     return 2048;
   }
 

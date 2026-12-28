@@ -79,36 +79,58 @@ export class TextureBank {
     rCtx.fillRect(0, 0, size, size);
     bCtx.fillRect(0, 0, size, size);
 
-    // Concrete / plate grid seams
-    const tile = kind === 'foundry' ? 64 : 128;
-    ctx.strokeStyle =
-      kind === 'desert'
-        ? 'rgba(80, 56, 30, 0.22)'
-        : kind === 'arctic'
-          ? 'rgba(70, 102, 128, 0.28)'
-          : 'rgba(10, 12, 15, 0.42)';
-    ctx.lineWidth = kind === 'foundry' ? 2 : 3;
-    bCtx.strokeStyle = '#303030';
-    bCtx.lineWidth = 3;
+    // Concrete / industrial plate grid seams ONLY on constructed floors (NEVER on natural desert sand or arctic snow!)
+    if (kind === 'dock' || kind === 'foundry' || kind === 'urban') {
+      const tile = kind === 'foundry' ? 64 : 128;
+      ctx.strokeStyle = 'rgba(10, 12, 15, 0.36)';
+      ctx.lineWidth = kind === 'foundry' ? 2 : 3;
+      bCtx.strokeStyle = '#383838';
+      bCtx.lineWidth = 3;
 
-    for (let i = 0; i <= size; i += tile) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, size);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(size, i);
-      ctx.stroke();
+      for (let i = 0; i <= size; i += tile) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, size);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(size, i);
+        ctx.stroke();
 
-      bCtx.beginPath();
-      bCtx.moveTo(i, 0);
-      bCtx.lineTo(i, size);
-      bCtx.stroke();
-      bCtx.beginPath();
-      bCtx.moveTo(0, i);
-      bCtx.lineTo(size, i);
-      bCtx.stroke();
+        bCtx.beginPath();
+        bCtx.moveTo(i, 0);
+        bCtx.lineTo(i, size);
+        bCtx.stroke();
+        bCtx.beginPath();
+        bCtx.moveTo(0, i);
+        bCtx.lineTo(size, i);
+        bCtx.stroke();
+      }
+    } else if (kind === 'desert') {
+      // Natural organic wind-sculpted desert sand ripples & subtle dune bands (zero graph-paper grid!)
+      for (let y = 0; y < size; y += 14) {
+        ctx.strokeStyle = y % 28 === 0 ? 'rgba(138, 100, 56, 0.14)' : 'rgba(236, 204, 148, 0.16)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(size * 0.33, y + 7, size * 0.66, y - 7, size, y);
+        ctx.stroke();
+      }
+    } else if (kind === 'arctic') {
+      // Natural organic wind-packed arctic snowdrifts & ice streaks (zero bathroom-tile grid!)
+      for (let i = 0; i < 24; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        const sw = 48 + rand() * 90;
+        const sh = 14 + rand() * 26;
+        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sw * 0.5);
+        g.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(138,172,198,0.2)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, sw * 0.5, sh * 0.5, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Fine grit, gravel, puddles, tire tracks, or steel treads
