@@ -1106,6 +1106,16 @@ export class Game {
       if (!boom) {
         const tag = this.tags.get(s.collider.handle);
         if (tag?.kind === "nade" && t.y < 0.2) boom = true;
+        const vel = s.body.linvel();
+        const spd = Math.hypot(vel.x, vel.z);
+        if (spd > 0.4) {
+          const ray = new this.rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: vel.x / spd, y: 0, z: vel.z / spd });
+          const hit = this.world.castRay(ray, 0.42, true, undefined, undefined, s.collider);
+          if (hit) {
+            const hitTag = this.tags.get(hit.collider.handle);
+            if (!hitTag || hitTag.kind === "world" || hitTag.kind === "barrel") boom = true;
+          }
+        }
         for (const e of this.enemies) {
           const hitR = Math.max(0.9, ENEMIES[e.kind].radius + 0.55);
           if (s.fromPlayer && Math.hypot(e.mesh.position.x - t.x, e.mesh.position.z - t.z) < hitR) boom = true;
