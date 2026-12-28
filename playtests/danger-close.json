@@ -1,0 +1,26 @@
+{
+  "commit": "c86e61d671e483d7bce202d6001a689e882ff2f3",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-28",
+  "progress": "It finished all seven operations on Regular in 24 minutes of mission time and died five times: three times at the gunship in operation 3, once at the Behemoth and once at the Ministry. The game has no levels; it earned about 26,000 requisition and spent it on weapons, a drone and training. After the campaign it held the endless mode to wave 10 in 2:57 and was killed there by the gunship, lost the boss time trial at the fourth of five targets, and failed operation 3 on Veteran with the Full strength condition. It stood still on the first beach to lose on purpose: the mission failed after 1:33 and four deaths. It also tried the firing range, same-screen co-op, touch, a controller, a wiped save and four screen sizes. It played through its own script, which read the game's state to steer and aim and sent real key and mouse input, so its aim was better than a person's; the game has no autopilot and none was used.",
+  "summary": "Danger Close is a top-down twin-stick military shooter with seven operations, an endless mode, a boss time trial and a firing range, drawn with Three.js on WebGPU. Its strong part is the variety and finish: each operation has its own place, weather and set piece (a tank you drive, live rail lines, a night airfield, a building as the last boss), with six bosses, more than a dozen kinds of enemy, ten weapons, seven fire supports and a clean paper-map look that held 60 to 100 frames a second. Menus, hints, controller, touch, co-op and saves all worked, and no fault stopped play. What holds it back is length and bite on Regular: the campaign is over in under half an hour, ordinary enemies fall fast, and the end is a single line of text. There is little to do outside a fight beyond the firing range and the Armory.",
+  "scores": [
+    ["Pick up and play", 9],
+    ["Combat", 9],
+    ["Calm activities", 5],
+    ["Progression", 8],
+    ["World and story", 7],
+    ["Look", 9],
+    ["Required functions", 10],
+    ["Extras", 9],
+    ["Faults and performance", 9]
+  ],
+  "faults": [
+    "On Regular the ordinary enemies fall too fast to need the game's tools: four of the seven operations ended with no death at 88 to 130 kills in about three minutes each, and the danger-close bonus the game is named after came up once in the whole campaign.",
+    "The campaign is short and ends flat: seven operations took 24 minutes of mission time, and the ending is one handwritten line and a medal on the score sheet, with no closing scene.",
+    "On a phone held upright (390 by 844) the HUD runs into itself: the Pause button sits on the objective text, the support bar covers the lives count and the second weapon's name, and the Armory's Back link is cut off at the edge.",
+    "After the last operation is done the title menu lists \"Operations\" twice, one above the other.",
+    "There is no fullscreen control, and in the Armory a click on a fifth fire support while four are picked does nothing and gives no hint that one must be dropped first."
+  ],
+  "untested": "sound by ear, a real controller and its rumble (only a simulated one), a real phone or TV (only those sizes simulated in the desktop browser), co-op with two people past a short simulated test, Recruit difficulty, Veteran on any operation but the third, the After dark, Radio silence and Paper armour conditions, the smoke and claymore supports, endless waves past 10 and the fifth named target."
+}
