@@ -148,17 +148,19 @@ export class VfxSystem {
     }
     this.scene.add(this.shellMesh);
 
-    // 3. Weather particles
-    const wGeo = new THREE.BoxGeometry(0.08, 0.6, 0.08);
+    // 3. Weather particles (sleek fine streaks/flakes — never thick planks!)
+    const wGeo = new THREE.BoxGeometry(0.032, 0.45, 0.032);
     const wMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.34,
       depthWrite: false,
     });
     this.weatherMesh = new THREE.InstancedMesh(wGeo, wMat, this.weatherCount);
     this.weatherMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.weatherMesh.frustumCulled = false;
+    this.weatherMesh.castShadow = false;
+    this.weatherMesh.receiveShadow = false;
     for (let i = 0; i < this.weatherCount; i++) {
       this.weatherItems.push({
         x: (Math.random() - 0.5) * 68,
@@ -193,21 +195,21 @@ export class VfxSystem {
     this.weatherType = type;
     const mat = this.weatherMesh.material as THREE.MeshBasicMaterial;
     if (type === 'rain') {
-      mat.color.setHex(0xa8d4ff);
-      mat.opacity = 0.42;
+      mat.color.setHex(0x9ad0ff);
+      mat.opacity = 0.28;
     } else if (type === 'snow') {
-      mat.color.setHex(0xf0f8ff);
-      mat.opacity = 0.65;
+      mat.color.setHex(0xf4faff);
+      mat.opacity = 0.55;
     } else if (type === 'embers') {
-      mat.color.setHex(0xff7722);
-      mat.opacity = 0.78;
+      mat.color.setHex(0xff842b);
+      mat.opacity = 0.72;
     } else if (type === 'ash') {
-      mat.color.setHex(0x9a9590);
-      mat.opacity = 0.48;
+      mat.color.setHex(0xb4ada6);
+      mat.opacity = 0.38;
     } else {
       // dust
       mat.color.setHex(0xe8c48e);
-      mat.opacity = 0.34;
+      mat.opacity = 0.26;
     }
 
     for (const w of this.weatherItems) {
@@ -444,29 +446,29 @@ export class VfxSystem {
     for (let i = 0; i < this.weatherCount; i++) {
       const w = this.weatherItems[i];
       if (this.weatherType === 'rain') {
-        w.x += -4.5 * dt;
-        w.y += -26 * dt;
-        w.z += 2.5 * dt;
-        this.dummy.scale.set(0.45, 2.2, 0.45);
-        this.dummy.rotation.set(0.12, 0, -0.18);
+        w.x += -5.5 * dt;
+        w.y += -28 * dt;
+        w.z += 2.2 * dt;
+        this.dummy.scale.set(0.65, 2.3, 0.65);
+        this.dummy.rotation.set(0.1, 0, -0.22);
       } else if (this.weatherType === 'snow') {
-        w.x += (Math.sin(w.y + i) * 1.8 - 2.2) * dt;
-        w.y += -4.2 * dt;
-        w.z += 1.2 * dt;
-        this.dummy.scale.set(1.3, 0.25, 1.3);
+        w.x += (Math.sin(w.y + i) * 1.6 - 2.0) * dt;
+        w.y += -4.0 * dt;
+        w.z += 1.0 * dt;
+        this.dummy.scale.set(1.6, 0.14, 1.6);
         this.dummy.rotation.set(0, 0, 0);
       } else if (this.weatherType === 'embers') {
-        w.x += Math.sin(w.y * 0.8 + i) * 2.4 * dt;
-        w.y += 3.8 * dt;
-        w.z += Math.cos(w.y * 0.6 + i) * 1.8 * dt;
-        this.dummy.scale.set(0.95, 0.25, 0.95);
+        w.x += Math.sin(w.y * 0.8 + i) * 2.2 * dt;
+        w.y += 3.6 * dt;
+        w.z += Math.cos(w.y * 0.6 + i) * 1.6 * dt;
+        this.dummy.scale.set(1.4, 0.16, 1.4);
         this.dummy.rotation.set(0, 0, 0);
       } else {
         // dust or ash
         w.x += 5.5 * dt;
         w.y += (this.weatherType === 'ash' ? -1.8 : -0.8) * dt;
         w.z += 1.4 * dt;
-        this.dummy.scale.set(1.4, 0.22, 1.4);
+        this.dummy.scale.set(1.5, 0.12, 1.5);
         this.dummy.rotation.set(0, 0, 0);
       }
 

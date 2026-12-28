@@ -16,7 +16,7 @@ This document explains how to play the game cleanly, reliably, and **fairly (str
 ## 2. How to Start & Play
 
 ### Option A: Standard Browser Inputs (Keyboard + Mouse / Gamepad / DOM)
-- Click **"DEPLOY MISSION"** (`[data-action="deploy"]`) or **"OPERATIONS"** (`[data-action="operations"]`) to start.
+- Click **"DEPLOY"** (`[data-action="deploy"]`) or **"OPERATIONS"** (`[data-action="operations"]`) to start.
 - Movement: `W`, `A`, `S`, `D` (or Arrow keys)
 - Aim: Mouse pointer over the canvas (aims onto the ground tactical plane)
 - Fire: Left Mouse Button (or `Space` / auto-fire if enabled in Settings)
@@ -28,7 +28,7 @@ This document explains how to play the game cleanly, reliably, and **fairly (str
 - Switch Primary Weapon: `Q` or Mouse Wheel
 - Pause: `Escape` or `P`
 - Fullscreen: `F11` or HUD Fullscreen button
-- Exit to Site Root `"/"`: Main Menu or Pause Menu **"EXIT TO ROOT"** (`[data-action="exit-root"]`)
+- Exit to Site Root `"/"`: Main Menu, Pause Menu, or Debrief **"EXIT TO HUB"** (`[data-action="exit-root"]`)
 
 ### Option B: Fair Agent Adapter (`window.IRON_SPEARHEAD_AGENT`)
 Once booted (`window.IRON_SPEARHEAD_AGENT` exists and `getState().phase !== 'booting'`), you can read state and send fair control frames:

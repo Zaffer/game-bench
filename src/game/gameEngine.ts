@@ -250,6 +250,7 @@ export class GameEngine {
   // Player state
   public playerRig!: CharacterRig;
   public playerBody: RAPIER.RigidBody | null = null;
+  private aimReticleMesh!: THREE.Group;
   public playerX = 0;
   public playerZ = 0;
   public playerAimAngle = 0;
@@ -340,8 +341,10 @@ export class GameEngine {
   private rafId: number | null = null;
   private lastFrameMs = 0;
   private physicsAccumulator = 0;
-  private fpsSamples: number[] = [];
+  private fpsFrameCount = 0;
+  private fpsWindowMs = 0;
   public currentFps = 60;
+  private lowFpsDuration = 0;
   private menuOrbitTime = 0;
   private hitstopTimer = 0;
 
@@ -383,12 +386,14 @@ export class GameEngine {
   }
 
   private initInstancedPools(): void {
-    // Projectiles InstancedMesh
-    const pGeo = new THREE.BoxGeometry(0.18, 0.14, 0.92);
+    // Projectiles InstancedMesh (elongated glowing tracer bolts)
+    const pGeo = new THREE.BoxGeometry(0.22, 0.14, 1.45);
     const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.projMesh = new THREE.InstancedMesh(pGeo, pMat, this.maxProjectiles);
     this.projMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.projMesh.frustumCulled = false;
+    this.projMesh.castShadow = false;
+    this.projMesh.receiveShadow = false;
 
     for (let i = 0; i < this.maxProjectiles; i++) {
       this.projectiles.push({
@@ -421,12 +426,12 @@ export class GameEngine {
     }
     this.renderer.scene.add(this.projMesh);
 
-    // Physical debris InstancedMesh
+    // Physical debris InstancedMesh (no shadow casting for zero shadow-pass thrash)
     const dGeo = new THREE.BoxGeometry(1, 1, 1);
     const dMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.18 });
     this.debrisMesh = new THREE.InstancedMesh(dGeo, dMat, this.maxDebris);
     this.debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.debrisMesh.castShadow = true;
+    this.debrisMesh.castShadow = false;
     this.debrisMesh.frustumCulled = false;
     for (let i = 0; i < this.maxDebris; i++) {
       this.dummy.position.set(0, -50, 0);
@@ -446,6 +451,36 @@ export class GameEngine {
     // Build initial live battlefield showcase behind the Main Menu!
     this.playerRig = buildPlayerRig();
     this.renderer.scene.add(this.playerRig.root);
+
+    // 3D world-space tactical aim reticle gliding along the battlefield floor
+    this.aimReticleMesh = new THREE.Group();
+    const outerRet = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.72, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x38e2ff,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    outerRet.rotation.x = -Math.PI / 2;
+    const innerDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.14, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xf5a623,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    innerDot.rotation.x = -Math.PI / 2;
+    this.aimReticleMesh.add(outerRet, innerDot);
+    this.aimReticleMesh.position.set(0, 0.14, -8);
+    this.aimReticleMesh.visible = false;
+    this.renderer.scene.add(this.aimReticleMesh);
+
     this.loadOperationArena('dustbreak');
 
     this.setPhase('menu');
@@ -496,7 +531,13 @@ export class GameEngine {
     this.currentOp = OPERATIONS[opId] ?? OPERATIONS.dustbreak;
     this.clearDynamicEntities();
     this.physics.resetWorld();
-    this.arena.build(this.renderer.scene, this.physics, this.textures, this.currentOp);
+    this.arena.build(
+      this.renderer.scene,
+      this.physics,
+      this.textures,
+      this.currentOp,
+      this.renderer.getShadowMapSize()
+    );
     this.vfx.clearTransient();
     this.vfx.setWeather(this.currentOp.theme.weather);
 
@@ -707,15 +748,31 @@ export class GameEngine {
 
   private loop = (nowMs: number): void => {
     this.rafId = window.requestAnimationFrame(this.loop);
-    const rawDt = Math.max(0.0001, (nowMs - this.lastFrameMs) / 1000);
+    const rawMs = Math.max(0.5, nowMs - this.lastFrameMs);
     this.lastFrameMs = nowMs;
+    const rawDt = rawMs / 1000;
 
-    // Rolling FPS average
-    this.fpsSamples.push(1 / rawDt);
-    if (this.fpsSamples.length > 24) this.fpsSamples.shift();
-    let fpsSum = 0;
-    for (let i = 0; i < this.fpsSamples.length; i++) fpsSum += this.fpsSamples[i];
-    this.currentFps = Math.round(fpsSum / this.fpsSamples.length);
+    // Accurate rolling 0.45s FPS estimator clamped [1..240] (never bogus 3345 FPS on boot!)
+    this.fpsFrameCount += 1;
+    this.fpsWindowMs += rawMs;
+    if (this.fpsWindowMs >= 450) {
+      const measured = Math.round((this.fpsFrameCount * 1000) / this.fpsWindowMs);
+      this.currentFps = Math.max(1, Math.min(240, measured));
+      this.fpsFrameCount = 0;
+      this.fpsWindowMs = 0;
+
+      // Auto-adaptive quality stepdown if sustained FPS < 18 during gameplay
+      if (this.phase === 'playing' && this.currentFps < 18 && this.save.settings.graphicsQuality !== 'low') {
+        this.lowFpsDuration += 0.45;
+        if (this.lowFpsDuration >= 2.2) {
+          this.lowFpsDuration = 0;
+          const nextQ = this.save.settings.graphicsQuality === 'high' ? 'medium' : 'low';
+          this.renderer.applyQuality(nextQ);
+        }
+      } else {
+        this.lowFpsDuration = 0;
+      }
+    }
 
     const dt = Math.min(MAX_FRAME_DT, rawDt);
 
@@ -726,6 +783,8 @@ export class GameEngine {
       }
       if (this.phase === 'menu') {
         this.menuOrbitTime += dt;
+        this.arena.updateAmbient(dt);
+        this.aimReticleMesh.visible = false;
         this.tacticalCamera.update(dt, 0, 0, 0, -1, this.currentOp.halfWidth, this.currentOp.halfDepth, this.menuOrbitTime);
         this.vfx.update(dt, 0, 0);
       }
@@ -933,9 +992,34 @@ export class GameEngine {
       this.playerRig.rightLeg.rotation.x *= 0.82;
     }
     this.playerRig.muzzleFlash.visible = this.muzzleFlashTimer > 0;
+    if (this.playerRig.muzzleLight) {
+      const allowLight = !this.renderer.isSoftwareGpu && this.save.settings.graphicsQuality === 'high';
+      this.playerRig.muzzleLight.visible = allowLight && this.muzzleFlashTimer > 0;
+      this.playerRig.muzzleLight.intensity = this.playerRig.muzzleLight.visible ? 16 : 0;
+    }
     if (this.muzzleFlashTimer > 0) {
       this.playerRig.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     }
+    // Raycast-terminate the player's green tactical laser sight against solid cover, barrels, and enemies!
+    if (this.playerRig.laserLine) {
+      const maxLaser = this.computeLaserDistance(
+        this.playerX,
+        this.playerZ,
+        this.playerAimDirX,
+        this.playerAimDirZ,
+        24
+      );
+      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.5, maxLaser));
+    }
+    // Position 3D ground tactical reticle
+    const retX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
+    const retZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
+    this.aimReticleMesh.visible = true;
+    this.aimReticleMesh.position.set(retX, 0.14, retZ);
+    this.aimReticleMesh.rotation.y += dt * 2.2;
+    const retMat = (this.aimReticleMesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    retMat.color.setHex(this.activeReloadBuffTimer > 0 ? 0x4be37a : 0x38e2ff);
+    this.arena.updateAmbient(dt);
     // Hit flash tint
     const pFlash = this.hitFlashTimer > 0 ? 0.65 : 0;
     for (const m of this.playerRig.flashMaterials) {
@@ -964,6 +1048,29 @@ export class GameEngine {
       this.currentOp.halfWidth,
       this.currentOp.halfDepth
     );
+  }
+
+  private computeLaserDistance(ox: number, oz: number, dx: number, dz: number, maxDist: number): number {
+    let best = maxDist;
+    // Ray-AABB against solid cover
+    for (const c of this.arena.covers) {
+      if (!c.alive) continue;
+      const t = rayIntersectAabb2D(ox, oz, dx, dz, c.x - c.hx, c.x + c.hx, c.z - c.hz, c.z + c.hz);
+      if (t !== null && t > 0.4 && t < best) best = t;
+    }
+    // Ray-circle against barrels
+    for (const b of this.arena.barrels) {
+      if (!b.alive) continue;
+      const t = rayIntersectCircle2D(ox, oz, dx, dz, b.x, b.z, b.radius + 0.1);
+      if (t !== null && t > 0.4 && t < best) best = t;
+    }
+    // Ray-circle against enemies
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const t = rayIntersectCircle2D(ox, oz, dx, dz, e.x, e.z, e.def.radius);
+      if (t !== null && t > 0.4 && t < best) best = t;
+    }
+    return Math.max(0.5, best - 0.85);
   }
 
   private beginReload(weapon: WeaponDef): void {
@@ -1249,7 +1356,8 @@ export class GameEngine {
       if (this.spawnTimer <= 0 && this.enemies.length < maxConcurrent) {
         const nextType = this.waveSpawnQueue.shift()!;
         this.spawnEnemy(nextType);
-        this.spawnTimer = nextType.startsWith('boss_') ? 1.8 : 0.72;
+        // Fast initial burst so Wave 1 action erupts within ~1.5s
+        this.spawnTimer = nextType.startsWith('boss_') ? 1.4 : this.enemies.length < 5 ? 0.22 : 0.55;
       }
     } else if (this.enemies.length === 0) {
       // Wave cleared!
@@ -1934,6 +2042,10 @@ export class GameEngine {
 
     e.hp -= finalDmg;
     e.hitFlashTimer = 0.085;
+    if (e.rig.hpBarGroup && e.rig.hpBarFill) {
+      e.rig.hpBarGroup.visible = true;
+      e.rig.hpBarFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
+    }
     if (kbX !== 0 || kbZ !== 0) {
       const invMass = 1 / Math.max(0.8, e.def.mass);
       e.body.applyImpulse({ x: kbX * invMass * 0.35, y: 0, z: kbZ * invMass * 0.35 }, true);
@@ -2469,4 +2581,55 @@ export class GameEngine {
     this.textures.dispose();
     this.renderer.dispose();
   }
+}
+
+function rayIntersectAabb2D(
+  ox: number,
+  oz: number,
+  dx: number,
+  dz: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number
+): number | null {
+  let tmin = -Infinity;
+  let tmax = Infinity;
+  if (Math.abs(dx) > 1e-6) {
+    const tx1 = (minX - ox) / dx;
+    const tx2 = (maxX - ox) / dx;
+    tmin = Math.max(tmin, Math.min(tx1, tx2));
+    tmax = Math.min(tmax, Math.max(tx1, tx2));
+  } else if (ox < minX || ox > maxX) {
+    return null;
+  }
+  if (Math.abs(dz) > 1e-6) {
+    const tz1 = (minZ - oz) / dz;
+    const tz2 = (maxZ - oz) / dz;
+    tmin = Math.max(tmin, Math.min(tz1, tz2));
+    tmax = Math.min(tmax, Math.max(tz1, tz2));
+  } else if (oz < minZ || oz > maxZ) {
+    return null;
+  }
+  if (tmax >= Math.max(0, tmin)) return tmin > 0 ? tmin : tmax;
+  return null;
+}
+
+function rayIntersectCircle2D(
+  ox: number,
+  oz: number,
+  dx: number,
+  dz: number,
+  cx: number,
+  cz: number,
+  r: number
+): number | null {
+  const fx = ox - cx;
+  const fz = oz - cz;
+  const b = 2 * (fx * dx + fz * dz);
+  const c = fx * fx + fz * fz - r * r;
+  const disc = b * b - 4 * c;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) * 0.5;
+  return t > 0 ? t : null;
 }

@@ -9,11 +9,14 @@ export interface CharacterRig {
   rightLeg: THREE.Mesh;
   muzzlePoint: THREE.Object3D;
   muzzleFlash: THREE.Mesh;
+  muzzleLight?: THREE.PointLight;
   weaponGroup: THREE.Group;
   laserLine?: THREE.Mesh;
   rotors?: THREE.Object3D[];
   turret?: THREE.Group;
   shieldMesh?: THREE.Mesh;
+  hpBarGroup?: THREE.Group;
+  hpBarFill?: THREE.Mesh;
   flashMaterials: THREE.MeshStandardMaterial[];
 }
 
@@ -37,10 +40,11 @@ export function buildPlayerRig(): CharacterRig {
   const root = new THREE.Group();
   const flashMaterials: THREE.MeshStandardMaterial[] = [];
 
-  const armorMat = makeMat(0x2f3b47, 0.52, 0.42);
-  const clothMat = makeMat(0x465246, 0.8, 0.1);
-  const darkMetal = makeMat(0x1e2228, 0.4, 0.72);
-  const visorMat = makeMat(0x36e6ff, 0.18, 0.2, 0x26d4ff, 1.3);
+  const armorMat = makeMat(0x526a80, 0.44, 0.42);
+  const clothMat = makeMat(0x6e8068, 0.74, 0.12);
+  const patchMat = makeMat(0xf5a623, 0.4, 0.25, 0xf5a623, 0.55);
+  const darkMetal = makeMat(0x28303a, 0.38, 0.7);
+  const visorMat = makeMat(0x4bf0ff, 0.15, 0.2, 0x38e2ff, 1.8);
   flashMaterials.push(armorMat, clothMat);
 
   // Legs
@@ -66,17 +70,30 @@ export function buildPlayerRig(): CharacterRig {
   torso.castShadow = true;
   upperBody.add(torso);
 
-  // Shoulder pauldrons
-  const pauldronGeo = new THREE.BoxGeometry(0.26, 0.26, 0.4);
+  // Shoulder pauldrons with amber Vanguard unit chevrons + tactical arms
+  const pauldronGeo = new THREE.BoxGeometry(0.28, 0.28, 0.42);
   const leftP = new THREE.Mesh(pauldronGeo, armorMat);
-  leftP.position.set(-0.46, 0.58, 0);
+  leftP.position.set(-0.48, 0.58, 0);
   leftP.castShadow = true;
   upperBody.add(leftP);
 
   const rightP = new THREE.Mesh(pauldronGeo, armorMat);
-  rightP.position.set(0.46, 0.58, 0);
+  rightP.position.set(0.48, 0.58, 0);
   rightP.castShadow = true;
   upperBody.add(rightP);
+
+  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.28), patchMat);
+  stripeL.position.set(-0.48, 0.62, 0);
+  const stripeR = stripeL.clone();
+  stripeR.position.x = 0.48;
+  upperBody.add(stripeL, stripeR);
+
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.52), clothMat);
+  armR.position.set(0.38, 0.44, -0.26);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.56), clothMat);
+  armL.position.set(-0.22, 0.42, -0.34);
+  armL.rotation.y = -0.45;
+  upperBody.add(armR, armL);
 
   // Radio pack + antenna
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.54, 0.24), darkMetal);
@@ -123,6 +140,11 @@ export function buildPlayerRig(): CharacterRig {
   muzzleFlash.visible = false;
   weaponGroup.add(muzzleFlash);
 
+  const muzzleLight = new THREE.PointLight(0xffcf70, 0, 10, 2);
+  muzzleLight.position.set(0, 0.12, -1.2);
+  muzzleLight.visible = false;
+  weaponGroup.add(muzzleLight);
+
   // Subtle green/red tactical laser sight beam
   const laserMat = new THREE.MeshBasicMaterial({
     color: 0x38ff8c,
@@ -160,6 +182,7 @@ export function buildPlayerRig(): CharacterRig {
     rightLeg,
     muzzlePoint,
     muzzleFlash,
+    muzzleLight,
     weaponGroup,
     laserLine,
     flashMaterials,
@@ -521,6 +544,47 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
     weaponGroup.add(muzzlePoint, muzzleFlash);
   }
 
+  // Overhead diegetic HP bar (shown dynamically when enemy takes damage) + subtle crimson ground threat ring
+  const isBoss = type.startsWith('boss_');
+  const ringR = isBoss ? 2.55 : type === 'tank' ? 1.85 : type === 'heavy' ? 1.05 : 0.72;
+  const threatRing = new THREE.Mesh(
+    new THREE.RingGeometry(ringR - 0.12, ringR, 20),
+    new THREE.MeshBasicMaterial({
+      color: isBoss ? 0xff2a3c : accentHex,
+      transparent: true,
+      opacity: isBoss ? 0.78 : 0.46,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  threatRing.rotation.x = -Math.PI / 2;
+  threatRing.position.y = 0.05;
+  root.add(threatRing);
+
+  const barW = isBoss ? 3.2 : type === 'tank' ? 2.1 : type === 'heavy' ? 1.5 : 1.1;
+  const barY = isBoss ? 4.5 : type === 'tank' ? 2.75 : type === 'heavy' ? 2.7 : 2.25;
+  const hpBarGroup = new THREE.Group();
+  hpBarGroup.position.set(0, barY, 0);
+  hpBarGroup.rotation.x = -0.65;
+  hpBarGroup.visible = isBoss;
+
+  const hpBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(barW + 0.08, 0.2),
+    new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+  );
+  const hpFillGeo = new THREE.PlaneGeometry(barW, 0.12);
+  hpFillGeo.translate(barW / 2, 0, 0);
+  const hpBarFill = new THREE.Mesh(
+    hpFillGeo,
+    new THREE.MeshBasicMaterial({
+      color: isBoss ? 0xff3b30 : 0xff5a36,
+      side: THREE.DoubleSide,
+    })
+  );
+  hpBarFill.position.set(-barW / 2, 0, 0.01);
+  hpBarGroup.add(hpBg, hpBarFill);
+  root.add(hpBarGroup);
+
   return {
     root,
     upperBody,
@@ -532,6 +596,8 @@ export function buildEnemyRig(type: EnemyType, primaryHex: number, accentHex: nu
     rotors: rotors.length > 0 ? rotors : undefined,
     turret,
     shieldMesh,
+    hpBarGroup,
+    hpBarFill,
     flashMaterials,
   };
 }

@@ -15,6 +15,15 @@ export type MenuScreen =
   | 'debrief'
   | null;
 
+const WEAPON_SVGS: Record<WeaponId, string> = {
+  carbine: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M8 15h14l4-4h34l4 2h38v4H66l-4 3H48l-3 7h-7l2-7H24l-5 4H8v-9z" fill="#b7cde0"/><rect x="40" y="7" width="14" height="3" fill="#38e2ff"/></svg>`,
+  shotgun: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M10 16h16l5-4h68v4H58l-4 3H30l-7 5H10v-8z" fill="#d8b48a"/><rect x="52" y="16" width="22" height="5" rx="1" fill="#f5a623"/></svg>`,
+  saw: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M6 14h18l4-4h44l5 2h32v5H70l-3 2H26l-6 4H6v-9z" fill="#9fb6a4"/><rect x="44" y="17" width="16" height="9" rx="1" fill="#f5a623"/></svg>`,
+  dmr: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M6 15h18l4-3h82v3H68l-5 3H34l-6 5H6v-8z" fill="#9bd2e8"/><rect x="34" y="7" width="24" height="3" fill="#38e2ff"/><rect x="74" y="11" width="34" height="2" fill="#38e2ff"/></svg>`,
+  grenadier: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M10 14h20l4-4h58v8H62l-5 4H34l-8 4H10v-12z" fill="#c89a78"/><circle cx="52" cy="15" r="7" fill="#f5a623" stroke="#182028" stroke-width="2"/></svg>`,
+  flamer: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M14 14h22l5-3h58v5H44l-8 4H14v-6z" fill="#d48066"/><rect x="24" y="17" width="26" height="8" rx="4" fill="#ff5a22"/><circle cx="104" cy="13" r="4" fill="#ffae22"/></svg>`,
+};
+
 export class UiManager {
   private root: HTMLElement;
   private engine: GameEngine;
@@ -25,7 +34,7 @@ export class UiManager {
   private focusIndex = 0;
   private confirmReset = false;
 
-  // Persistent HUD nodes for high-FPS updates without DOM churn
+  // Persistent HUD nodes
   private hudWrap!: HTMLElement;
   private menuWrap!: HTMLElement;
   private touchLayer!: HTMLElement;
@@ -54,6 +63,15 @@ export class UiManager {
   private elSupportChargeText!: HTMLElement;
   private elSupportChargeFill!: HTMLElement;
   private elSupportSlots: HTMLElement[] = [];
+  private elTouchSupportBtn!: HTMLElement;
+  private elTouchSupportCycle!: HTMLElement;
+  private elMobHpFill!: HTMLElement;
+  private elMobArmorFill!: HTMLElement;
+  private elMobWeapon!: HTMLElement;
+  private elMobAmmo!: HTMLElement;
+  private elMobFrag!: HTMLElement;
+  private elSupportKeyLabel!: HTMLElement;
+  private elDashKeyLabel!: HTMLElement;
   private elWeaponName!: HTMLElement;
   private elSecondaryHint!: HTMLElement;
   private elAmmoBig!: HTMLElement;
@@ -104,7 +122,7 @@ export class UiManager {
 
       <div class="hud-frame" id="hud-wrap" style="display:none;">
         <div class="hud-top">
-          <div class="hud-panel">
+          <div class="hud-panel mission-panel">
             <div class="hud-mission-code" id="hud-op-code">OP-01: DUSTBREAK</div>
             <div class="hud-wave-title" id="hud-wave-title">WAVE 1</div>
             <div class="hud-meta-row">
@@ -132,8 +150,20 @@ export class UiManager {
               <button class="hud-icon-btn" id="hud-btn-pause" title="Pause (Esc)">PAUSE</button>
             </div>
             <div class="radar-shell">
-              <canvas class="radar-canvas" id="radar-canvas" width="160" height="130"></canvas>
+              <canvas class="radar-canvas" id="radar-canvas" width="160" height="128"></canvas>
             </div>
+          </div>
+        </div>
+
+        <div class="mobile-top-strip">
+          <div class="mob-vitals">
+            <div class="mob-bar"><div class="bar-fill hp" id="mob-hp-fill" style="width:100%"></div></div>
+            <div class="mob-bar"><div class="bar-fill armor" id="mob-armor-fill" style="width:100%"></div></div>
+          </div>
+          <div class="mob-ammo">
+            <span class="mob-weap" id="mob-weap">M41A</span>
+            <span id="mob-ammo">32/32</span>
+            <span class="mob-frag" id="mob-frag">G:3</span>
           </div>
         </div>
 
@@ -148,14 +178,14 @@ export class UiManager {
               <div class="bar-track"><div class="bar-fill armor" id="hud-armor-fill" style="width:100%"></div></div>
             </div>
             <div class="bar-row">
-              <div class="bar-label"><span>DASH STAMINA</span><span>SHIFT / LT</span></div>
+              <div class="bar-label"><span>STAMINA</span><span class="kbm-hint" id="hud-dash-key">SHIFT / LT</span></div>
               <div class="bar-track"><div class="bar-fill stamina" id="hud-stam-fill" style="width:100%"></div></div>
             </div>
           </div>
 
           <div class="support-bar ui-interactive">
             <div class="support-charge-row">
-              <span>FIRE SUPPORT [F]</span>
+              <span id="hud-sup-key">FIRE SUPPORT [F]</span>
               <div class="support-charge-track"><div class="support-charge-fill" id="hud-sup-fill" style="width:55%"></div></div>
               <span id="hud-sup-text">55%</span>
             </div>
@@ -170,7 +200,7 @@ export class UiManager {
           <div class="hud-panel weapon-panel ui-interactive">
             <div class="weapon-header">
               <span class="weapon-name" id="hud-weapon-name">M41A RECON CARBINE</span>
-              <span class="weapon-swap-hint" id="hud-swap-btn">[Q] SWAP: M870</span>
+              <span class="weapon-swap-hint kbm-hint" id="hud-swap-btn">[Q] SWAP: M870</span>
             </div>
             <div class="ammo-big" id="hud-ammo-big">32 <span>/ 32</span></div>
             <div class="reload-gauge" id="hud-reload-gauge" style="display:none;">
@@ -178,7 +208,7 @@ export class UiManager {
               <div class="reload-cursor" id="hud-reload-cursor"></div>
             </div>
             <div class="ordnance-row">
-              <span id="hud-grenades">FRAG [G]: 3/4</span>
+              <span id="hud-grenades">FRAG: 3/4</span>
               <span id="hud-credits">REQ: +0</span>
             </div>
           </div>
@@ -189,15 +219,12 @@ export class UiManager {
         <div class="stick-zone left" id="stick-left"><div class="stick-knob" id="knob-left"></div></div>
         <div class="stick-zone right" id="stick-right"><div class="stick-knob" id="knob-right"></div></div>
         <div class="touch-actions">
-          <div class="touch-action-row">
-            <button class="touch-btn" data-touch="swap">SWAP</button>
-            <button class="touch-btn" data-touch="reload">RLD</button>
-          </div>
-          <div class="touch-action-row">
-            <button class="touch-btn" data-touch="grenade">FRAG</button>
-            <button class="touch-btn accent" data-touch="support">CALL</button>
-            <button class="touch-btn accent" data-touch="dash">DASH</button>
-          </div>
+          <button class="touch-btn" data-touch="swap">SWAP</button>
+          <button class="touch-btn" data-touch="reload">RLD</button>
+          <button class="touch-btn" data-touch="grenade">FRAG</button>
+          <button class="touch-btn" id="touch-sup-cycle">CAS</button>
+          <button class="touch-btn accent" data-touch="support" id="touch-sup-btn">55%</button>
+          <button class="touch-btn accent" data-touch="dash">DASH</button>
         </div>
       </div>
 
@@ -231,6 +258,15 @@ export class UiManager {
     this.elSupportChargeText = this.root.querySelector('#hud-sup-text')!;
     this.elSupportChargeFill = this.root.querySelector('#hud-sup-fill')!;
     this.elSupportSlots = Array.from(this.root.querySelectorAll('[data-sup-slot]'));
+    this.elTouchSupportBtn = this.root.querySelector('#touch-sup-btn')!;
+    this.elTouchSupportCycle = this.root.querySelector('#touch-sup-cycle')!;
+    this.elMobHpFill = this.root.querySelector('#mob-hp-fill')!;
+    this.elMobArmorFill = this.root.querySelector('#mob-armor-fill')!;
+    this.elMobWeapon = this.root.querySelector('#mob-weap')!;
+    this.elMobAmmo = this.root.querySelector('#mob-ammo')!;
+    this.elMobFrag = this.root.querySelector('#mob-frag')!;
+    this.elSupportKeyLabel = this.root.querySelector('#hud-sup-key')!;
+    this.elDashKeyLabel = this.root.querySelector('#hud-dash-key')!;
     this.elWeaponName = this.root.querySelector('#hud-weapon-name')!;
     this.elSecondaryHint = this.root.querySelector('#hud-swap-btn')!;
     this.elAmmoBig = this.root.querySelector('#hud-ammo-big')!;
@@ -242,7 +278,6 @@ export class UiManager {
     this.radarCanvas = this.root.querySelector('#radar-canvas')!;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
 
-    // Bind HUD buttons
     this.root.querySelector('#hud-btn-fs')!.addEventListener('click', () => this.toggleFullscreen());
     this.root.querySelector('#hud-btn-pause')!.addEventListener('click', () => this.engine.togglePause(true));
     this.elSecondaryHint.addEventListener('click', () => this.engine.input.triggerTouchAction('swap'));
@@ -253,7 +288,13 @@ export class UiManager {
       });
     });
 
-    // Touch action buttons
+    this.elTouchSupportCycle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.engine.audio.unlock();
+      const idx = (SUPPORT_ORDER.indexOf(this.engine.selectedSupport) + 1) % SUPPORT_ORDER.length;
+      this.engine.input.selectSupportSlot(idx);
+    });
+
     this.root.querySelectorAll('[data-touch]').forEach((el) => {
       const action = (el as HTMLElement).dataset.touch as
         | 'dash'
@@ -351,11 +392,11 @@ export class UiManager {
   }
 
   private updateTouchVisibility(): void {
-    const showTouch =
-      this.engine.phase === 'playing' &&
-      (this.engine.input.mode === 'touch' ||
-        window.matchMedia?.('(pointer: coarse)').matches);
-    this.touchLayer.classList.toggle('visible', showTouch);
+    const isTouch =
+      this.engine.input.mode === 'touch' ||
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    this.root.classList.toggle('input-touch', isTouch);
+    this.touchLayer.classList.toggle('visible', this.engine.phase === 'playing' && isTouch);
   }
 
   public openScreen(screen: MenuScreen): void {
@@ -415,11 +456,13 @@ export class UiManager {
     else if (this.currentScreen === 'pause') this.renderPauseMenu();
     else if (this.currentScreen === 'debrief') this.renderDebriefMenu();
 
-    // Mark first focusable for immediate controller/TV clarity
-    const focusables = this.menuWrap.querySelectorAll<HTMLElement>('.menu-focusable:not(:disabled)');
-    if (focusables.length > 0) {
-      this.focusIndex = Math.min(this.focusIndex, focusables.length - 1);
-      focusables[this.focusIndex]?.classList.add('focused');
+    // Only highlight initial focusable on gamepad mode so mouse users don't see spurious double-selection highlights
+    if (this.engine.input.mode === 'gamepad') {
+      const focusables = this.menuWrap.querySelectorAll<HTMLElement>('.menu-focusable:not(:disabled)');
+      if (focusables.length > 0) {
+        this.focusIndex = Math.min(this.focusIndex, focusables.length - 1);
+        focusables[this.focusIndex]?.classList.add('focused');
+      }
     }
   }
 
@@ -450,7 +493,7 @@ export class UiManager {
               <button class="btn menu-focusable" data-action="controls">CONTROLS & INTEL</button>
               <button class="btn menu-focusable" data-action="settings">SETTINGS</button>
               <button class="btn menu-focusable" data-action="fullscreen">FULLSCREEN</button>
-              <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO "/"</button>
+              <button class="btn danger menu-focusable" data-action="exit-root" title="Exit to site root /">EXIT TO HUB</button>
             </div>
           </div>
         </div>
@@ -518,10 +561,11 @@ export class UiManager {
             ${OPERATION_ORDER.map((opId) => {
               const op = OPERATIONS[opId];
               const rec = records[opId];
+              const isSelected = this.selectedOpId === opId;
               return `
-                <button class="op-card menu-focusable ${this.selectedOpId === opId ? 'selected' : ''}" data-op="${opId}">
+                <button class="op-card menu-focusable ${isSelected ? 'selected' : ''}" data-op="${opId}">
                   <div class="op-top">
-                    <span>${op.code}</span>
+                    <span>${op.code}${isSelected ? ' • SELECTED' : ''}</span>
                     <span>${rec?.completed ? `CLEARED • RANK ${rec.rank}` : op.isEndless ? `BEST WAVE ${rec?.bestWave ?? 0}` : 'ACTIVE'}</span>
                   </div>
                   <div class="op-name">${op.title}</div>
@@ -599,6 +643,7 @@ export class UiManager {
                     <span>${base.role}</span>
                     <span>${unlocked ? `MK-${lvl + 1}` : 'LOCKED'}</span>
                   </div>
+                  <div class="weapon-svg-box">${WEAPON_SVGS[id]}</div>
                   <div class="op-name">${base.name}</div>
                   <div class="op-brief">${base.description}</div>
                   <div class="stat-mini">
@@ -720,8 +765,8 @@ export class UiManager {
               <input type="range" min="0" max="100" value="${Math.round(s.musicVolume * 100)}" id="set-music" />
             </div>
             <div class="setting-row">
-              <label>MUTE ALL AUDIO</label>
-              <button class="btn small menu-focusable" data-toggle="muted">${s.muted ? 'MUTED' : 'ACTIVE'}</button>
+              <label>AUDIO OUTPUT</label>
+              <button class="btn small menu-focusable ${s.muted ? 'danger' : 'ok'}" data-toggle="muted">${s.muted ? 'MUTED' : 'SOUND ON'}</button>
             </div>
             <div class="setting-row">
               <label>GRAPHICS QUALITY</label>
@@ -733,23 +778,23 @@ export class UiManager {
             </div>
             <div class="setting-row">
               <label>AUTO-FIRE ON STICK (TOUCH/PAD)</label>
-              <button class="btn small menu-focusable" data-toggle="autoFireOnStick">${s.autoFireOnStick ? 'ON' : 'OFF'}</button>
+              <button class="btn small menu-focusable ${s.autoFireOnStick ? 'ok' : ''}" data-toggle="autoFireOnStick">${s.autoFireOnStick ? 'ON' : 'OFF'}</button>
             </div>
             <div class="setting-row">
               <label>CONTROLLER RUMBLE</label>
-              <button class="btn small menu-focusable" data-toggle="vibration">${s.vibration ? 'ON' : 'OFF'}</button>
+              <button class="btn small menu-focusable ${s.vibration ? 'ok' : ''}" data-toggle="vibration">${s.vibration ? 'ON' : 'OFF'}</button>
             </div>
             <div class="setting-row">
               <label>TV OVERSCAN SAFE-ZONE</label>
-              <button class="btn small menu-focusable" data-toggle="tvSafeZone">${s.tvSafeZone ? 'ON' : 'OFF'}</button>
+              <button class="btn small menu-focusable ${s.tvSafeZone ? 'ok' : ''}" data-toggle="tvSafeZone">${s.tvSafeZone ? 'ON' : 'OFF'}</button>
             </div>
             <div class="setting-row">
               <label>LARGE 10-FOOT TV HUD</label>
-              <button class="btn small menu-focusable" data-toggle="largeHud">${s.largeHud ? 'ON' : 'OFF'}</button>
+              <button class="btn small menu-focusable ${s.largeHud ? 'ok' : ''}" data-toggle="largeHud">${s.largeHud ? 'ON' : 'OFF'}</button>
             </div>
             <div class="setting-row">
               <label>SHOW FPS / BACKEND</label>
-              <button class="btn small menu-focusable" data-toggle="showFps">${s.showFps ? 'ON' : 'OFF'}</button>
+              <button class="btn small menu-focusable ${s.showFps ? 'ok' : ''}" data-toggle="showFps">${s.showFps ? 'ON' : 'OFF'}</button>
             </div>
           </div>
 
@@ -892,7 +937,7 @@ export class UiManager {
               <button class="btn menu-focusable" data-action="fullscreen">FULLSCREEN</button>
               <button class="btn menu-focusable" data-action="hq">ABORT TO HQ</button>
             </div>
-            <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO SITE ROOT "/"</button>
+            <button class="btn danger menu-focusable" data-action="exit-root" title="Exit to site root /">EXIT TO HUB</button>
           </div>
         </div>
       </div>
@@ -955,7 +1000,7 @@ export class UiManager {
               <button class="btn menu-focusable" data-action="armory">ARMORY</button>
               <button class="btn menu-focusable" data-action="menu">MAIN MENU</button>
             </div>
-            <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO SITE ROOT "/"</button>
+            <button class="btn danger menu-focusable" data-action="exit-root" title="Exit to site root /">EXIT TO HUB</button>
           </div>
         </div>
       </div>
@@ -1019,21 +1064,35 @@ export class UiManager {
       this.elFps.style.display = 'none';
     }
 
-    // Vitals
+    // Vitals (Desktop + Mobile Top Strip)
     const hpPct = Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100));
     this.elHpText.textContent = `${s.hp}/${s.maxHp}`;
     this.elHpFill.style.width = `${hpPct}%`;
     this.elHpFill.classList.toggle('low', hpPct < 30);
+    this.elMobHpFill.style.width = `${hpPct}%`;
+    this.elMobHpFill.classList.toggle('low', hpPct < 30);
 
     const arPct = Math.max(0, Math.min(100, (s.armor / s.maxArmor) * 100));
     this.elArmorText.textContent = `${s.armor}/${s.maxArmor}`;
     this.elArmorFill.style.width = `${arPct}%`;
+    this.elMobArmorFill.style.width = `${arPct}%`;
 
     this.elStamFill.style.width = `${Math.max(0, Math.min(100, (s.stamina / s.maxStamina) * 100))}%`;
 
-    // Fire Support
+    // Adaptive KBM vs Gamepad/TV glyph badges
+    const usePadGlyphs = s.inputMode === 'gamepad' || this.engine.save.settings.tvSafeZone;
+    this.elDashKeyLabel.textContent = usePadGlyphs ? 'LT / A' : 'SHIFT / RMB';
+    this.elSupportKeyLabel.textContent = usePadGlyphs ? 'FIRE SUPPORT [Y]' : 'FIRE SUPPORT [F]';
+
+    // Fire Support (Desktop + Touch Cycle + Trigger)
     this.elSupportChargeText.textContent = `${s.supportCharge}%`;
     this.elSupportChargeFill.style.width = `${s.supportCharge}%`;
+    const activeSupDef = SUPPORTS[s.selectedSupport];
+    this.elTouchSupportCycle.textContent = activeSupDef.shortName.slice(0, 4);
+    this.elTouchSupportBtn.textContent =
+      s.supportCharge >= activeSupDef.chargeCost ? 'CALL!' : `${s.supportCharge}%`;
+
+    const dpadGlyphs = ['↑', '→', '↓', '←'];
     SUPPORT_ORDER.forEach((id, idx) => {
       const btn = this.elSupportSlots[idx];
       if (!btn) return;
@@ -1043,15 +1102,21 @@ export class UiManager {
       btn.classList.toggle('selected', s.selectedSupport === id);
       btn.classList.toggle('ready', ready);
       const label = cd > 0 ? `${Math.ceil(cd)}s` : def.shortName;
-      btn.innerHTML = `<span class="slot-key">[${idx + 1}]</span>${label}`;
+      const keyBadge = usePadGlyphs ? `[${dpadGlyphs[idx]}]` : `[${idx + 1}]`;
+      btn.innerHTML = `<span class="slot-key">${keyBadge}</span>${label}`;
     });
 
-    // Weapon & Active Reload
+    // Weapon & Active Reload (Desktop + Mobile Top Strip)
     this.elWeaponName.textContent = s.weaponName;
-    this.elSecondaryHint.textContent = `[Q] SWAP: ${s.secondaryWeaponShort}`;
+    this.elSecondaryHint.textContent = usePadGlyphs
+      ? `[LB] SWAP: ${s.secondaryWeaponShort}`
+      : `[Q] SWAP: ${s.secondaryWeaponShort}`;
+    this.elMobWeapon.textContent = s.weaponShort;
+    this.elMobAmmo.textContent = s.reloading ? 'RLD' : `${s.ammo}/${s.magSize}`;
+    this.elMobFrag.textContent = `G:${s.grenades}`;
     this.elAmmoBig.classList.toggle('overdrive', s.activeReloadBuffTimer > 0);
     this.elAmmoBig.innerHTML = s.reloading
-      ? `RELOAD <span>${s.activeReloadLocked ? '...' : '[R]'}</span>`
+      ? `RELOAD <span>${s.activeReloadLocked ? '...' : usePadGlyphs ? '[X]' : '[R]'}</span>`
       : `${s.ammo} <span>/ ${s.magSize}</span>`;
 
     if (s.reloading) {
@@ -1064,7 +1129,12 @@ export class UiManager {
       this.elReloadGauge.style.display = 'none';
     }
 
-    this.elGrenades.textContent = `FRAG [G]: ${s.grenades}/${s.maxGrenades}`;
+    const isTouch = this.root.classList.contains('input-touch');
+    this.elGrenades.textContent = isTouch
+      ? `FRAG: ${s.grenades}/${s.maxGrenades}`
+      : usePadGlyphs
+        ? `FRAG [RB]: ${s.grenades}/${s.maxGrenades}`
+        : `FRAG [G]: ${s.grenades}/${s.maxGrenades}`;
     this.elCreditsHud.textContent = `REQ: +${s.creditsEarned}`;
 
     // Damage vignette & Hitmarker
@@ -1084,7 +1154,6 @@ export class UiManager {
       this.calloutsLayerEl.innerHTML = '';
     }
 
-    // Tactical Minimap Radar
     this.drawRadar(s.radar);
   }
 
@@ -1096,7 +1165,6 @@ export class UiManager {
     ctx.fillStyle = '#07111a';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle tactical grid
     ctx.strokeStyle = 'rgba(56, 226, 255, 0.14)';
     ctx.lineWidth = 1;
     for (let x = 20; x < w; x += 20) {
@@ -1115,7 +1183,6 @@ export class UiManager {
     const toX = (wx: number) => ((wx + r.halfW) / (r.halfW * 2)) * (w - 12) + 6;
     const toY = (wz: number) => ((wz + r.halfD) / (r.halfD * 2)) * (h - 12) + 6;
 
-    // Hazards
     for (const hz of r.hazards) {
       ctx.strokeStyle = hz.kind === 'emp' ? '#b088ff' : '#ff5232';
       ctx.lineWidth = 1.5;
@@ -1124,13 +1191,11 @@ export class UiManager {
       ctx.stroke();
     }
 
-    // Pickups
     for (const pk of r.pickups) {
       ctx.fillStyle = pk.kind === 'medkit' ? '#4be37a' : pk.kind === 'armor' ? '#38d9ff' : '#ffd452';
       ctx.fillRect(toX(pk.x) - 2, toY(pk.z) - 2, 4, 4);
     }
 
-    // Enemies
     for (const e of r.enemies) {
       ctx.fillStyle = e.isBoss ? '#ff2a55' : '#ff6838';
       ctx.beginPath();
@@ -1138,10 +1203,9 @@ export class UiManager {
       ctx.fill();
     }
 
-    // Player & aim vector
     const px = toX(r.playerX);
     const py = toY(r.playerZ);
-    ctx.strokeStyle = 'rgba(56, 226, 255, 0.75)';
+    ctx.strokeStyle = 'rgba(56, 226, 255, 0.78)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(px, py);
