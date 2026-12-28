@@ -691,6 +691,7 @@ export class Game {
     document.getElementById("hud")!.classList.toggle("hidden", !v);
     const touch = document.body.classList.contains("mobile") || this.input.actions.usingTouch;
     document.getElementById("touch")!.classList.toggle("hidden", !v || !touch);
+    if (this.player) this.player.mesh.visible = v;
     if (this.playerRing) this.playerRing.visible = v;
   }
 
