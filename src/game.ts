@@ -1339,7 +1339,7 @@ export class Game {
       : "SURVIVE";
     const left = `${this.enemies.length + this.spawnQueue.length} LEFT`;
     const hold = this.mode === "campaign" && MISSIONS[this.missionId - 1]?.objective === "survive";
-    const waveText = hold ? `${Math.ceil(this.surviveLeft)}s  ·  ${left}` : `WAVE ${this.wave}  ·  ${left}`;
+    const waveText = hold ? left : `WAVE ${this.wave}  ·  ${left}`;
     document.getElementById("wave-label")!.textContent = document.body.classList.contains("mobile")
       ? `${waveText}  ·  ${p.mag}/${p.reserve}`
       : waveText;
