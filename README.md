@@ -229,7 +229,7 @@ With 13 games that is 3, 7, 10 and 13 games played, 2, 5, 9 and 13 games voted o
 - A badge is a button: the pointer over it, the keyboard on it or a press opens what each tier needs.
 - The browser keeps the numbers the visitor last saw (`gb:badges`). When they come back with more, each badge that changed plays an effect from there, one badge after the other. A gain is a small effect. A new tier is a large one, and larger with each tier: the bar fills, the medal spins like a coin and stamps down in its new metal, pieces fly, and the name of the tier slides out beside the badges. Gold adds rays, and diamond stars.
 - The effects wait until the badges are in the window. A visitor who asked their device for less motion gets the new numbers with no effect.
-- The plain page has the badges as three lines of text, under the two buttons at the top. The tier in each line is a button: it opens what each tier needs, in a popover that the browser draws.
+- The plain page has the same three badges in a row, under the two buttons at the top, as HTML with no styles: a button with the glyph, the number, the name of the tier and the bar, which is a `<meter>`. A press on a badge opens the same details in a popover that the browser draws. It has no effects.
 
 ## The plain page
 
