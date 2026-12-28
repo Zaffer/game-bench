@@ -366,7 +366,7 @@ export class Game {
       beach: [0xa8884e, 0xc4aa72, 0x9a7c48],
       compound: [0x5a584c, 0x767260, 0x4e4c42],
       road: [0x4c4942, 0x666258, 0x3e3c38],
-      night: [0x33404c, 0x4a5866, 0x2c3844],
+      night: [0x1c2834, 0x5c7084, 0x283848],
       citadel: [0x524e48, 0x6a665e, 0x45423c],
       attract: [0x5e5a46, 0x7a745c, 0x4e4a3a],
     };
@@ -943,7 +943,7 @@ export class Game {
     this.input.rumble(40, 0.25);
 
     if (def.projectile) {
-      this.spawnRocket(p.mesh.position.x, p.mesh.position.z, p.yaw, def.damage * p.dmgMul, def.splash, true);
+      this.spawnRocket(p.mesh.position.x, p.mesh.position.z, p.yaw, def.damage * p.dmgMul, def.splash, true, 0.95);
       return;
     }
     for (let i = 0; i < def.pellets; i++) {
@@ -1009,16 +1009,20 @@ export class Game {
     this.burst(hx, hy, hz, fromPlayer ? 0xffcc66 : 0xff5533, 4);
   }
 
-  spawnRocket(x: number, z: number, yaw: number, dmg: number, splash: number, fromPlayer: boolean) {
+  spawnRocket(x: number, z: number, yaw: number, dmg: number, splash: number, fromPlayer: boolean, muzzle = 0.95) {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.2, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xff7700, emissiveIntensity: 2.4 }),
+      new THREE.SphereGeometry(fromPlayer ? 0.2 : 0.26, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: fromPlayer ? 0xffcc66 : 0xff5533,
+        emissive: fromPlayer ? 0xff7700 : 0xff2200,
+        emissiveIntensity: 2.4,
+      }),
     );
     this.scene.add(mesh);
     const spd = fromPlayer ? 32 : 22;
     const body = this.world.createRigidBody(
       this.rapier.RigidBodyDesc.dynamic()
-        .setTranslation(x + Math.sin(yaw) * 0.9, 1.05, z + Math.cos(yaw) * 0.9)
+        .setTranslation(x + Math.sin(yaw) * muzzle, 1.05, z + Math.cos(yaw) * muzzle)
         .setLinvel(Math.sin(yaw) * spd, 0, Math.cos(yaw) * spd)
         .setGravityScale(0)
         .lockRotations()
@@ -1121,7 +1125,7 @@ export class Game {
           if (e.kind !== "tank") {
             this.enemyShot(t.x, 1.02, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
           }
-          if (e.kind === "tank") this.spawnRocket(t.x, t.z, e.yaw, def.damage * dmgMul, 3.5, false);
+          if (e.kind === "tank") this.spawnRocket(t.x, t.z, e.yaw, def.damage * dmgMul, 3.5, false, def.radius + 0.55);
           e.cd = def.cooldown;
           this.audio.play(e.kind === "tank" ? "rocket" : "rifle", 0.28);
         }
