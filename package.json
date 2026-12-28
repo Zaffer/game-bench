@@ -1,0 +1,21 @@
+{
+  "name": "ironhail",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-simd-compat": "0.21.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

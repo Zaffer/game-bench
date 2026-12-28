@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1a1c14" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>IRONHAIL</title>
+    <link rel="icon" href="./favicon.svg" />
+    <script type="module" crossorigin src="./assets/index-BqTEbNjj.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D8LYZrGE.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="view"></canvas>
+
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-block">
+            <div class="label">VITALS</div>
+            <div class="bar"><i id="hp-bar"></i></div>
+            <div class="bar armor"><i id="ar-bar"></i></div>
+          </div>
+          <div class="hud-center">
+            <div id="objective">HOLD THE LINE</div>
+            <div id="wave-label"></div>
+          </div>
+          <div class="hud-block right">
+            <div class="label">SCORE</div>
+            <div id="score">0</div>
+            <div id="combo"></div>
+          </div>
+        </div>
+        <div class="hud-bottom">
+          <div class="hud-block">
+            <div class="label" id="wpn-name">CARBINE</div>
+            <div id="ammo">30 / 90</div>
+            <div id="nades">FRAG x3</div>
+          </div>
+          <div id="crosshair"></div>
+          <div class="hud-block right">
+            <div class="label">KIT</div>
+            <div id="dash-label">DASH READY</div>
+            <div id="reload-label"></div>
+          </div>
+        </div>
+        <canvas id="minimap" width="160" height="160"></canvas>
+        <div id="hitmarker"></div>
+        <div id="damage-vignette"></div>
+        <div id="toast"></div>
+      </div>
+
+      <div id="touch" class="hidden">
+        <div id="stick-move" class="stick"><div class="knob"></div></div>
+        <div id="stick-aim" class="stick"><div class="knob"></div></div>
+        <button id="btn-fire" class="tbtn fire">FIRE</button>
+        <button id="btn-nade" class="tbtn">FRAG</button>
+        <button id="btn-dash" class="tbtn">DASH</button>
+        <button id="btn-reload" class="tbtn">RELOAD</button>
+        <button id="btn-swap" class="tbtn">SWAP</button>
+        <button id="btn-pause-touch" class="tbtn pause">II</button>
+      </div>
+
+      <div id="screens">
+        <section id="screen-boot" class="screen active">
+          <div class="panel boot">
+            <div class="brand">IRONHAIL</div>
+            <div class="tag">HOLD THE LINE. RAIN STEEL.</div>
+            <div class="loadbar"><i id="boot-bar"></i></div>
+            <div id="boot-status">INITIALIZING COMBAT SYSTEMS</div>
+          </div>
+        </section>
+
+        <section id="screen-title" class="screen hidden">
+          <div class="panel title">
+            <div class="kicker">TASK FORCE KESTRAL</div>
+            <h1>IRONHAIL</h1>
+            <p class="tag">A twin-stick military shooter</p>
+            <button class="menu-btn primary" data-go="main">PRESS START</button>
+            <div class="hint" id="title-hint">Click, tap, or press any button</div>
+          </div>
+        </section>
+
+        <section id="screen-main" class="screen hidden">
+          <div class="panel">
+            <h2>COMMAND</h2>
+            <button class="menu-btn" data-go="campaign">CAMPAIGN</button>
+            <button class="menu-btn" data-go="survival">SURVIVAL</button>
+            <button class="menu-btn" data-go="loadout">LOADOUT</button>
+            <button class="menu-btn" data-go="howto">HOW TO PLAY</button>
+            <button class="menu-btn" data-go="settings">SETTINGS</button>
+            <button class="menu-btn" data-go="scores">SERVICE RECORD</button>
+            <button class="menu-btn" data-go="credits">CREDITS</button>
+            <button class="menu-btn" id="btn-fullscreen">FULLSCREEN</button>
+            <button class="menu-btn danger" id="btn-exit">EXIT TO SITE</button>
+          </div>
+        </section>
+
+        <section id="screen-campaign" class="screen hidden">
+          <div class="panel wide">
+            <h2>CAMPAIGN</h2>
+            <div id="mission-list" class="mission-list"></div>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-brief" class="screen hidden">
+          <div class="panel wide">
+            <div class="kicker" id="brief-kicker">MISSION 01</div>
+            <h2 id="brief-title">BEACHHEAD</h2>
+            <p id="brief-body"></p>
+            <button class="menu-btn primary" id="btn-deploy">DEPLOY</button>
+            <button class="menu-btn" data-go="campaign">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-loadout" class="screen hidden">
+          <div class="panel wide">
+            <h2>LOADOUT</h2>
+            <div id="loadout-list" class="mission-list"></div>
+            <p class="note">Unlock weapons by completing campaign missions.</p>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-survival" class="screen hidden">
+          <div class="panel">
+            <h2>SURVIVAL</h2>
+            <p>Endless waves. Field promotions between contacts. How long can the line hold?</p>
+            <p class="note" id="surv-best">Best wave: 0</p>
+            <button class="menu-btn primary" id="btn-surv-start">BEGIN ASSAULT</button>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-howto" class="screen hidden">
+          <div class="panel wide">
+            <h2>HOW TO PLAY</h2>
+            <div class="howto">
+              <p><b>Move</b> WASD, left stick, or left touch pad.</p>
+              <p><b>Aim</b> mouse, right stick, or right touch pad.</p>
+              <p><b>Fire</b> left mouse, RT / R2, or FIRE.</p>
+              <p><b>Reload</b> R, X / Square. <b>Swap</b> Q / wheel, Y / Triangle.</p>
+              <p><b>Frag</b> G or LB. <b>Dash</b> Space, Shift, or B / Circle.</p>
+              <p><b>Pause</b> Esc, Start, or II. Cover behind sandbags. Shoot barrels.</p>
+              <p>Clear hostiles, complete the objective, then extract.</p>
+            </div>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-settings" class="screen hidden">
+          <div class="panel wide">
+            <h2>SETTINGS</h2>
+            <label>Difficulty
+              <select id="set-diff">
+                <option value="recruit">Recruit</option>
+                <option value="regular">Regular</option>
+                <option value="veteran">Veteran</option>
+              </select>
+            </label>
+            <label>Graphics
+              <select id="set-gfx">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+            <label>Master volume <input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
+            <label>Music volume <input id="set-music" type="range" min="0" max="1" step="0.05" /></label>
+            <label>Aim assist <input id="set-assist" type="checkbox" /></label>
+            <label>Screen shake <input id="set-shake" type="checkbox" /></label>
+            <label>Invert aim Y <input id="set-invy" type="checkbox" /></label>
+            <label>TV / large HUD <input id="set-tv" type="checkbox" /></label>
+            <label>Reduced motion <input id="set-reduce" type="checkbox" /></label>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-scores" class="screen hidden">
+          <div class="panel wide">
+            <h2>SERVICE RECORD</h2>
+            <div id="score-body"></div>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-credits" class="screen hidden">
+          <div class="panel">
+            <h2>CREDITS</h2>
+            <p>IRONHAIL — Task Force Kestral</p>
+            <p>Three.js WebGPU · Rapier SIMD · Chrome</p>
+            <p>Original models, audio, and combat design.</p>
+            <button class="menu-btn" data-go="main">BACK</button>
+          </div>
+        </section>
+
+        <section id="screen-pause" class="screen hidden">
+          <div class="panel">
+            <h2>PAUSED</h2>
+            <button class="menu-btn primary" id="btn-resume">RESUME</button>
+            <button class="menu-btn" data-go="settings-pause">SETTINGS</button>
+            <button class="menu-btn" id="btn-restart">RESTART</button>
+            <button class="menu-btn" id="btn-abort">ABORT MISSION</button>
+            <button class="menu-btn" id="btn-fullscreen-pause">FULLSCREEN</button>
+            <button class="menu-btn danger" id="btn-exit-pause">EXIT TO SITE</button>
+          </div>
+        </section>
+
+        <section id="screen-upgrade" class="screen hidden">
+          <div class="panel wide">
+            <h2>FIELD PROMOTION</h2>
+            <p>Choose one kit upgrade.</p>
+            <div id="upgrade-list" class="mission-list"></div>
+          </div>
+        </section>
+
+        <section id="screen-result" class="screen hidden">
+          <div class="panel">
+            <div class="kicker" id="result-kicker">MISSION COMPLETE</div>
+            <h2 id="result-title">EXTRACTED</h2>
+            <div id="result-body"></div>
+            <button class="menu-btn primary" id="btn-result-next">CONTINUE</button>
+            <button class="menu-btn" data-go="main">COMMAND</button>
+          </div>
+        </section>
+
+        <section id="screen-complete" class="screen hidden">
+          <div class="panel">
+            <div class="kicker">CAMPAIGN COMPLETE</div>
+            <h2>THE LINE HELD</h2>
+            <p>Kestral broke the siege. Survival is now a proving ground without end.</p>
+            <button class="menu-btn primary" data-go="main">COMMAND</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>
