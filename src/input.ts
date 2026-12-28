@@ -65,15 +65,18 @@ export class Input {
       if (e.code === "KeyQ") this.latch.swap = true;
       if (e.code === "Escape" || e.code === "KeyP") this.latch.pause = true;
       this.anyStart = true;
+      this.markPointer();
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     canvas.addEventListener("mousemove", (e) => {
       this.mouseX = e.clientX;
       this.mouseY = e.clientY;
+      this.markPointer();
     });
     canvas.addEventListener("mousedown", (e) => {
       if (e.button === 0) this.mouseDown = true;
       this.anyStart = true;
+      this.markPointer();
     });
     window.addEventListener("mouseup", (e) => {
       if (e.button === 0) this.mouseDown = false;
@@ -119,7 +122,7 @@ export class Input {
         el.setPointerCapture(e.pointerId);
         slot.id = e.pointerId;
         set(e.clientX, e.clientY);
-        this.actions.usingTouch = true;
+        this.markTouch();
         this.anyStart = true;
       });
       el.addEventListener("pointermove", (e) => {
@@ -138,7 +141,7 @@ export class Input {
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         this[flag] = true;
-        this.actions.usingTouch = true;
+        this.markTouch();
         this.anyStart = true;
       });
       el.addEventListener("pointerup", () => {
@@ -154,6 +157,14 @@ export class Input {
     hold("btn-reload", "touchReload");
     hold("btn-swap", "touchSwap");
     hold("btn-pause-touch", "touchPause");
+  }
+
+  markTouch() {
+    this.actions.usingTouch = true;
+  }
+
+  markPointer() {
+    if (!matchMedia("(pointer: coarse)").matches) this.actions.usingTouch = false;
   }
 
   pollGamepad() {

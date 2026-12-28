@@ -735,9 +735,10 @@ export class Game {
 
     const mouseAim = this.mouseAimDir();
     const actions = this.input.sample(mouseAim);
-    const wantTouch = document.body.classList.contains("mobile") || actions.usingTouch;
-    if (actions.usingTouch) document.body.classList.add("mobile");
-    document.getElementById("touch")!.classList.toggle("hidden", !wantTouch || this.paused || this.upgradeWait);
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const mobile = matchMedia("(pointer: coarse)").matches || actions.usingTouch || window.innerWidth < 820 || aspect < 0.85;
+    document.body.classList.toggle("mobile", mobile);
+    document.getElementById("touch")!.classList.toggle("hidden", !mobile || this.paused || this.upgradeWait);
 
     if (this.input.pressed("pause") && !this.upgradeWait) {
       const nestedPauseMenu = this.paused && !document.getElementById("screen-settings")!.classList.contains("hidden");
