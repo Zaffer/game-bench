@@ -67,6 +67,7 @@ export class UiManager {
   private elTouchSupportCycle!: HTMLElement;
   private elMobHpFill!: HTMLElement;
   private elMobArmorFill!: HTMLElement;
+  private elMobStamFill!: HTMLElement;
   private elMobWeapon!: HTMLElement;
   private elMobAmmo!: HTMLElement;
   private elMobFrag!: HTMLElement;
@@ -159,6 +160,7 @@ export class UiManager {
           <div class="mob-vitals">
             <div class="mob-bar"><div class="bar-fill hp" id="mob-hp-fill" style="width:100%"></div></div>
             <div class="mob-bar"><div class="bar-fill armor" id="mob-armor-fill" style="width:100%"></div></div>
+            <div class="mob-bar"><div class="bar-fill stamina" id="mob-stam-fill" style="width:100%"></div></div>
           </div>
           <div class="mob-ammo">
             <span class="mob-weap" id="mob-weap">M41A</span>
@@ -262,6 +264,7 @@ export class UiManager {
     this.elTouchSupportCycle = this.root.querySelector('#touch-sup-cycle')!;
     this.elMobHpFill = this.root.querySelector('#mob-hp-fill')!;
     this.elMobArmorFill = this.root.querySelector('#mob-armor-fill')!;
+    this.elMobStamFill = this.root.querySelector('#mob-stam-fill')!;
     this.elMobWeapon = this.root.querySelector('#mob-weap')!;
     this.elMobAmmo = this.root.querySelector('#mob-ammo')!;
     this.elMobFrag = this.root.querySelector('#mob-frag')!;
@@ -1077,7 +1080,9 @@ export class UiManager {
     this.elArmorFill.style.width = `${arPct}%`;
     this.elMobArmorFill.style.width = `${arPct}%`;
 
-    this.elStamFill.style.width = `${Math.max(0, Math.min(100, (s.stamina / s.maxStamina) * 100))}%`;
+    const stamPct = Math.max(0, Math.min(100, (s.stamina / s.maxStamina) * 100));
+    this.elStamFill.style.width = `${stamPct}%`;
+    this.elMobStamFill.style.width = `${stamPct}%`;
 
     // Adaptive KBM vs Gamepad/TV glyph badges
     const usePadGlyphs = s.inputMode === 'gamepad' || this.engine.save.settings.tvSafeZone;
@@ -1088,11 +1093,18 @@ export class UiManager {
     this.elSupportChargeText.textContent = `${s.supportCharge}%`;
     this.elSupportChargeFill.style.width = `${s.supportCharge}%`;
     const activeSupDef = SUPPORTS[s.selectedSupport];
-    this.elTouchSupportCycle.textContent = activeSupDef.shortName.slice(0, 4);
+    this.elTouchSupportCycle.textContent = 'NEXT';
+    const shortTag = activeSupDef.id === 'airstrike' ? 'A-10' : activeSupDef.id === 'sentry' ? 'TURR' : activeSupDef.id === 'supply' ? 'MED' : 'EMP';
     this.elTouchSupportBtn.textContent =
-      s.supportCharge >= activeSupDef.chargeCost ? 'CALL!' : `${s.supportCharge}%`;
+      s.supportCharge >= activeSupDef.chargeCost ? `CALL ${shortTag}` : `${shortTag} ${s.supportCharge}%`;
 
-    const dpadGlyphs = ['↑', '→', '↓', '←'];
+    // Bold high-contrast SVG D-pad directional chevrons for 10-foot TV / Gamepad legibility
+    const dpadSvgs = [
+      `<svg width="14" height="10" viewBox="0 0 14 10" style="vertical-align:middle"><path d="M7 1L13 9H1Z" fill="currentColor"/></svg>`,
+      `<svg width="10" height="14" viewBox="0 0 10 14" style="vertical-align:middle"><path d="M9 7L1 13V1Z" fill="currentColor"/></svg>`,
+      `<svg width="14" height="10" viewBox="0 0 14 10" style="vertical-align:middle"><path d="M7 9L1 1H13Z" fill="currentColor"/></svg>`,
+      `<svg width="10" height="14" viewBox="0 0 10 14" style="vertical-align:middle"><path d="M1 7L9 1V13Z" fill="currentColor"/></svg>`,
+    ];
     SUPPORT_ORDER.forEach((id, idx) => {
       const btn = this.elSupportSlots[idx];
       if (!btn) return;
@@ -1102,7 +1114,7 @@ export class UiManager {
       btn.classList.toggle('selected', s.selectedSupport === id);
       btn.classList.toggle('ready', ready);
       const label = cd > 0 ? `${Math.ceil(cd)}s` : def.shortName;
-      const keyBadge = usePadGlyphs ? `[${dpadGlyphs[idx]}]` : `[${idx + 1}]`;
+      const keyBadge = usePadGlyphs ? `D-PAD ${dpadSvgs[idx]}` : `[${idx + 1}]`;
       btn.innerHTML = `<span class="slot-key">${keyBadge}</span>${label}`;
     });
 

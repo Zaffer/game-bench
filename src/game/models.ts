@@ -145,18 +145,18 @@ export function buildPlayerRig(): CharacterRig {
   muzzleLight.visible = false;
   weaponGroup.add(muzzleLight);
 
-  // Subtle green/red tactical laser sight beam
+  // Continuous elevated glowing tactical laser sight beam (never clips into floor pads or breaks into dashes!)
   const laserMat = new THREE.MeshBasicMaterial({
-    color: 0x38ff8c,
+    color: 0x42ff96,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.55,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const laserGeo = new THREE.BoxGeometry(0.03, 0.03, 1);
+  const laserGeo = new THREE.BoxGeometry(0.065, 0.04, 1);
   laserGeo.translate(0, 0, -0.5);
   const laserLine = new THREE.Mesh(laserGeo, laserMat);
-  laserLine.position.set(0, 0.04, -0.85);
+  laserLine.position.set(0, 0.08, -0.85);
   laserLine.scale.set(1, 1, 16);
   weaponGroup.add(laserLine);
 

@@ -268,8 +268,8 @@ export class TextureBank {
     return tex;
   }
 
-  public getContainerTexture(colorHex: string): THREE.CanvasTexture {
-    const key = `container_${colorHex}`;
+  public getContainerTexture(colorHex: string, stencil = 'USMC-04'): THREE.CanvasTexture {
+    const key = `container_${colorHex}_${stencil}`;
     const existing = this.propCache.get(key);
     if (existing) return existing;
 
@@ -288,18 +288,41 @@ export class TextureBank {
       ctx.fillRect(x + 4, 8, 3, 112);
     }
 
-    // Steel top & bottom rails
-    ctx.fillStyle = 'rgba(12,14,18,0.5)';
+    // Steel top & bottom rails + weathering rust strip
+    ctx.fillStyle = 'rgba(12,14,18,0.52)';
     ctx.fillRect(0, 0, 256, 10);
     ctx.fillRect(0, 118, 256, 10);
+    ctx.fillStyle = 'rgba(110, 54, 24, 0.25)';
+    ctx.fillRect(0, 104, 256, 14);
 
-    // Stencil number
-    ctx.fillStyle = 'rgba(245,245,245,0.75)';
+    // Distinct stencil livery
+    ctx.fillStyle = stencil === 'HAZMAT' ? 'rgba(255, 206, 56, 0.92)' : 'rgba(245,245,245,0.82)';
     ctx.font = 'bold 18px monospace';
-    ctx.fillText('USMC-04', 18, 36);
+    ctx.fillText(stencil, 16, 36);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getFloodlightPoolTexture(hexCss: string): THREE.CanvasTexture {
+    const key = `flood_${hexCss}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, hexCss);
+    grad.addColorStop(0.55, hexCss.replace('0.55', '0.18'));
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     this.propCache.set(key, tex);
     return tex;

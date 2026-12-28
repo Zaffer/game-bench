@@ -70,6 +70,10 @@ body,
   padding: 4.5vh 5vw;
 }
 
+#ui-root.tv-safe-zone .hud-frame {
+  padding: 0;
+}
+
 .ui-interactive {
   pointer-events: auto;
 }
@@ -145,15 +149,20 @@ body,
 .callout-item {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-weight: 800;
-  font-size: 0.96em;
+  font-weight: 900;
+  font-size: 1.02em;
   letter-spacing: 0.04em;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  text-shadow:
+    -1.5px -1.5px 0 #070b10,
+    1.5px -1.5px 0 #070b10,
+    -1.5px 1.5px 0 #070b10,
+    1.5px 1.5px 0 #070b10,
+    0 3px 8px rgba(0, 0, 0, 0.95);
   white-space: nowrap;
 }
 .callout-item.big {
-  font-size: 1.25em;
-  letter-spacing: 0.08em;
+  font-size: 1.32em;
+  letter-spacing: 0.09em;
 }
 
 /* HUD Top Row */
@@ -166,13 +175,12 @@ body,
 }
 
 .hud-panel {
-  background: var(--panel-bg);
+  background: rgba(10, 16, 23, 0.92);
   border: 1px solid var(--panel-border);
   border-left: 3px solid var(--accent-amber);
-  backdrop-filter: blur(8px);
   padding: 9px 14px;
   border-radius: 5px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 .mission-panel {
@@ -365,11 +373,10 @@ body,
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  background: var(--panel-bg);
+  background: rgba(10, 16, 23, 0.92);
   border: 1px solid var(--panel-border);
   border-radius: 5px;
   padding: 7px 10px;
-  backdrop-filter: blur(8px);
 }
 .support-charge-row {
   width: 100%;
@@ -514,13 +521,12 @@ body,
   width: min(940px, 95vw);
   max-height: 90vh;
   overflow-y: auto;
-  background: rgba(11, 17, 24, 0.91);
-  border: 1px solid rgba(136, 178, 212, 0.34);
+  background: rgba(11, 17, 24, 0.94);
+  border: 1px solid rgba(136, 178, 212, 0.36);
   border-top: 3px solid var(--accent-amber);
   border-radius: 8px;
   padding: 24px 28px;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(10px);
 }
 .menu-card.compact {
   width: min(520px, 92vw);
@@ -997,29 +1003,29 @@ body,
     font-size: 0.64em;
   }
   .radar-canvas {
-    width: 74px;
-    height: 54px;
+    width: 68px;
+    height: 48px;
   }
-  /* Slim single-row Vitals + Ammo bar docked cleanly at top edge */
+  /* Slim single-row Vitals + Stamina + Ammo bar docked cleanly BELOW top row (zero overlap with minimap!) */
   .mobile-top-strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: rgba(10, 16, 23, 0.86);
+    margin-top: 2px;
+    background: rgba(10, 16, 23, 0.9);
     border: 1px solid var(--panel-border);
     border-radius: 5px;
     padding: 5px 9px;
-    backdrop-filter: blur(6px);
   }
   .mob-vitals {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2.5px;
     width: 44%;
   }
   .mob-bar {
-    height: 6px;
+    height: 5px;
     background: rgba(255, 255, 255, 0.14);
     border-radius: 2px;
     overflow: hidden;
@@ -1029,7 +1035,7 @@ body,
     align-items: baseline;
     gap: 6px;
     font-weight: 900;
-    font-size: 0.9em;
+    font-size: 0.88em;
     white-space: nowrap;
   }
   .mob-ammo .mob-weap {
@@ -1043,7 +1049,7 @@ body,
   /* Float Radio & Boss cleanly BELOW top header + mobile strip — NEVER overlaps minimap! */
   .hud-center-top {
     position: absolute;
-    top: 126px;
+    top: 132px;
     left: 8px;
     right: 8px;
     max-width: none;
@@ -1081,64 +1087,77 @@ body,
   }
 }
 
-/* MOBILE LANDSCAPE (e.g. 844x390) — 100% Unobstructed Center Battlefield & Zero Overlap */
+/* MOBILE LANDSCAPE (e.g. 844x390) — Top-Docked Vitals/Ammo, Zero Floating Mid-Air Obstruction! */
 @media (max-height: 500px) and (min-width: 560px) {
   .hud-frame {
     padding: 6px 10px;
     justify-content: flex-start;
-    gap: 4px;
+    gap: 0;
+  }
+  .hud-top {
+    align-items: flex-start;
+    gap: 8px;
   }
   .hud-panel {
     padding: 4px 8px;
   }
   .hud-mission-code {
-    font-size: 0.64em;
+    font-size: 0.62em;
   }
   .hud-wave-title {
-    font-size: 0.78em;
+    font-size: 0.76em;
   }
   .hud-meta-row {
-    font-size: 0.68em;
-    gap: 8px;
+    font-size: 0.66em;
+    gap: 7px;
     margin-top: 2px;
   }
+  /* Dock Radio toast cleanly at bottom-center right above touch action pills */
   .hud-center-top {
-    position: static;
-    max-width: 310px;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 50px;
+    max-width: 440px;
+    pointer-events: none;
   }
   .radio-banner {
-    font-size: 0.7em;
-    padding: 3px 9px;
+    font-size: 0.68em;
+    padding: 3px 10px;
+    white-space: nowrap;
   }
   .radar-canvas {
-    width: 76px;
-    height: 50px;
+    width: 72px;
+    height: 46px;
   }
   .hud-icon-btn {
     padding: 3px 6px;
-    font-size: 0.64em;
+    font-size: 0.62em;
   }
-  /* Slim top strip for Vitals + Ammo centered cleanly under top bar, freeing entire middle playfield! */
+  /* Dock Vitals + Stamina + Ammo right at TOP-CENTER edge (y: 6px) alongside Wave & Radar! */
   .mobile-top-strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    max-width: 440px;
-    margin: -18px auto 0;
-    background: rgba(10, 16, 23, 0.84);
+    gap: 10px;
+    position: fixed;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 318px;
+    background: rgba(10, 16, 23, 0.92);
     border: 1px solid var(--panel-border);
     border-radius: 5px;
-    padding: 4px 10px;
+    padding: 5px 10px;
   }
   .mob-vitals {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    width: 145px;
+    gap: 2.5px;
+    width: 125px;
   }
   .mob-bar {
-    height: 6px;
+    height: 5px;
     background: rgba(255, 255, 255, 0.14);
     border-radius: 2px;
     overflow: hidden;
@@ -1146,18 +1165,18 @@ body,
   .mob-ammo {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: 7px;
     font-weight: 900;
-    font-size: 0.85em;
+    font-size: 0.84em;
     white-space: nowrap;
   }
   .mob-ammo .mob-weap {
     color: var(--accent-cyan);
-    font-size: 0.84em;
+    font-size: 0.82em;
   }
   .mob-ammo .mob-frag {
     color: var(--accent-amber);
-    font-size: 0.8em;
+    font-size: 0.78em;
   }
   .hud-bottom {
     display: none;

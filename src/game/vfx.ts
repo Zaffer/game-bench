@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { WeatherType } from '../config/operations';
 import { createShockwaveMaterial } from '../engine/renderer';
 
-interface ParticleSlot {
+interface SparkSlot {
   active: boolean;
   x: number;
   y: number;
@@ -13,11 +13,28 @@ interface ParticleSlot {
   life: number;
   maxLife: number;
   size: number;
-  grow: number;
   gravity: number;
   r: number;
   g: number;
   b: number;
+}
+
+interface PuffSlot {
+  active: boolean;
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  startSize: number;
+  endSize: number;
+  isFire: boolean;
+  baseHex: number;
 }
 
 interface ShellSlot {
@@ -47,56 +64,118 @@ interface WeatherParticle {
   x: number;
   y: number;
   z: number;
-  vx: number;
-  vy: number;
-  vz: number;
+}
+
+function createSoftCloudTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.32, 'rgba(255,255,255,0.82)');
+  g.addColorStop(0.68, 'rgba(255,255,255,0.28)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle organic cloud puffs around center
+  const offsets = [
+    [46, 52, 26],
+    [80, 56, 24],
+    [58, 78, 25],
+    [72, 42, 22],
+  ];
+  for (const [ox, oy, or] of offsets) {
+    const sg = ctx.createRadialGradient(ox, oy, 2, ox, oy, or);
+    sg.addColorStop(0, 'rgba(255,255,255,0.42)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(ox, oy, or, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createScorchTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0.0, 'rgba(10, 9, 8, 0.88)');
+  g.addColorStop(0.5, 'rgba(18, 15, 13, 0.56)');
+  g.addColorStop(0.82, 'rgba(28, 22, 18, 0.16)');
+  g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export class VfxSystem {
   private scene: THREE.Scene;
 
-  // Pooled particle InstancedMesh (zero draw-call bloat)
-  private readonly maxParticles = 460;
-  private particles: ParticleSlot[] = [];
-  private particleMesh: THREE.InstancedMesh;
-  private particleCursor = 0;
+  // 1. Pooled glowing metallic sparks (InstancedMesh with dynamic count!)
+  private readonly maxSparks = 220;
+  private sparks: SparkSlot[] = [];
+  private sparkMesh: THREE.InstancedMesh;
+  private sparkCursor = 0;
 
-  // Pooled brass shell casings InstancedMesh
-  private readonly maxShells = 140;
+  // 2. Soft volumetric fire & smoke billboard Sprite pool (ZERO solid black rock polygons!)
+  private readonly maxPuffs = 56;
+  private puffs: PuffSlot[] = [];
+  private puffCursor = 0;
+  private cloudTex: THREE.CanvasTexture;
+
+  // 3. Pooled tumbling brass shell casings
+  private readonly maxShells = 90;
   private shells: ShellSlot[] = [];
   private shellMesh: THREE.InstancedMesh;
   private shellCursor = 0;
 
-  // Pooled scorch decals on battlefield floor
-  private readonly maxScorches = 48;
+  // 4. Soft radial blast scorch decals
+  private readonly maxScorches = 42;
   private scorchMeshes: THREE.Mesh[] = [];
   private scorchCursor = 0;
+  private scorchTex: THREE.CanvasTexture;
 
-  // Shockwaves (TSL shader)
+  // 5. TSL Shockwave Rings
   private shockwaves: ShockwaveRing[] = [];
   private shockGeo = new THREE.PlaneGeometry(2, 2);
 
-  // Weather InstancedMesh
-  private readonly weatherCount = 220;
+  // 6. Lightweight Weather InstancedMesh
+  private readonly weatherCount = 150;
   private weatherMesh: THREE.InstancedMesh;
   private weatherItems: WeatherParticle[] = [];
   private weatherType: WeatherType = 'dust';
 
-  // Reusable scratch transforms (zero GC in hot loop!)
+  // Reusable scratch transforms (zero GC!)
   private dummy = new THREE.Object3D();
   private tmpColor = new THREE.Color();
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+    this.cloudTex = createSoftCloudTexture();
+    this.scorchTex = createScorchTexture();
 
-    // 1. Particles
-    const pGeo = new THREE.DodecahedronGeometry(0.32, 0);
+    // 1. Sparks InstancedMesh
+    const pGeo = new THREE.BoxGeometry(0.12, 0.12, 0.42);
     const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    this.particleMesh = new THREE.InstancedMesh(pGeo, pMat, this.maxParticles);
-    this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.particleMesh.frustumCulled = false;
-    for (let i = 0; i < this.maxParticles; i++) {
-      this.particles.push({
+    this.sparkMesh = new THREE.InstancedMesh(pGeo, pMat, this.maxSparks);
+    this.sparkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sparkMesh.frustumCulled = false;
+    this.sparkMesh.castShadow = false;
+    this.sparkMesh.count = 0;
+    for (let i = 0; i < this.maxSparks; i++) {
+      this.sparks.push({
         active: false,
         x: 0,
         y: -50,
@@ -106,27 +185,54 @@ export class VfxSystem {
         vz: 0,
         life: 0,
         maxLife: 1,
-        size: 0.1,
-        grow: 0,
-        gravity: 0,
+        size: 0.5,
+        gravity: 14,
         r: 1,
         g: 1,
         b: 1,
       });
-      this.dummy.position.set(0, -50, 0);
-      this.dummy.scale.setScalar(0.001);
-      this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
-      this.particleMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
     }
-    this.scene.add(this.particleMesh);
+    this.scene.add(this.sparkMesh);
 
-    // 2. Shell casings
-    const sGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.12, 5);
-    const sMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, metalness: 0.85, roughness: 0.25 });
+    // 2. Soft Volumetric Fire/Smoke Sprite Pool (pre-allocated — zero mid-frame allocation!)
+    for (let i = 0; i < this.maxPuffs; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.cloudTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.puffs.push({
+        active: false,
+        sprite,
+        mat,
+        x: 0,
+        y: -50,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 1,
+        startSize: 1,
+        endSize: 3,
+        isFire: false,
+        baseHex: 0xff8822,
+      });
+    }
+
+    // 3. Shell casings InstancedMesh
+    const sGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.13, 5);
+    const sMat = new THREE.MeshStandardMaterial({ color: 0xedb847, metalness: 0.85, roughness: 0.22 });
     this.shellMesh = new THREE.InstancedMesh(sGeo, sMat, this.maxShells);
     this.shellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.shellMesh.frustumCulled = false;
+    this.shellMesh.castShadow = false;
+    this.shellMesh.count = 0;
     for (let i = 0; i < this.maxShells; i++) {
       this.shells.push({
         active: false,
@@ -141,45 +247,36 @@ export class VfxSystem {
         rz: 0,
         life: 0,
       });
-      this.dummy.position.set(0, -50, 0);
-      this.dummy.scale.setScalar(0.001);
-      this.dummy.updateMatrix();
-      this.shellMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.scene.add(this.shellMesh);
 
-    // 3. Weather particles (sleek fine streaks/flakes — never thick planks!)
-    const wGeo = new THREE.BoxGeometry(0.032, 0.45, 0.032);
+    // 4. Weather InstancedMesh
+    const wGeo = new THREE.BoxGeometry(0.03, 0.42, 0.03);
     const wMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.32,
       depthWrite: false,
     });
     this.weatherMesh = new THREE.InstancedMesh(wGeo, wMat, this.weatherCount);
     this.weatherMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.weatherMesh.frustumCulled = false;
     this.weatherMesh.castShadow = false;
-    this.weatherMesh.receiveShadow = false;
     for (let i = 0; i < this.weatherCount; i++) {
       this.weatherItems.push({
-        x: (Math.random() - 0.5) * 68,
-        y: Math.random() * 20,
-        z: (Math.random() - 0.5) * 56,
-        vx: 0,
-        vy: -5,
-        vz: 0,
+        x: (Math.random() - 0.5) * 64,
+        y: Math.random() * 18,
+        z: (Math.random() - 0.5) * 52,
       });
     }
     this.scene.add(this.weatherMesh);
 
-    // 4. Scorch pool
-    const scorchGeo = new THREE.CircleGeometry(1, 14);
+    // 5. Soft radial scorch decal pool
+    const scorchGeo = new THREE.PlaneGeometry(2, 2);
     scorchGeo.rotateX(-Math.PI / 2);
     const scorchMat = new THREE.MeshBasicMaterial({
-      color: 0x0b0a09,
+      map: this.scorchTex,
       transparent: true,
-      opacity: 0.62,
       depthWrite: false,
     });
     for (let i = 0; i < this.maxScorches; i++) {
@@ -196,36 +293,35 @@ export class VfxSystem {
     const mat = this.weatherMesh.material as THREE.MeshBasicMaterial;
     if (type === 'rain') {
       mat.color.setHex(0x9ad0ff);
-      mat.opacity = 0.28;
+      mat.opacity = 0.25;
     } else if (type === 'snow') {
       mat.color.setHex(0xf4faff);
-      mat.opacity = 0.55;
+      mat.opacity = 0.52;
     } else if (type === 'embers') {
       mat.color.setHex(0xff842b);
-      mat.opacity = 0.72;
+      mat.opacity = 0.68;
     } else if (type === 'ash') {
       mat.color.setHex(0xb4ada6);
-      mat.opacity = 0.38;
+      mat.opacity = 0.34;
     } else {
-      // dust
       mat.color.setHex(0xe8c48e);
-      mat.opacity = 0.26;
-    }
-
-    for (const w of this.weatherItems) {
-      w.x = (Math.random() - 0.5) * 68;
-      w.y = Math.random() * 20;
-      w.z = (Math.random() - 0.5) * 56;
+      mat.opacity = 0.24;
     }
   }
 
   public clearTransient(): void {
-    for (const p of this.particles) p.active = false;
-    for (const s of this.shells) s.active = false;
+    for (const s of this.sparks) s.active = false;
+    this.sparkMesh.count = 0;
+    for (const p of this.puffs) {
+      p.active = false;
+      p.sprite.visible = false;
+    }
+    for (const sh of this.shells) sh.active = false;
+    this.shellMesh.count = 0;
     for (const sc of this.scorchMeshes) sc.visible = false;
     for (const r of this.shockwaves) {
       this.scene.remove(r.mesh);
-      (r.mesh.material as THREE.Material).dispose();
+      r.material.dispose();
     }
     this.shockwaves = [];
   }
@@ -238,13 +334,12 @@ export class VfxSystem {
     vy: number,
     vz: number,
     hexColor: number,
-    size = 0.5,
-    maxLife = 0.45,
-    gravity = 9.8,
-    grow = 0
+    size = 0.6,
+    maxLife = 0.38,
+    gravity = 14
   ): void {
-    const slot = this.particles[this.particleCursor];
-    this.particleCursor = (this.particleCursor + 1) % this.maxParticles;
+    const slot = this.sparks[this.sparkCursor];
+    this.sparkCursor = (this.sparkCursor + 1) % this.maxSparks;
     slot.active = true;
     slot.x = x;
     slot.y = y;
@@ -255,12 +350,47 @@ export class VfxSystem {
     slot.life = maxLife;
     slot.maxLife = maxLife;
     slot.size = size;
-    slot.grow = grow;
     slot.gravity = gravity;
     this.tmpColor.setHex(hexColor);
     slot.r = this.tmpColor.r;
     slot.g = this.tmpColor.g;
     slot.b = this.tmpColor.b;
+  }
+
+  private spawnSoftPuff(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    startSize: number,
+    endSize: number,
+    maxLife: number,
+    isFire: boolean,
+    baseHex: number
+  ): void {
+    const slot = this.puffs[this.puffCursor];
+    this.puffCursor = (this.puffCursor + 1) % this.maxPuffs;
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.startSize = startSize;
+    slot.endSize = endSize;
+    slot.isFire = isFire;
+    slot.baseHex = baseHex;
+    slot.mat.blending = isFire ? THREE.AdditiveBlending : THREE.NormalBlending;
+    slot.mat.color.setHex(isFire ? 0xfff0b0 : 0x4a4642);
+    slot.mat.opacity = isFire ? 0.92 : 0.56;
+    slot.sprite.position.set(x, y, z);
+    slot.sprite.scale.setScalar(startSize);
+    slot.sprite.visible = true;
   }
 
   public spawnShellCasing(x: number, y: number, z: number, rightX: number, rightZ: number): void {
@@ -271,58 +401,95 @@ export class VfxSystem {
     slot.x = x;
     slot.y = y;
     slot.z = z;
-    slot.vx = rightX * speed + (Math.random() - 0.5) * 1.2;
+    slot.vx = rightX * speed + (Math.random() - 0.5) * 1.1;
     slot.vy = 2.8 + Math.random() * 1.6;
-    slot.vz = rightZ * speed + (Math.random() - 0.5) * 1.2;
+    slot.vz = rightZ * speed + (Math.random() - 0.5) * 1.1;
     slot.rx = Math.random() * 6;
     slot.ry = Math.random() * 6;
     slot.rz = Math.random() * 6;
-    slot.life = 4.2;
+    slot.life = 3.8;
   }
 
-  public spawnImpactSparks(x: number, y: number, z: number, hexColor = 0xffcf66, count = 7): void {
+  public spawnImpactSparks(x: number, y: number, z: number, hexColor = 0xffcf66, count = 6): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 3 + Math.random() * 7;
+      const spd = 4 + Math.random() * 8.5;
       this.spawnParticle(
         x,
         y,
         z,
         Math.cos(a) * spd,
-        2.5 + Math.random() * 5,
+        2.5 + Math.random() * 5.2,
         Math.sin(a) * spd,
         hexColor,
-        0.26 + Math.random() * 0.18,
-        0.22 + Math.random() * 0.2,
-        18,
-        -0.5
+        0.55 + Math.random() * 0.45,
+        0.2 + Math.random() * 0.16,
+        18
       );
     }
   }
 
   public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22): void {
-    // Fireball burst
-    const count = Math.min(34, Math.round(12 + radius * 4));
-    for (let i = 0; i < count; i++) {
+    // 1. Bright core fireball puffs (white-hot -> fiery orange, additive volumetric bloom!)
+    const fireCount = Math.min(8, Math.max(4, Math.round(radius * 1.4)));
+    for (let i = 0; i < fireCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = (0.3 + Math.random() * 0.9) * radius * 2.4;
-      const isSmoke = i % 3 === 0;
-      this.spawnParticle(
-        x + (Math.random() - 0.5) * 0.8,
-        y + 0.4,
-        z + (Math.random() - 0.5) * 0.8,
+      const spd = Math.random() * radius * 0.9;
+      this.spawnSoftPuff(
+        x + (Math.random() - 0.5) * radius * 0.4,
+        y + 0.6 + Math.random() * 0.8,
+        z + (Math.random() - 0.5) * radius * 0.4,
         Math.cos(a) * spd,
-        (isSmoke ? 4.5 : 3.5) + Math.random() * 6.5,
+        2.0 + Math.random() * 2.5,
         Math.sin(a) * spd,
-        isSmoke ? 0x2a2726 : i % 2 === 0 ? colorHex : 0xffe27a,
-        isSmoke ? 1.15 : 0.78,
-        isSmoke ? 0.85 + Math.random() * 0.4 : 0.35 + Math.random() * 0.25,
-        isSmoke ? -2.2 : 10,
-        isSmoke ? 2.4 : 1.1
+        radius * 0.55,
+        radius * 1.35,
+        0.38 + Math.random() * 0.18,
+        true,
+        colorHex
       );
     }
 
-    // TSL Shockwave Ring
+    // 2. Soft billowing translucent smoke plumes (gentle charcoal-gray fade, NEVER hard black rocks!)
+    const smokeCount = Math.min(7, Math.max(3, Math.round(radius * 1.1)));
+    for (let i = 0; i < smokeCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * radius * 0.85;
+      this.spawnSoftPuff(
+        x + (Math.random() - 0.5) * radius * 0.6,
+        y + 0.9 + Math.random() * 0.8,
+        z + (Math.random() - 0.5) * radius * 0.6,
+        Math.cos(a) * spd,
+        2.4 + Math.random() * 2.2,
+        Math.sin(a) * spd,
+        radius * 0.65,
+        radius * 1.85,
+        0.85 + Math.random() * 0.4,
+        false,
+        0x3a3734
+      );
+    }
+
+    // 3. Directional hot shrapnel sparks
+    const sparkCount = Math.min(18, Math.round(8 + radius * 2));
+    for (let i = 0; i < sparkCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (0.5 + Math.random() * 0.9) * radius * 3.0;
+      this.spawnParticle(
+        x,
+        y + 0.5,
+        z,
+        Math.cos(a) * spd,
+        4.5 + Math.random() * 7.5,
+        Math.sin(a) * spd,
+        i % 2 === 0 ? 0xffe484 : colorHex,
+        0.85,
+        0.32 + Math.random() * 0.22,
+        16
+      );
+    }
+
+    // 4. TSL Shockwave Ring
     const { material, uOpacity } = createShockwaveMaterial(colorHex);
     const ring = new THREE.Mesh(this.shockGeo, material);
     ring.rotation.x = -Math.PI / 2;
@@ -335,31 +502,26 @@ export class VfxSystem {
       uOpacity,
       age: 0,
       duration: 0.42,
-      maxRadius: radius * 1.35,
+      maxRadius: radius * 1.38,
     });
 
-    // Persistent scorch decal on floor
+    // 5. Soft radial scorch decal on floor
     const scorch = this.scorchMeshes[this.scorchCursor];
     this.scorchCursor = (this.scorchCursor + 1) % this.maxScorches;
     scorch.visible = true;
-    scorch.position.set(x, 0.03 + (this.scorchCursor % 5) * 0.002, z);
-    scorch.scale.setScalar(radius * 0.58);
+    scorch.position.set(x, 0.032 + (this.scorchCursor % 5) * 0.002, z);
+    scorch.scale.setScalar(radius * 0.68);
   }
 
   public update(dt: number, focusX: number, focusZ: number): void {
-    // 1. Update pooled particles
-    let anyParticle = false;
-    for (let i = 0; i < this.maxParticles; i++) {
-      const p = this.particles[i];
+    // 1. Pack & update sparks (only render active instances!)
+    let activeSparks = 0;
+    for (let i = 0; i < this.maxSparks; i++) {
+      const p = this.sparks[i];
       if (!p.active) continue;
-      anyParticle = true;
       p.life -= dt;
       if (p.life <= 0) {
         p.active = false;
-        this.dummy.position.set(0, -50, 0);
-        this.dummy.scale.setScalar(0.001);
-        this.dummy.updateMatrix();
-        this.particleMesh.setMatrixAt(i, this.dummy.matrix);
         continue;
       }
       p.vy -= p.gravity * dt;
@@ -372,34 +534,60 @@ export class VfxSystem {
         p.vx *= 0.72;
         p.vz *= 0.72;
       }
-      const t = 1 - p.life / p.maxLife;
-      const scale = Math.max(0.02, (p.size + p.grow * t) * (1 - t * 0.65));
+      const fade = Math.max(0.15, p.life / p.maxLife);
       this.dummy.position.set(p.x, p.y, p.z);
-      this.dummy.rotation.set(t * 4, t * 3, 0);
-      this.dummy.scale.setScalar(scale);
+      this.dummy.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
+      this.dummy.scale.set(p.size * fade, p.size * fade, p.size * (0.8 + fade));
       this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
+      this.sparkMesh.setMatrixAt(activeSparks, this.dummy.matrix);
       this.tmpColor.setRGB(p.r, p.g, p.b);
-      this.particleMesh.setColorAt(i, this.tmpColor);
+      this.sparkMesh.setColorAt(activeSparks, this.tmpColor);
+      activeSparks++;
     }
-    if (anyParticle) {
-      this.particleMesh.instanceMatrix.needsUpdate = true;
-      if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
+    if (activeSparks > 0 || this.sparkMesh.count !== 0) {
+      this.sparkMesh.count = activeSparks;
+      if (activeSparks > 0) {
+        this.sparkMesh.instanceMatrix.needsUpdate = true;
+        if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;
+      }
     }
 
-    // 2. Update shell casings
-    let anyShell = false;
+    // 2. Update soft volumetric fire/smoke sprites
+    for (let i = 0; i < this.maxPuffs; i++) {
+      const p = this.puffs[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.sprite.visible = false;
+        continue;
+      }
+      const t = 1 - p.life / p.maxLife;
+      p.x += p.vx * dt * (1 - t * 0.6);
+      p.y += p.vy * dt;
+      p.z += p.vz * dt * (1 - t * 0.6);
+      p.sprite.position.set(p.x, p.y, p.z);
+      const sz = p.startSize + (p.endSize - p.startSize) * (1 - (1 - t) * (1 - t));
+      p.sprite.scale.setScalar(sz);
+
+      if (p.isFire) {
+        // White-hot core -> bright orange -> deep ember fade
+        this.tmpColor.setHex(0xfff5c0).lerp(new THREE.Color(p.baseHex), Math.min(1, t * 1.45));
+        p.mat.color.copy(this.tmpColor);
+        p.mat.opacity = Math.max(0, (1 - t) * (1 - t) * 0.92);
+      } else {
+        p.mat.opacity = Math.max(0, (1 - t) * 0.48);
+      }
+    }
+
+    // 3. Pack & update shell casings
+    let activeShells = 0;
     for (let i = 0; i < this.maxShells; i++) {
       const s = this.shells[i];
       if (!s.active) continue;
-      anyShell = true;
       s.life -= dt;
       if (s.life <= 0) {
         s.active = false;
-        this.dummy.position.set(0, -50, 0);
-        this.dummy.scale.setScalar(0.001);
-        this.dummy.updateMatrix();
-        this.shellMesh.setMatrixAt(i, this.dummy.matrix);
         continue;
       }
       if (s.y > 0.05 || Math.abs(s.vy) > 0.2) {
@@ -420,13 +608,15 @@ export class VfxSystem {
       this.dummy.rotation.set(s.rx, s.ry, s.rz);
       this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
-      this.shellMesh.setMatrixAt(i, this.dummy.matrix);
+      this.shellMesh.setMatrixAt(activeShells, this.dummy.matrix);
+      activeShells++;
     }
-    if (anyShell) {
-      this.shellMesh.instanceMatrix.needsUpdate = true;
+    if (activeShells > 0 || this.shellMesh.count !== 0) {
+      this.shellMesh.count = activeShells;
+      if (activeShells > 0) this.shellMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 3. Shockwaves
+    // 4. TSL Shockwaves
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
       sw.age += dt;
@@ -442,42 +632,41 @@ export class VfxSystem {
       }
     }
 
-    // 4. Weather particles orbiting around active view
+    // 5. Weather particles
     for (let i = 0; i < this.weatherCount; i++) {
       const w = this.weatherItems[i];
       if (this.weatherType === 'rain') {
         w.x += -5.5 * dt;
         w.y += -28 * dt;
         w.z += 2.2 * dt;
-        this.dummy.scale.set(0.65, 2.3, 0.65);
+        this.dummy.scale.set(0.6, 2.2, 0.6);
         this.dummy.rotation.set(0.1, 0, -0.22);
       } else if (this.weatherType === 'snow') {
-        w.x += (Math.sin(w.y + i) * 1.6 - 2.0) * dt;
-        w.y += -4.0 * dt;
-        w.z += 1.0 * dt;
-        this.dummy.scale.set(1.6, 0.14, 1.6);
+        w.x += (Math.sin(w.y + i) * 1.5 - 1.8) * dt;
+        w.y += -3.8 * dt;
+        w.z += 0.9 * dt;
+        this.dummy.scale.set(1.5, 0.14, 1.5);
         this.dummy.rotation.set(0, 0, 0);
       } else if (this.weatherType === 'embers') {
-        w.x += Math.sin(w.y * 0.8 + i) * 2.2 * dt;
-        w.y += 3.6 * dt;
-        w.z += Math.cos(w.y * 0.6 + i) * 1.6 * dt;
-        this.dummy.scale.set(1.4, 0.16, 1.4);
+        w.x += Math.sin(w.y * 0.8 + i) * 2.0 * dt;
+        w.y += 3.5 * dt;
+        w.z += Math.cos(w.y * 0.6 + i) * 1.5 * dt;
+        this.dummy.scale.set(1.3, 0.16, 1.3);
         this.dummy.rotation.set(0, 0, 0);
       } else {
-        // dust or ash
-        w.x += 5.5 * dt;
-        w.y += (this.weatherType === 'ash' ? -1.8 : -0.8) * dt;
-        w.z += 1.4 * dt;
-        this.dummy.scale.set(1.5, 0.12, 1.5);
+        w.x += 5.0 * dt;
+        w.y += (this.weatherType === 'ash' ? -1.6 : -0.7) * dt;
+        w.z += 1.2 * dt;
+        this.dummy.scale.set(1.4, 0.12, 1.4);
         this.dummy.rotation.set(0, 0, 0);
       }
 
-      if (w.y < 0.2) w.y = 19.5;
-      if (w.y > 20) w.y = 0.5;
-      if (w.x < focusX - 34) w.x += 68;
-      if (w.x > focusX + 34) w.x -= 68;
-      if (w.z < focusZ - 28) w.z += 56;
-      if (w.z > focusZ + 28) w.z -= 56;
+      if (w.y < 0.2) w.y = 18.0;
+      if (w.y > 18.5) w.y = 0.4;
+      if (w.x < focusX - 32) w.x += 64;
+      if (w.x > focusX + 32) w.x -= 64;
+      if (w.z < focusZ - 26) w.z += 52;
+      if (w.z > focusZ + 26) w.z -= 52;
 
       this.dummy.position.set(w.x, w.y, w.z);
       this.dummy.updateMatrix();
@@ -488,8 +677,14 @@ export class VfxSystem {
 
   public dispose(): void {
     this.clearTransient();
-    this.scene.remove(this.particleMesh, this.shellMesh, this.weatherMesh);
+    this.scene.remove(this.sparkMesh, this.shellMesh, this.weatherMesh);
+    for (const p of this.puffs) {
+      this.scene.remove(p.sprite);
+      p.mat.dispose();
+    }
     for (const sc of this.scorchMeshes) this.scene.remove(sc);
+    this.cloudTex.dispose();
+    this.scorchTex.dispose();
     this.shockGeo.dispose();
   }
 }

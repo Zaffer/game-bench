@@ -321,8 +321,8 @@ export class GameEngine {
   private projMesh!: THREE.InstancedMesh;
   private projCursor = 0;
 
-  // Pooled dynamic Rapier debris InstancedMesh
-  private readonly maxDebris = 96;
+  // Pooled dynamic Rapier debris InstancedMesh (capped at 22 rigidbodies for rock-solid FPS)
+  private readonly maxDebris = 22;
   private debrisMesh!: THREE.InstancedMesh;
 
   // Feedback & HUD telemetry
@@ -394,6 +394,7 @@ export class GameEngine {
     this.projMesh.frustumCulled = false;
     this.projMesh.castShadow = false;
     this.projMesh.receiveShadow = false;
+    this.projMesh.count = 0;
 
     for (let i = 0; i < this.maxProjectiles; i++) {
       this.projectiles.push({
@@ -433,6 +434,7 @@ export class GameEngine {
     this.debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.debrisMesh.castShadow = false;
     this.debrisMesh.frustumCulled = false;
+    this.debrisMesh.count = 0;
     for (let i = 0; i < this.maxDebris; i++) {
       this.dummy.position.set(0, -50, 0);
       this.dummy.scale.setScalar(0.001);
@@ -735,8 +737,8 @@ export class GameEngine {
       id: this.nextCalloutId++,
       text,
       color,
-      screenX: sx,
-      screenY: sy,
+      screenX: sx + (Math.random() - 0.5) * 3.8,
+      screenY: sy + (Math.random() - 0.5) * 2.4,
       age: 0,
       duration: big ? 1.25 : 0.78,
       big,
@@ -1479,7 +1481,7 @@ export class GameEngine {
         this.damageEnemy(e, e.burnDps * dt, 1, 0, 0, false, true);
         if (!e.alive) continue;
         if (Math.random() < dt * 8) {
-          this.vfx.spawnParticle(e.x, 1.2, e.z, 0, 3.2, 0, 0xff6a1a, 0.5, 0.35, -2, 0.5);
+          this.vfx.spawnParticle(e.x, 1.2, e.z, 0, 3.2, 0, 0xff6a1a, 0.5, 0.35, -2);
         }
       }
 
@@ -1808,14 +1810,13 @@ export class GameEngine {
   }
 
   private updateProjectiles(dt: number): void {
-    let anyActive = false;
+    let activeCount = 0;
     const hw = this.currentOp.halfWidth;
     const hd = this.currentOp.halfDepth;
 
     for (let i = 0; i < this.maxProjectiles; i++) {
       const p = this.projectiles[i];
       if (!p.active) continue;
-      anyActive = true;
 
       p.life -= dt;
       if (p.isExplosive) {
@@ -1903,10 +1904,6 @@ export class GameEngine {
           this.triggerExplosion(p.x, p.z, p.splashRadius, p.damage, p.fromPlayer, p.colorHex);
         }
         p.active = false;
-        this.dummy.position.set(0, -50, 0);
-        this.dummy.scale.setScalar(0.001);
-        this.dummy.updateMatrix();
-        this.projMesh.setMatrixAt(i, this.dummy.matrix);
         continue;
       }
 
@@ -1914,13 +1911,17 @@ export class GameEngine {
       this.dummy.rotation.set(0, Math.atan2(p.vx, p.vz), 0);
       this.dummy.scale.set(p.size, p.size, p.size * 1.45);
       this.dummy.updateMatrix();
-      this.projMesh.setMatrixAt(i, this.dummy.matrix);
-      this.projMesh.setColorAt(i, this.tmpColor.setHex(p.colorHex));
+      this.projMesh.setMatrixAt(activeCount, this.dummy.matrix);
+      this.projMesh.setColorAt(activeCount, this.tmpColor.setHex(p.colorHex));
+      activeCount++;
     }
 
-    if (anyActive) {
-      this.projMesh.instanceMatrix.needsUpdate = true;
-      if (this.projMesh.instanceColor) this.projMesh.instanceColor.needsUpdate = true;
+    if (activeCount > 0 || this.projMesh.count !== 0) {
+      this.projMesh.count = activeCount;
+      if (activeCount > 0) {
+        this.projMesh.instanceMatrix.needsUpdate = true;
+        if (this.projMesh.instanceColor) this.projMesh.instanceColor.needsUpdate = true;
+      }
     }
   }
 
@@ -1951,8 +1952,8 @@ export class GameEngine {
     b.alive = false;
     this.arena.group.remove(b.mesh);
     this.physics.removeBody(b.body);
-    this.spawnCoverDebris(b.x, 0.8, b.z, 0xb9261c, 6);
-    this.addCallout(b.x, 2.2, b.z, 'FUEL DETONATION!', '#ff8c38', true);
+    this.spawnCoverDebris(b.x, 0.8, b.z, 0xb9261c, 5);
+    this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#ffe666', true);
     this.triggerExplosion(b.x, b.z, 6.4, 210, true, 0xff5a1f);
   }
 
@@ -2296,28 +2297,27 @@ export class GameEngine {
       }
     }
 
-    for (let i = 0; i < this.maxDebris; i++) {
-      if (i < this.debris.length) {
-        const d = this.debris[i];
-        const p = d.handle.body.translation();
-        const r = d.handle.body.rotation();
-        const [hx, hy, hz] = d.handle.halfExtents;
-        const fade = d.life < 1.0 ? Math.max(0.01, d.life) : 1;
-        this.dummy.position.set(p.x, p.y, p.z);
-        this.dummy.quaternion.set(r.x, r.y, r.z, r.w);
-        this.dummy.scale.set(hx * 2 * fade, hy * 2 * fade, hz * 2 * fade);
-        this.dummy.updateMatrix();
-        this.debrisMesh.setMatrixAt(i, this.dummy.matrix);
-        this.debrisMesh.setColorAt(i, this.tmpColor.setHex(d.colorHex));
-      } else {
-        this.dummy.position.set(0, -50, 0);
-        this.dummy.scale.setScalar(0.001);
-        this.dummy.updateMatrix();
-        this.debrisMesh.setMatrixAt(i, this.dummy.matrix);
-      }
+    const count = this.debris.length;
+    if (count === 0 && this.debrisMesh.count === 0) return;
+
+    for (let i = 0; i < count; i++) {
+      const d = this.debris[i];
+      const p = d.handle.body.translation();
+      const r = d.handle.body.rotation();
+      const [hx, hy, hz] = d.handle.halfExtents;
+      const fade = d.life < 1.0 ? Math.max(0.01, d.life) : 1;
+      this.dummy.position.set(p.x, p.y, p.z);
+      this.dummy.quaternion.set(r.x, r.y, r.z, r.w);
+      this.dummy.scale.set(hx * 2 * fade, hy * 2 * fade, hz * 2 * fade);
+      this.dummy.updateMatrix();
+      this.debrisMesh.setMatrixAt(i, this.dummy.matrix);
+      this.debrisMesh.setColorAt(i, this.tmpColor.setHex(d.colorHex));
     }
-    this.debrisMesh.instanceMatrix.needsUpdate = true;
-    if (this.debrisMesh.instanceColor) this.debrisMesh.instanceColor.needsUpdate = true;
+    this.debrisMesh.count = count;
+    if (count > 0) {
+      this.debrisMesh.instanceMatrix.needsUpdate = true;
+      if (this.debrisMesh.instanceColor) this.debrisMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   private updateCallouts(dt: number): void {

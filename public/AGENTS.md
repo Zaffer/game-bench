@@ -121,6 +121,7 @@ Whenever a run finishes (**Mission Victory** or **KIA / Game Over**), the game n
      //   accuracy: number,
      //   timeElapsed: number,
      //   creditsEarned: number,
+     //   rank: "C" | "B" | "A" | "S",
      //   medals: string[],
      //   timestamp: number
      // }
