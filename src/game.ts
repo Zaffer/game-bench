@@ -587,6 +587,18 @@ export class Game {
         this.spawnQueue.push(pool[Math.floor(Math.random() * pool.length)]);
       }
       if (this.wave >= 6 && this.wave % 3 === 0) this.spawnQueue.push("heli");
+      const caps: Partial<Record<EnemyKind, number>> = {
+        tank: this.wave < 7 ? 1 : 2,
+        technical: 2,
+        heli: 1,
+      };
+      const seen: Partial<Record<EnemyKind, number>> = {};
+      this.spawnQueue = this.spawnQueue.map((kind) => {
+        const cap = caps[kind];
+        if (cap == null) return kind;
+        seen[kind] = (seen[kind] ?? 0) + 1;
+        return seen[kind]! > cap ? (this.wave < 4 ? "rifle" : "heavy") : kind;
+      });
     }
     this.spawnT = 0.2;
     if (this.mode === "campaign" && this.missionId === 5 && this.wave === 3) {
