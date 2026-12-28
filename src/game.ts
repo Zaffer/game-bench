@@ -251,6 +251,7 @@ export class Game {
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.groundMesh = ground;
+    this.scatterGround("attract");
     const deco = ["building", "crate", "sandbag", "tank", "tree", "tower"];
     deco.forEach((n, i) => {
       const m = this.assets.clone(n);
@@ -367,6 +368,7 @@ export class Game {
       road: [0x4c4942, 0x666258, 0x3e3c38],
       night: [0x33404c, 0x4a5866, 0x2c3844],
       citadel: [0x524e48, 0x6a665e, 0x45423c],
+      attract: [0x5e5a46, 0x7a745c, 0x4e4a3a],
     };
     const colors = pal[biome] ?? pal.compound;
     for (let i = 0; i < 36; i++) {
@@ -377,8 +379,9 @@ export class Game {
       );
       patch.rotation.x = -Math.PI / 2;
       patch.rotation.z = rng() * Math.PI;
-      const x = (rng() - 0.5) * PLAY * 1.85;
-      const z = (rng() - 0.5) * PLAY * 1.85;
+      const span = biome === "attract" ? 28 : PLAY * 1.85;
+      const x = (rng() - 0.5) * span;
+      const z = (rng() - 0.5) * span;
       patch.position.set(x, 0.02, z);
       this.scene.add(patch);
     }
