@@ -21,7 +21,8 @@
 // one for a new tier, larger with each tier (the effects, below). The effects wait until the badges
 // are on the screen: the page is the one that shows, and it is not scrolled past them (the browser's
 // back button brings the page back where it was left). There are none for a visitor who asked for
-// less motion. The plain page has the badges as lines of text, after the steps.
+// less motion. The plain page has the badges as lines of text under the two buttons at the top: the
+// tier of each is a button that opens the same details, in a popover of the browser's own.
 
 function h(tag, props, ...children) {
   const el = Object.assign(document.createElement(tag), props);
@@ -210,21 +211,63 @@ function set(b, n, tier) {
   el.button.ariaLabel = `${b.name}: ${b.now} ${tierOf(tier)}.`;
 }
 // A badge's details: where the visitor is, the four tiers with what each needs, and what comes next.
+// The plain page has no styles to set the parts of a tier apart, so there a tier is one line of
+// text, and the details end with a button that closes them.
 function describe(b) {
   const row = (name, i) => {
     const got = b.tier > i;
+    if (last.plain) return h('li', {}, `${name}: ${b.unit(b.needs[i], i)}${got ? ' (reached)' : ''}`);
     const li = h('li', { className: got ? 'got' : '' },
       h('i', { ariaHidden: 'true' }), h('b', {}, name), h('span', {}, b.unit(b.needs[i], i)),
       got ? h('em', { title: 'Reached' }, '✓') : null);
     li.dataset.tier = i + 1;
     return li;
   };
-  els.get(b.id).tip.replaceChildren(
+  const el = els.get(b.id);
+  let shut = null;
+  if (last.plain) {
+    shut = h('button', { type: 'button' }, 'Close');
+    shut.setAttribute('popovertarget', el.tip.id);
+    shut.setAttribute('popovertargetaction', 'hide');
+  }
+  el.tip.replaceChildren(...[
     h('strong', {}, b.name),
     h('p', {}, b.now),
     h('ol', {}, TIERS.map(row)),
     h('p', {}, `${next(b)} ${b.note}`),
-  );
+    shut,
+  ].filter(Boolean));
+}
+
+// ---------------------------------------------------------------- the plain page
+
+// A badge on the plain page: a line of text, with its tier as a button. The button opens the
+// badge's details in a popover, which the browser draws and closes by itself (a press outside it,
+// or Escape). A browser with no popovers has the details under the line. The line is made once and
+// then changed in place, and only when its numbers change, so that the page can draw itself again
+// while the details are open.
+function line(b) {
+  const tip = h('div', { id: `badge-${b.id}` });
+  tip.setAttribute('popover', '');
+  const button = h('button', { type: 'button' });
+  button.setAttribute('popovertarget', tip.id);
+  const [before, after] = [new Text(), new Text()];
+  const el = { item: h('li', {}, before, button, after, tip), button, tip, before, after, shown: '' };
+  els.set(b.id, el);
+  list.append(el.item);
+  return el;
+}
+function write(b) {
+  const el = els.get(b.id) || line(b);
+  const shown = JSON.stringify([b.known, b.now, b.tier, b.needs]);
+  if (shown === el.shown) return;
+  el.shown = shown;
+  el.before.data = b.known ? `${b.name}: ${b.now} ` : `${b.name}: loading.`;
+  el.button.textContent = tierOf(b.tier);
+  el.button.title = `What each tier of ${b.name.toLowerCase()} needs`;
+  el.button.hidden = !b.known;
+  el.after.data = b.known ? ` ${next(b)}` : '';
+  describe(b);
 }
 
 // ---------------------------------------------------------------- the effects
@@ -413,10 +456,14 @@ export function badges(host, data) {
   const all = numbers(data).filter((b) => !b.off);
   host.hidden = !data.games.length;
   if (data.plain) {
-    // No styles: the badges as text, after the steps and not above the page's name.
-    if (host.previousElementSibling?.id !== 'steps') document.getElementById('steps').after(host);
-    host.replaceChildren(h('p', {}, 'Your badges:'),
-      h('ul', {}, all.map((b) => h('li', {}, `${b.name}: ${b.known ? `${b.now} ${tierOf(b.tier)}. ${next(b)}` : 'loading.'}`))));
+    // No styles: the badges as text, under the two buttons at the top of the page.
+    if (!list) {
+      list = h('ul', {});
+      host.replaceChildren(h('p', {}, 'Your badges:'), list);
+      document.querySelector('.prefs').after(host);
+    }
+    all.forEach(write);
+    for (const [id, el] of els) el.item.hidden = !all.some((b) => b.id === id); // a badge the site has no use for now
     return;
   }
   if (!list) {

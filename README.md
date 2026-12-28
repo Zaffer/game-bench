@@ -218,11 +218,11 @@ With 13 games that is 3, 7, 10 and 13 games played, 2, 5, 9 and 13 games voted o
 - A badge is a button: the pointer over it, the keyboard on it or a press opens what each tier needs.
 - The browser keeps the numbers the visitor last saw (`gb:badges`). When they come back with more, each badge that changed plays an effect from there, one badge after the other. A gain is a small effect. A new tier is a large one, and larger with each tier: the bar fills, the medal spins like a coin and stamps down in its new metal, pieces fly, and the name of the tier slides out beside the badges. Gold adds rays, and diamond stars.
 - The effects wait until the badges are in the window. A visitor who asked their device for less motion gets the new numbers with no effect.
-- The plain page has the badges as three lines of text, after the steps.
+- The plain page has the badges as three lines of text, under the two buttons at the top. The tier in each line is a button: it opens what each tier needs, in a popover that the browser draws.
 
 ## The plain page
 
-The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, in the browser's own light or dark, for an agent that reads the page. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
+The two buttons at the top right of the rank page change between light and dark, and between the styled and the plain page. The plain page has no styles, pictures or charts: only the text, the tables and the controls, in the browser's own light or dark, for an agent that reads the page. All that the styled page says is there. A table is in the place of each chart of the scoreboard, with the games from the first date to the last and the best score up to each date, and the choice between the models' dates and the games' dates is there too. `?plain` in the address turns it on (`https://gamebench.party/?plain`), and `?plain=0` turns it off.
 
 ## The genres in the address
 

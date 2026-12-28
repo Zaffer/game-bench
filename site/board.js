@@ -14,6 +14,9 @@
 //   the score of the agent play test (playtests/ in the repo), out of 10.
 // The table under the charts has every number the charts show.
 //
+// The plain page has no charts. Each has a table in its place: its points in the order of their
+// dates, with the best score up to each date. The visitor chooses between the two dates there too.
+//
 // The scoreboard names the models, and the rest of the page names the games. Which game a model
 // made stays hidden here until the rank page shows it (after a vote on the game, or on request).
 
@@ -47,7 +50,7 @@ let fixCost = 0;
 let games = [];
 let stats = null;
 let visible = () => false; // whether the page shows which model made a game
-let plain = false; // the page without styles: no charts, the table has their numbers
+let plain = false; // the page without styles: a table in the place of each chart
 // The date the charts set the scores against: when the model came out, or when the game was made.
 let axis = 'model';
 try { if (localStorage.getItem('gb:axis') === 'game') axis = 'game'; } catch (e) { /* no storage: the models' dates */ }
@@ -330,6 +333,28 @@ function chart(points, opts) {
   return box;
 }
 
+// A chart as a table, for the plain page: the points from the first date to the last, each with the
+// best value up to its date, which is the chart's step line. The points of one date (the games of
+// one model) are in their `order`, and all have the best of them.
+//   opts  { label: what the chart shows, date: what the dates are, value: what the values are }
+function series(points, opts) {
+  const sorted = [...points].sort((p, q) => p.x - q.x || (p.order ?? 0) - (q.order ?? 0));
+  const ranges = sorted.some((p) => p.range);
+  const best = (p) => sorted.filter((q) => q.x <= p.x).reduce((a, q) => (q.y > a.y ? q : a));
+  return h('table', {},
+    h('caption', {}, opts.label),
+    h('thead', {}, h('tr', {},
+      h('th', {}, opts.date), h('th', {}, 'Model'), h('th', {}, 'Prompt'), h('th', {}, opts.value),
+      ranges ? h('th', {}, 'Range') : null, h('th', {}, 'Best up to this date'))),
+    h('tbody', {}, sorted.map((p) => h('tr', {},
+      h('td', {}, day(p.x)), h('th', { scope: 'row' }, p.group), h('td', {}, p.prompt), h('td', {}, p.value),
+      ranges ? h('td', {}, p.range ?? '') : null, h('td', {}, best(p).value)))));
+}
+// A chart, or on the plain page the table in its place.
+const plot = (points, opts) => (plain
+  ? series(points, { ...opts, date: axis === 'game' ? 'Game made' : 'Model came out' })
+  : h('figure', { className: 'chart' }, chart(points, opts)));
+
 // Draws a chart again when its width changes, and lets go of a chart that has left the page.
 const widths = new ResizeObserver((entries) => {
   for (const e of entries) {
@@ -378,32 +403,34 @@ function votesChart(need) {
     const r = rating(g);
     return {
       x: when(g), y: r.score, low: r.low, high: r.high, name: named(g), group: g.model, order: order.get(g.slug), value: num(r.score),
+      prompt: g.prompt, range: range(g, r),
       lines: [...game(g), ...dates(g), ['Range', range(g, r)], ['Votes', num(r.votes)], ['Place', places(r) || 'none yet']],
     };
   });
   const fixed = games.find((g) => g.slug === reference);
-  const about = `People choose the better of two games, and the votes give each game a score. The bar through a point is the range its score is in, and the line is the best score up to each date.${fixed ? ' The first game is the reference: its score is always 1500.' : ''}${stats ? ` ${lag(stats)}` : ''}`;
+  const about = `People choose the better of two games, and the votes give each game a score. ${plain ? 'Each row has the range the score is in, and the best score up to its date.' : 'The bar through a point is the range its score is in, and the line is the best score up to each date.'}${fixed ? ' The first game is the reference: its score is always 1500.' : ''}${stats ? ` ${lag(stats)}` : ''}`;
   if (!points.length) {
     return figure('Score from the votes', about,
       h('p', { className: 'chart empty' }, api ? `No votes yet. Play two games for ${need} each and choose the better one: the scores show here from the first vote.` : 'The votes are not counted yet.'));
   }
   return figure('Score from the votes', about,
-    h('figure', { className: 'chart' }, chart(points, {
-      height: [340, 400], room: 40, label: `Score from the votes, ${against()}`, joined: axis === 'game',
+    plot(points, {
+      height: [340, 400], room: 40, label: `Score from the votes, ${against()}`, value: 'Score', joined: axis === 'game',
       line: fixed && { y: 1500, name: 'Reference: 1,500' },
-    })));
+    }));
 }
 
 function testChart() {
   const order = turns();
   const points = games.filter((g) => g.test && when(g)).map((g) => ({
     x: when(g), y: Math.round(g.test.score * 10) / 10, name: named(g), group: g.model, order: order.get(g.slug), value: `${g.test.score.toFixed(1)} of 10`,
+    prompt: g.prompt,
     lines: [...game(g), ...dates(g), ['Played by', g.test.by], ['Tested', day(Date.parse(`${g.test.date}T00:00:00Z`))]],
   }));
   if (!points.length) return null;
   return figure('Agent play test',
-    'An agent played each game by itself and gave it a score out of 10. This score needs no votes, but it is the opinion of one agent. The line is the best score up to each date.',
-    h('figure', { className: 'chart' }, chart(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: `Agent play test score out of 10, ${against()}`, joined: axis === 'game' })));
+    `An agent played each game by itself and gave it a score out of 10. This score needs no votes, but it is the opinion of one agent. ${plain ? 'Each row has the best score up to its date.' : 'The line is the best score up to each date.'}`,
+    plot(points, { height: [250, 300], floor: 0, ceiling: 10, lines: 5, label: `Agent play test score out of 10, ${against()}`, value: 'Agent test', joined: axis === 'game' }));
 }
 
 // The games from the best place down; the games with no score come after them, by their agent play test.
@@ -475,14 +502,6 @@ export function scoreboard(from) {
   ({ repo, api, reference, fixCost = 0, games, stats, visible, plain = false } = from);
   const several = byModel(games).some((set) => set.length > 1);
   const more = several ? ' A model can have more than one game, each from its own attempt at the prompt.' : '';
-  if (plain) {
-    return [
-      h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard')),
-      h('p', { className: 'note about' }, `How good the games of each model are, with the date the model came out and the date the game was made.${more}`),
-      h('p', {}, 'The charts are not on the plain page. The table has their numbers.'),
-      table(), method(need),
-    ];
-  }
   // The charts and the words over them are made again when the visitor changes the date. The table stays: it has both dates.
   const about = h('p', { className: 'note about' });
   const charts = h('div', {});
@@ -496,16 +515,23 @@ export function scoreboard(from) {
     },
   }, name));
   function fill() {
-    choice.forEach((b, i) => b.setAttribute('aria-pressed', String((axis === 'game') === (i === 1))));
+    choice.forEach((b, i) => {
+      const on = (axis === 'game') === (i === 1);
+      b.setAttribute('aria-pressed', String(on));
+      if (plain) b.textContent = `${on ? '✓ ' : ''}${i ? 'Game dates' : 'Model dates'}`; // no styles show which is pressed
+    });
+    // What the charts show, and how to read them. The plain page has the tables, which need fewer words.
+    const tables = ' The charts are not on the plain page: each has a table in its place, from the first date to the last.';
     about.textContent = axis === 'game'
-      ? `How good the games are, against the date each game was made. The prompt changes over time, so this shows if the games get better with its newer versions: the number after a model's name is the version of the prompt its game was made from.${several ? ' A thin line goes from each game of a model to its next.' : ''}`
-      : `How good the games of each model are, against the date the model came out.${more}${several ? ' In the charts they are side by side on the model\'s date, joined by a line.' : ''}`;
+      ? `How good the games are, against the date each game was made. The prompt changes over time, so this shows if the games get better with its newer versions${plain ? `.${tables}` : `: the number after a model's name is the version of the prompt its game was made from.${several ? ' A thin line goes from each game of a model to its next.' : ''}`}`
+      : `How good the games of each model are, against the date the model came out.${more}${plain ? tables : several ? ' In the charts they are side by side on the model\'s date, joined by a line.' : ''}`;
     charts.replaceChildren(...[votesChart(need), testChart()].filter(Boolean));
   }
   fill();
   return [
     h('div', { className: 'bar' }, h('h2', {}, 'Scoreboard'),
-      h('div', { className: 'choice', role: 'group', ariaLabel: 'The date the charts set the scores against' }, choice)),
+      h('div', { className: 'choice', role: 'group', ariaLabel: 'The date the scores are set against' },
+        plain ? choice.flatMap((b, i) => (i ? [' ', b] : [b])) : choice)), // no styles: a space keeps the two apart
     about, charts, table(), method(need),
   ];
 }
