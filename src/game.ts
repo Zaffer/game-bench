@@ -1211,7 +1211,7 @@ export class Game {
     if (fromPlayer) {
       for (const e of [...this.enemies]) {
         const d = Math.hypot(e.mesh.position.x - x, e.mesh.position.z - z);
-        if (d < radius) this.hurtEnemy(e.id, dmg * (1 - d / radius), 0);
+        if (d < radius) this.hurtEnemy(e.id, dmg * (1 - d / radius), 0, false);
       }
     }
     const pd = Math.hypot(this.player.mesh.position.x - x, this.player.mesh.position.z - z);
@@ -1222,14 +1222,14 @@ export class Game {
     }
   }
 
-  hurtEnemy(id: number, dmg: number, yaw: number) {
+  hurtEnemy(id: number, dmg: number, yaw: number, checkShield = true) {
     const e = this.enemies.find((x) => x.id === id);
     if (!e) return;
-    if (e.kind === "shield") {
+    if (checkShield && e.kind === "shield") {
       const face = Math.atan2(this.player.mesh.position.x - e.mesh.position.x, this.player.mesh.position.z - e.mesh.position.z);
       let diff = Math.abs(face - e.yaw);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff < 1.0 && yaw !== 0) {
+      if (diff < 1.0) {
         dmg *= 0.2;
         if (this.toastT <= 0) this.toast("FLANK THE SHIELD");
       }
