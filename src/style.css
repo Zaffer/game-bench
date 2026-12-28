@@ -37,7 +37,7 @@ h2 { letter-spacing: 0.18em; margin: 0 0 14px; font-size: clamp(20px, 3vw, 28px)
 .loadbar, .bar { height: 10px; background: #2a2e22; border: 1px solid #3d4630; margin: 10px 0; }
 .loadbar i, .bar i { display: block; height: 100%; width: 0; background: var(--line); }
 .bar.armor i { background: #6f8fb0; }
-.mission-list { max-height: min(52vh, 420px); overflow: auto; margin-bottom: 8px; }
+.mission-list { max-height: min(58vh, 480px); overflow: auto; margin-bottom: 8px; }
 .mission { margin: 5px 0; padding: 9px 12px; }
 .panel.wide { max-height: 90vh; overflow: auto; display: flex; flex-direction: column; }
 .panel.wide .mission-list { flex: 1 1 auto; }
@@ -94,8 +94,8 @@ body.mobile #minimap { top: calc(168px + var(--safe-t)); bottom: auto; right: ca
 body.mobile #btn-pause-touch { top: calc(86px + var(--safe-t)); }
 body.mobile #objective { font-size: 13px; }
 body.mobile .hud-center { max-width: 38vw; }
-body.mobile .tbtn.fire { right: calc(18px + var(--safe-r)); bottom: calc(196px + var(--safe-b)); }
-body.mobile #btn-nade { right: calc(128px + var(--safe-r)); bottom: calc(176px + var(--safe-b)); }
+body.mobile .tbtn.fire { right: calc(14px + var(--safe-r)); bottom: calc(214px + var(--safe-b)); }
+body.mobile #btn-nade { left: calc(18px + var(--safe-l)); right: auto; bottom: calc(196px + var(--safe-b)); }
 
 @media (max-width: 800px) {
   #minimap { width: 96px; height: 96px; }

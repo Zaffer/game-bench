@@ -308,10 +308,10 @@ export class Game {
 
     const biome = this.mode === "campaign" ? MISSIONS[this.missionId - 1].biome : "compound";
     const night = biome === "night";
-    this.scene.background = new THREE.Color(night ? 0x07090c : 0x1a1e14);
-    this.scene.fog = new THREE.Fog(night ? 0x07090c : 0x1a1e14, night ? 16 : 26, night ? 48 : 72);
-    this.hemi.intensity = night ? 0.55 : 1.15;
-    this.sun.intensity = night ? 0.95 : 2.8;
+    this.scene.background = new THREE.Color(night ? 0x151c28 : 0x1a1e14);
+    this.scene.fog = new THREE.Fog(night ? 0x151c28 : 0x1a1e14, night ? 24 : 26, night ? 64 : 72);
+    this.hemi.intensity = night ? 0.95 : 1.15;
+    this.sun.intensity = night ? 1.55 : 2.8;
     this.sun.color.set(night ? 0x88a0c8 : 0xfff1d0);
     if (!this.scene.children.includes(this.hemi)) this.scene.add(this.hemi);
     if (!this.scene.children.includes(this.sun)) this.scene.add(this.sun);
@@ -324,7 +324,7 @@ export class Game {
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA * 2.4, ARENA * 2.4),
-      new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x2a3324 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x4a4742 : 0x6a6758, roughness: 0.94 }),
+      new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x3d4a58 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x4a4742 : 0x6a6758, roughness: 0.94 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = this.settings.gfx === "high";
