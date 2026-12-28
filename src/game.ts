@@ -559,10 +559,14 @@ export class Game {
       id, kind, mesh, body, collider, hp: def.hp * hpMul, maxHp: def.hp * hpMul,
       yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed, mark, beam,
     });
-    if (kind === "sniper") {
+    if (kind === "sniper" || kind === "heli" || kind === "drone") {
       const laser = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, 1, 6),
-        new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: 0.85 }),
+        new THREE.CylinderGeometry(kind === "sniper" ? 0.035 : 0.045, kind === "sniper" ? 0.035 : 0.045, 1, 6),
+        new THREE.MeshBasicMaterial({
+          color: kind === "sniper" ? 0xff3355 : kind === "heli" ? 0xffcc44 : 0xff7744,
+          transparent: true,
+          opacity: 0.85,
+        }),
       );
       laser.visible = false;
       this.scene.add(laser);
@@ -578,7 +582,8 @@ export class Game {
     const b = this.player.mesh.position;
     const dx = b.x - a.x, dz = b.z - a.z;
     const len = Math.hypot(dx, dz) || 1;
-    e.laser.position.set((a.x + b.x) / 2, 1.25, (a.z + b.z) / 2);
+    const y = ENEMIES[e.kind].flying ? Math.max(1.4, a.y) : 1.25;
+    e.laser.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2);
     e.laser.scale.set(1, len, 1);
     e.laser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, 0, dz / len));
   }
@@ -662,6 +667,9 @@ export class Game {
 
     if (!this.spawnQueue.length && this.enemies.length === 0 && this.player.alive && this.timeAlive > 1) {
       if (this.mode === "survival") {
+        this.progress.bestSurvival = Math.max(this.progress.bestSurvival, this.wave);
+        this.progress.bestScore = Math.max(this.progress.bestScore, this.score);
+        saveProgress(this.progress);
         this.upgradeWait = true;
         this.onMissionEnd?.(true);
       } else {
@@ -986,10 +994,21 @@ export class Game {
         const orbit = e.kind === "heli" ? 10 : 7;
         mx = dx / dist * (dist > orbit ? 1 : -0.2) + Math.cos(this.timeAlive + e.id) * 0.6;
         mz = dz / dist * (dist > orbit ? 1 : -0.2) + Math.sin(this.timeAlive + e.id) * 0.6;
-        if (dist < def.range && e.cd <= 0) {
-          this.enemyShot(t.x, t.y, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "heli" ? 0.08 : 0.12);
-          e.cd = def.cooldown;
-          this.audio.play(e.kind === "heli" ? "lmg" : "rifle", 0.25);
+        const los = dist < def.range && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider, t.y);
+        if (los && e.cd <= 0) {
+          e.telegraph += dt;
+          this.aimSniperLaser(e, true);
+          const windup = e.kind === "heli" ? 0.42 : 0.26;
+          if (e.telegraph > windup) {
+            this.enemyShot(t.x, t.y, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "heli" ? 0.08 : 0.12);
+            e.cd = def.cooldown;
+            e.telegraph = 0;
+            this.aimSniperLaser(e, false);
+            this.audio.play(e.kind === "heli" ? "lmg" : "rifle", 0.25);
+          }
+        } else {
+          e.telegraph = 0;
+          this.aimSniperLaser(e, false);
         }
       } else {
         if (dist > def.range * 0.7) { mx = dx / dist; mz = dz / dist; }
@@ -1015,10 +1034,10 @@ export class Game {
     }
   }
 
-  hasLos(x1: number, z1: number, x2: number, z2: number, exclude?: RAPIER.Collider) {
+  hasLos(x1: number, z1: number, x2: number, z2: number, exclude?: RAPIER.Collider, y = 1.0) {
     const dx = x2 - x1, dz = z2 - z1;
     const dist = Math.hypot(dx, dz) || 1;
-    const ray = new this.rapier.Ray({ x: x1, y: 1.0, z: z1 }, { x: dx / dist, y: 0, z: dz / dist });
+    const ray = new this.rapier.Ray({ x: x1, y, z: z1 }, { x: dx / dist, y: 0, z: dz / dist });
     const hit = this.world.castRay(ray, dist, true, undefined, undefined, exclude);
     if (!hit) return true;
     const tag = this.tags.get(hit.collider.handle);
@@ -1164,8 +1183,14 @@ export class Game {
       if (Math.hypot(u.mesh.position.x - p.mesh.position.x, u.mesh.position.z - p.mesh.position.z) < 1.1) {
         if (u.kind === "med") p.hp = Math.min(p.maxHp, p.hp + 35);
         else {
-          const def = WEAPONS[p.weapon];
-          p.reserve += Math.floor(def.mag * 1.5);
+          this.stashKit();
+          for (const id of Object.keys(this.kits) as WeaponId[]) {
+            const kit = this.kits[id];
+            const w = WEAPONS[id];
+            if (kit && w) kit.reserve += Math.floor(w.mag * 1.5);
+          }
+          const kit = this.kits[p.weapon];
+          if (kit) p.reserve = kit.reserve;
           p.grenades = Math.min(6, p.grenades + 1);
         }
         this.audio.play("pickup", 0.6);

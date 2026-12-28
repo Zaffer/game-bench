@@ -27,7 +27,7 @@ async function boot() {
   try {
     await game.init((t, msg) => ui.setBoot(t, msg));
   } catch (err) {
-    ui.setBoot(1, "FAILED TO INITIALIZE — NEED CHROME WITH WEBGL2/WEBGPU");
+    ui.setBoot(1, "FAILED TO INITIALIZE — NEED A BROWSER WITH WEBGPU");
     console.error(err);
     return;
   }

@@ -208,6 +208,11 @@ export class UI {
   }
 
   abort() {
+    if (this.game.mode === "survival" && this.game.wave > 0) {
+      this.game.progress.bestSurvival = Math.max(this.game.progress.bestSurvival, this.game.wave);
+      this.game.progress.bestScore = Math.max(this.game.progress.bestScore, this.game.score);
+      saveProgress(this.game.progress);
+    }
     this.game.inMission = false;
     this.game.paused = false;
     this.game.showHud(false);
@@ -279,7 +284,7 @@ export class UI {
     if (!menuOpen) return;
     this.lastNav -= dt;
     const dir = this.game.input.menuDir;
-    if (this.lastNav <= 0 && (dir.y || this.game.input.keys.has("ArrowDown") || this.game.input.keys.has("ArrowUp"))) {
+    if (this.lastNav <= 0 && (dir.y || this.game.input.keys.has("ArrowDown") || this.game.input.keys.has("ArrowUp") || this.game.input.keys.has("KeyS") || this.game.input.keys.has("KeyW"))) {
       const items = this.focusables();
       if (items.length) {
         const down = dir.y > 0 || this.game.input.keys.has("ArrowDown") || this.game.input.keys.has("KeyS");
