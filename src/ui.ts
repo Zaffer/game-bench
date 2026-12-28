@@ -234,6 +234,7 @@ export class UI {
     }
     document.getElementById("result-kicker")!.textContent = victory ? "MISSION COMPLETE" : "KIA";
     document.getElementById("result-title")!.textContent = victory ? "EXTRACTED" : "LINE BROKEN";
+    document.getElementById("btn-result-next")!.textContent = victory ? "CONTINUE" : "RETRY";
     document.getElementById("result-body")!.innerHTML = `
       <p>Score ${this.game.score}</p>
       <p>Kills ${this.game.kills}</p>
@@ -264,7 +265,15 @@ export class UI {
   }
 
   resultNext() {
-    if (this.resultVictory && this.game.mode === "campaign" && this.game.missionId < 5) {
+    this.game.audio.unlock();
+    if (!this.resultVictory) {
+      this.hideAll();
+      if (this.game.mode === "survival") this.game.startSurvival();
+      else this.game.startCampaign(this.game.missionId);
+      this.game.audio.play("ui", 0.5);
+      return;
+    }
+    if (this.game.mode === "campaign" && this.game.missionId < 5) {
       this.briefId = this.game.missionId + 1;
       const m = MISSIONS[this.briefId - 1];
       document.getElementById("brief-kicker")!.textContent = m.kicker;
