@@ -22,5 +22,8 @@
     "After the last operation is done the title menu lists \"Operations\" twice, one above the other.",
     "There is no fullscreen control, and in the Armory a click on a fifth fire support while four are picked does nothing and gives no hint that one must be dropped first."
   ],
+  "fixes": [
+    { "commit": "775916f6f1fdd440a4724430401441eb783d97f0", "what": "On a phone the picture was drawn at half the screen's lines or less and fell to a blur, the fire support could not be chosen by touch, a frag went only the way the soldier ran, and the readouts lay over each other." }
+  ],
   "untested": "sound by ear, a real controller and its rumble (only a simulated one), a real phone or TV (only those sizes simulated in the desktop browser), co-op with two people past a short simulated test, Recruit difficulty, Veteran on any operation but the third, the After dark, Radio silence and Paper armour conditions, the smoke and claymore supports, endless waves past 10 and the fifth named target."
 }
