@@ -1,0 +1,320 @@
+import * as THREE from 'three/webgpu';
+
+export interface GroundTextureSet {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+}
+
+function seededRandom(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function configureRepeat(tex: THREE.CanvasTexture, rx: number, ry: number, isColor: boolean): THREE.CanvasTexture {
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx, ry);
+  if (isColor) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export class TextureBank {
+  private groundCache = new Map<string, GroundTextureSet>();
+  private propCache = new Map<string, THREE.CanvasTexture>();
+
+  public getGroundTextures(kind: 'desert' | 'dock' | 'foundry' | 'arctic' | 'urban'): GroundTextureSet {
+    const existing = this.groundCache.get(kind);
+    if (existing) return existing;
+
+    const size = 512;
+    const albedoCanvas = document.createElement('canvas');
+    albedoCanvas.width = size;
+    albedoCanvas.height = size;
+    const ctx = albedoCanvas.getContext('2d')!;
+
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = size;
+    roughCanvas.height = size;
+    const rCtx = roughCanvas.getContext('2d')!;
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = size;
+    bumpCanvas.height = size;
+    const bCtx = bumpCanvas.getContext('2d')!;
+
+    const rand = seededRandom(kind.charCodeAt(0) * 997 + kind.length * 37);
+
+    // Base fill
+    if (kind === 'desert') {
+      ctx.fillStyle = '#b99362';
+      rCtx.fillStyle = '#dadada';
+      bCtx.fillStyle = '#808080';
+    } else if (kind === 'dock') {
+      ctx.fillStyle = '#26303a';
+      rCtx.fillStyle = '#5a5a5a'; // wet glossy dock
+      bCtx.fillStyle = '#7e7e7e';
+    } else if (kind === 'foundry') {
+      ctx.fillStyle = '#332c28';
+      rCtx.fillStyle = '#8a8a8a';
+      bCtx.fillStyle = '#7a7a7a';
+    } else if (kind === 'arctic') {
+      ctx.fillStyle = '#c8dae6';
+      rCtx.fillStyle = '#929292';
+      bCtx.fillStyle = '#828282';
+    } else {
+      ctx.fillStyle = '#3d4044';
+      rCtx.fillStyle = '#b8b8b8';
+      bCtx.fillStyle = '#808080';
+    }
+
+    ctx.fillRect(0, 0, size, size);
+    rCtx.fillRect(0, 0, size, size);
+    bCtx.fillRect(0, 0, size, size);
+
+    // Concrete / plate grid seams
+    const tile = kind === 'foundry' ? 64 : 128;
+    ctx.strokeStyle =
+      kind === 'desert'
+        ? 'rgba(80, 56, 30, 0.22)'
+        : kind === 'arctic'
+          ? 'rgba(70, 102, 128, 0.28)'
+          : 'rgba(10, 12, 15, 0.42)';
+    ctx.lineWidth = kind === 'foundry' ? 2 : 3;
+    bCtx.strokeStyle = '#303030';
+    bCtx.lineWidth = 3;
+
+    for (let i = 0; i <= size; i += tile) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+
+      bCtx.beginPath();
+      bCtx.moveTo(i, 0);
+      bCtx.lineTo(i, size);
+      bCtx.stroke();
+      bCtx.beginPath();
+      bCtx.moveTo(0, i);
+      bCtx.lineTo(size, i);
+      bCtx.stroke();
+    }
+
+    // Fine grit, gravel, puddles, tire tracks, or steel treads
+    for (let i = 0; i < 2400; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1 + rand() * 3.8;
+      const dark = rand() > 0.5;
+      if (kind === 'desert') {
+        ctx.fillStyle = dark ? 'rgba(92,65,35,0.14)' : 'rgba(232,202,150,0.15)';
+      } else if (kind === 'dock') {
+        ctx.fillStyle = dark ? 'rgba(12,18,26,0.25)' : 'rgba(78,98,118,0.16)';
+      } else if (kind === 'foundry') {
+        ctx.fillStyle = dark ? 'rgba(18,14,12,0.28)' : 'rgba(130,86,58,0.14)';
+      } else if (kind === 'arctic') {
+        ctx.fillStyle = dark ? 'rgba(125,155,180,0.22)' : 'rgba(255,255,255,0.32)';
+      } else {
+        ctx.fillStyle = dark ? 'rgba(20,22,25,0.22)' : 'rgba(122,126,132,0.16)';
+      }
+      ctx.fillRect(x, y, r, r);
+
+      bCtx.fillStyle = dark ? 'rgba(40,40,40,0.25)' : 'rgba(220,220,220,0.22)';
+      bCtx.fillRect(x, y, r, r);
+    }
+
+    // Theater-specific signature details
+    if (kind === 'dock') {
+      // Wet puddles (low roughness dark blobs) + tactical yellow lane stripes
+      for (let i = 0; i < 18; i++) {
+        const px = rand() * size;
+        const py = rand() * size;
+        const pr = 18 + rand() * 44;
+        const grad = rCtx.createRadialGradient(px, py, 2, px, py, pr);
+        grad.addColorStop(0, 'rgba(18,18,18,0.92)');
+        grad.addColorStop(1, 'rgba(90,90,90,0)');
+        rCtx.fillStyle = grad;
+        rCtx.beginPath();
+        rCtx.arc(px, py, pr, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+      ctx.fillStyle = 'rgba(218, 174, 48, 0.42)';
+      ctx.fillRect(10, 0, 8, size);
+      ctx.fillRect(size - 18, 0, 8, size);
+    } else if (kind === 'foundry') {
+      // Diamond plate ticks + subtle hazard trim
+      bCtx.fillStyle = '#c8c8c8';
+      for (let y = 8; y < size; y += 16) {
+        for (let x = 8; x < size; x += 16) {
+          bCtx.fillRect(x, y, 5, 2);
+        }
+      }
+      ctx.fillStyle = 'rgba(224, 118, 28, 0.28)';
+      for (let x = 0; x < size; x += 32) {
+        ctx.fillRect(x, 0, 14, 10);
+      }
+    } else if (kind === 'desert') {
+      // Wind-blown sand ripples
+      ctx.strokeStyle = 'rgba(235, 206, 152, 0.16)';
+      ctx.lineWidth = 4;
+      for (let y = 16; y < size; y += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(size * 0.3, y + 8, size * 0.7, y - 8, size, y);
+        ctx.stroke();
+      }
+    } else if (kind === 'urban') {
+      // Subtle road markings & cracks
+      ctx.fillStyle = 'rgba(210, 195, 130, 0.25)';
+      ctx.fillRect(size / 2 - 4, 24, 8, 96);
+      ctx.fillRect(size / 2 - 4, 280, 8, 96);
+    }
+
+    const set: GroundTextureSet = {
+      map: configureRepeat(new THREE.CanvasTexture(albedoCanvas), 14, 12, true),
+      roughnessMap: configureRepeat(new THREE.CanvasTexture(roughCanvas), 14, 12, false),
+      bumpMap: configureRepeat(new THREE.CanvasTexture(bumpCanvas), 14, 12, false),
+    };
+    this.groundCache.set(kind, set);
+    return set;
+  }
+
+  public getHazardBarrelTexture(): THREE.CanvasTexture {
+    const key = 'barrel_hazard';
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#b9261c';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Metallic ribs
+    ctx.fillStyle = '#8b1b13';
+    ctx.fillRect(0, 56, 256, 12);
+    ctx.fillRect(0, 188, 256, 12);
+
+    // Warning stripe band
+    ctx.fillStyle = '#f2b824';
+    ctx.fillRect(0, 102, 256, 52);
+    ctx.fillStyle = '#18191b';
+    for (let x = -64; x < 320; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 102);
+      ctx.lineTo(x + 16, 102);
+      ctx.lineTo(x + 36, 154);
+      ctx.lineTo(x + 20, 154);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getCrateTexture(accentHex = '#6c7458'): THREE.CanvasTexture {
+    const key = `crate_${accentHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Frame border & diagonal brace
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, 238, 238);
+
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(22, 22);
+    ctx.lineTo(234, 234);
+    ctx.moveTo(234, 22);
+    ctx.lineTo(22, 234);
+    ctx.stroke();
+
+    // Stencil mark
+    ctx.fillStyle = 'rgba(255, 225, 130, 0.72)';
+    ctx.fillRect(88, 114, 80, 28);
+    ctx.fillStyle = '#1d201a';
+    ctx.font = 'bold 16px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NATO-55', 128, 134);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getContainerTexture(colorHex: string): THREE.CanvasTexture {
+    const key = `container_${colorHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Vertical corrugation ribs
+    for (let x = 0; x < 256; x += 12) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x, 8, 4, 112);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fillRect(x + 4, 8, 3, 112);
+    }
+
+    // Steel top & bottom rails
+    ctx.fillStyle = 'rgba(12,14,18,0.5)';
+    ctx.fillRect(0, 0, 256, 10);
+    ctx.fillRect(0, 118, 256, 10);
+
+    // Stencil number
+    ctx.fillStyle = 'rgba(245,245,245,0.75)';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('USMC-04', 18, 36);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public dispose(): void {
+    for (const set of this.groundCache.values()) {
+      set.map.dispose();
+      set.roughnessMap.dispose();
+      set.bumpMap.dispose();
+    }
+    this.groundCache.clear();
+    for (const tex of this.propCache.values()) {
+      tex.dispose();
+    }
+    this.propCache.clear();
+  }
+}

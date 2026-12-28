@@ -1,0 +1,1163 @@
+import { DIFFICULTIES, GAME_TAGLINE, GAME_TITLE, type DifficultyId } from '../config/constants';
+import { OPERATION_ORDER, OPERATIONS, type OperationId } from '../config/operations';
+import { SUPPORT_ORDER, SUPPORTS } from '../config/supports';
+import { getUpgradedWeaponStats, WEAPON_ORDER, WEAPONS, type WeaponId } from '../config/weapons';
+import type { MenuNavEvent } from '../engine/input';
+import type { CompletionReport, GameEngine, GamePhase, HudSnapshot } from '../game/gameEngine';
+
+export type MenuScreen =
+  | 'main'
+  | 'operations'
+  | 'armory'
+  | 'settings'
+  | 'controls'
+  | 'pause'
+  | 'debrief'
+  | null;
+
+export class UiManager {
+  private root: HTMLElement;
+  private engine: GameEngine;
+
+  public currentScreen: MenuScreen = 'main';
+  private previousScreen: MenuScreen = 'main';
+  private selectedOpId: OperationId = 'dustbreak';
+  private focusIndex = 0;
+  private confirmReset = false;
+
+  // Persistent HUD nodes for high-FPS updates without DOM churn
+  private hudWrap!: HTMLElement;
+  private menuWrap!: HTMLElement;
+  private touchLayer!: HTMLElement;
+  private damageVignetteEl!: HTMLElement;
+  private hitmarkerEl!: HTMLElement;
+  private calloutsLayerEl!: HTMLElement;
+
+  // HUD quick refs
+  private elOpCode!: HTMLElement;
+  private elWaveTitle!: HTMLElement;
+  private elEnemies!: HTMLElement;
+  private elScore!: HTMLElement;
+  private elCombo!: HTMLElement;
+  private elTimer!: HTMLElement;
+  private elBossWrap!: HTMLElement;
+  private elBossName!: HTMLElement;
+  private elBossPhase!: HTMLElement;
+  private elBossFill!: HTMLElement;
+  private elRadio!: HTMLElement;
+  private elFps!: HTMLElement;
+  private elHpText!: HTMLElement;
+  private elHpFill!: HTMLElement;
+  private elArmorText!: HTMLElement;
+  private elArmorFill!: HTMLElement;
+  private elStamFill!: HTMLElement;
+  private elSupportChargeText!: HTMLElement;
+  private elSupportChargeFill!: HTMLElement;
+  private elSupportSlots: HTMLElement[] = [];
+  private elWeaponName!: HTMLElement;
+  private elSecondaryHint!: HTMLElement;
+  private elAmmoBig!: HTMLElement;
+  private elReloadGauge!: HTMLElement;
+  private elReloadSweet!: HTMLElement;
+  private elReloadCursor!: HTMLElement;
+  private elGrenades!: HTMLElement;
+  private elCreditsHud!: HTMLElement;
+  private radarCanvas!: HTMLCanvasElement;
+  private radarCtx!: CanvasRenderingContext2D;
+
+  constructor(root: HTMLElement, engine: GameEngine) {
+    this.root = root;
+    this.engine = engine;
+    this.buildBaseDom();
+    this.applyDisplayFlags();
+    this.bindTouchSticks();
+    this.renderMenu();
+  }
+
+  public applyDisplayFlags(): void {
+    const s = this.engine.save.settings;
+    this.root.classList.toggle('tv-safe-zone', s.tvSafeZone);
+    this.root.classList.toggle('large-hud', s.largeHud);
+  }
+
+  public toggleFullscreen(): void {
+    try {
+      if (!document.fullscreenElement) {
+        void document.documentElement.requestFullscreen?.();
+      } else {
+        void document.exitFullscreen?.();
+      }
+    } catch {
+      // ignore fullscreen restrictions
+    }
+  }
+
+  public exitToRoot(): void {
+    window.location.href = '/';
+  }
+
+  private buildBaseDom(): void {
+    this.root.innerHTML = `
+      <div class="damage-vignette" id="damage-vignette"></div>
+      <div class="hitmarker" id="hitmarker"></div>
+      <div class="callouts-layer" id="callouts-layer"></div>
+
+      <div class="hud-frame" id="hud-wrap" style="display:none;">
+        <div class="hud-top">
+          <div class="hud-panel">
+            <div class="hud-mission-code" id="hud-op-code">OP-01: DUSTBREAK</div>
+            <div class="hud-wave-title" id="hud-wave-title">WAVE 1</div>
+            <div class="hud-meta-row">
+              <span>HOSTILES <strong id="hud-enemies">0</strong></span>
+              <span>SCORE <strong id="hud-score">0</strong> <span class="combo-pill" id="hud-combo"></span></span>
+              <span>TIME <strong id="hud-timer">00:00</strong></span>
+            </div>
+          </div>
+
+          <div class="hud-center-top">
+            <div class="boss-bar-wrap" id="hud-boss-wrap" style="display:none;">
+              <div class="boss-bar-header">
+                <span id="hud-boss-name">BOSS</span>
+                <span id="hud-boss-phase">PHASE 1</span>
+              </div>
+              <div class="boss-bar-track"><div class="boss-bar-fill" id="hud-boss-fill" style="width:100%"></div></div>
+            </div>
+            <div class="radio-banner" id="hud-radio" style="display:none;"></div>
+          </div>
+
+          <div class="hud-top-right">
+            <div class="hud-quick-btns ui-interactive">
+              <span class="fps-badge" id="hud-fps" style="display:none;">60 FPS</span>
+              <button class="hud-icon-btn" id="hud-btn-fs" title="Fullscreen (F11)">FULL</button>
+              <button class="hud-icon-btn" id="hud-btn-pause" title="Pause (Esc)">PAUSE</button>
+            </div>
+            <div class="radar-shell">
+              <canvas class="radar-canvas" id="radar-canvas" width="160" height="130"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="hud-panel vitals-panel">
+            <div class="bar-row">
+              <div class="bar-label"><span>HEALTH</span><span id="hud-hp-text">100/100</span></div>
+              <div class="bar-track"><div class="bar-fill hp" id="hud-hp-fill" style="width:100%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label"><span>ARMOR</span><span id="hud-armor-text">50/50</span></div>
+              <div class="bar-track"><div class="bar-fill armor" id="hud-armor-fill" style="width:100%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label"><span>DASH STAMINA</span><span>SHIFT / LT</span></div>
+              <div class="bar-track"><div class="bar-fill stamina" id="hud-stam-fill" style="width:100%"></div></div>
+            </div>
+          </div>
+
+          <div class="support-bar ui-interactive">
+            <div class="support-charge-row">
+              <span>FIRE SUPPORT [F]</span>
+              <div class="support-charge-track"><div class="support-charge-fill" id="hud-sup-fill" style="width:55%"></div></div>
+              <span id="hud-sup-text">55%</span>
+            </div>
+            <div class="support-slots" id="hud-sup-slots">
+              ${SUPPORT_ORDER.map(
+                (id, idx) =>
+                  `<button class="support-slot" data-sup-slot="${idx}"><span class="slot-key">[${idx + 1}]</span>${SUPPORTS[id].shortName}</button>`
+              ).join('')}
+            </div>
+          </div>
+
+          <div class="hud-panel weapon-panel ui-interactive">
+            <div class="weapon-header">
+              <span class="weapon-name" id="hud-weapon-name">M41A RECON CARBINE</span>
+              <span class="weapon-swap-hint" id="hud-swap-btn">[Q] SWAP: M870</span>
+            </div>
+            <div class="ammo-big" id="hud-ammo-big">32 <span>/ 32</span></div>
+            <div class="reload-gauge" id="hud-reload-gauge" style="display:none;">
+              <div class="reload-sweet" id="hud-reload-sweet"></div>
+              <div class="reload-cursor" id="hud-reload-cursor"></div>
+            </div>
+            <div class="ordnance-row">
+              <span id="hud-grenades">FRAG [G]: 3/4</span>
+              <span id="hud-credits">REQ: +0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="touch-layer" id="touch-layer">
+        <div class="stick-zone left" id="stick-left"><div class="stick-knob" id="knob-left"></div></div>
+        <div class="stick-zone right" id="stick-right"><div class="stick-knob" id="knob-right"></div></div>
+        <div class="touch-actions">
+          <div class="touch-action-row">
+            <button class="touch-btn" data-touch="swap">SWAP</button>
+            <button class="touch-btn" data-touch="reload">RLD</button>
+          </div>
+          <div class="touch-action-row">
+            <button class="touch-btn" data-touch="grenade">FRAG</button>
+            <button class="touch-btn accent" data-touch="support">CALL</button>
+            <button class="touch-btn accent" data-touch="dash">DASH</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="menu-wrap"></div>
+    `;
+
+    this.hudWrap = this.root.querySelector('#hud-wrap')!;
+    this.menuWrap = this.root.querySelector('#menu-wrap')!;
+    this.touchLayer = this.root.querySelector('#touch-layer')!;
+    this.damageVignetteEl = this.root.querySelector('#damage-vignette')!;
+    this.hitmarkerEl = this.root.querySelector('#hitmarker')!;
+    this.calloutsLayerEl = this.root.querySelector('#callouts-layer')!;
+
+    this.elOpCode = this.root.querySelector('#hud-op-code')!;
+    this.elWaveTitle = this.root.querySelector('#hud-wave-title')!;
+    this.elEnemies = this.root.querySelector('#hud-enemies')!;
+    this.elScore = this.root.querySelector('#hud-score')!;
+    this.elCombo = this.root.querySelector('#hud-combo')!;
+    this.elTimer = this.root.querySelector('#hud-timer')!;
+    this.elBossWrap = this.root.querySelector('#hud-boss-wrap')!;
+    this.elBossName = this.root.querySelector('#hud-boss-name')!;
+    this.elBossPhase = this.root.querySelector('#hud-boss-phase')!;
+    this.elBossFill = this.root.querySelector('#hud-boss-fill')!;
+    this.elRadio = this.root.querySelector('#hud-radio')!;
+    this.elFps = this.root.querySelector('#hud-fps')!;
+    this.elHpText = this.root.querySelector('#hud-hp-text')!;
+    this.elHpFill = this.root.querySelector('#hud-hp-fill')!;
+    this.elArmorText = this.root.querySelector('#hud-armor-text')!;
+    this.elArmorFill = this.root.querySelector('#hud-armor-fill')!;
+    this.elStamFill = this.root.querySelector('#hud-stam-fill')!;
+    this.elSupportChargeText = this.root.querySelector('#hud-sup-text')!;
+    this.elSupportChargeFill = this.root.querySelector('#hud-sup-fill')!;
+    this.elSupportSlots = Array.from(this.root.querySelectorAll('[data-sup-slot]'));
+    this.elWeaponName = this.root.querySelector('#hud-weapon-name')!;
+    this.elSecondaryHint = this.root.querySelector('#hud-swap-btn')!;
+    this.elAmmoBig = this.root.querySelector('#hud-ammo-big')!;
+    this.elReloadGauge = this.root.querySelector('#hud-reload-gauge')!;
+    this.elReloadSweet = this.root.querySelector('#hud-reload-sweet')!;
+    this.elReloadCursor = this.root.querySelector('#hud-reload-cursor')!;
+    this.elGrenades = this.root.querySelector('#hud-grenades')!;
+    this.elCreditsHud = this.root.querySelector('#hud-credits')!;
+    this.radarCanvas = this.root.querySelector('#radar-canvas')!;
+    this.radarCtx = this.radarCanvas.getContext('2d')!;
+
+    // Bind HUD buttons
+    this.root.querySelector('#hud-btn-fs')!.addEventListener('click', () => this.toggleFullscreen());
+    this.root.querySelector('#hud-btn-pause')!.addEventListener('click', () => this.engine.togglePause(true));
+    this.elSecondaryHint.addEventListener('click', () => this.engine.input.triggerTouchAction('swap'));
+    this.elSupportSlots.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        this.engine.input.selectSupportSlot(idx);
+        this.engine.input.triggerTouchAction('support');
+      });
+    });
+
+    // Touch action buttons
+    this.root.querySelectorAll('[data-touch]').forEach((el) => {
+      const action = (el as HTMLElement).dataset.touch as
+        | 'dash'
+        | 'reload'
+        | 'grenade'
+        | 'support'
+        | 'swap';
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.engine.audio.unlock();
+        this.engine.input.triggerTouchAction(action);
+      });
+    });
+  }
+
+  private bindTouchSticks(): void {
+    const bindStick = (
+      zoneId: string,
+      knobId: string,
+      onChange: (x: number, y: number, active: boolean) => void
+    ) => {
+      const zone = this.root.querySelector(zoneId) as HTMLElement;
+      const knob = this.root.querySelector(knobId) as HTMLElement;
+      let pointerId: number | null = null;
+
+      const updateFromEvent = (e: PointerEvent) => {
+        const rect = zone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.38;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > maxR) {
+          dx = (dx / d) * maxR;
+          dy = (dy / d) * maxR;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        onChange(dx / maxR, dy / maxR, true);
+      };
+
+      zone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.engine.audio.unlock();
+        this.engine.input.setMode('touch');
+        pointerId = e.pointerId;
+        zone.setPointerCapture(e.pointerId);
+        updateFromEvent(e);
+      });
+      zone.addEventListener('pointermove', (e) => {
+        if (pointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateFromEvent(e);
+      });
+      const end = (e: PointerEvent) => {
+        if (pointerId !== e.pointerId) return;
+        pointerId = null;
+        knob.style.transform = 'translate(0px, 0px)';
+        onChange(0, 0, false);
+      };
+      zone.addEventListener('pointerup', end);
+      zone.addEventListener('pointercancel', end);
+    };
+
+    bindStick('#stick-left', '#knob-left', (x, y) => {
+      this.engine.input.touchMoveX = x;
+      this.engine.input.touchMoveY = y;
+    });
+    bindStick('#stick-right', '#knob-right', (x, y, active) => {
+      this.engine.input.touchAimX = x;
+      this.engine.input.touchAimY = y;
+      this.engine.input.touchAimActive = active;
+    });
+  }
+
+  public onPhaseChange(phase: GamePhase): void {
+    if (phase === 'playing') {
+      this.currentScreen = null;
+      this.hudWrap.style.display = 'flex';
+      this.menuWrap.innerHTML = '';
+      this.updateTouchVisibility();
+    } else if (phase === 'paused') {
+      this.hudWrap.style.display = 'flex';
+      this.touchLayer.classList.remove('visible');
+      this.openScreen('pause');
+    } else if (phase === 'victory' || phase === 'gameover') {
+      this.hudWrap.style.display = 'none';
+      this.touchLayer.classList.remove('visible');
+      this.openScreen('debrief');
+    } else if (phase === 'menu') {
+      this.hudWrap.style.display = 'none';
+      this.touchLayer.classList.remove('visible');
+      this.openScreen('main');
+    }
+  }
+
+  private updateTouchVisibility(): void {
+    const showTouch =
+      this.engine.phase === 'playing' &&
+      (this.engine.input.mode === 'touch' ||
+        window.matchMedia?.('(pointer: coarse)').matches);
+    this.touchLayer.classList.toggle('visible', showTouch);
+  }
+
+  public openScreen(screen: MenuScreen): void {
+    if (screen === 'settings' || screen === 'controls') {
+      if (this.currentScreen === 'main' || this.currentScreen === 'pause') {
+        this.previousScreen = this.currentScreen;
+      }
+    }
+    this.currentScreen = screen;
+    this.focusIndex = 0;
+    this.confirmReset = false;
+    this.renderMenu();
+  }
+
+  public handleMenuNav(ev: MenuNavEvent): void {
+    if (!this.currentScreen) return;
+    const focusables = Array.from(
+      this.menuWrap.querySelectorAll<HTMLElement>('.menu-focusable:not(:disabled)')
+    );
+    if (focusables.length === 0) return;
+
+    if (ev.down || ev.right) {
+      this.focusIndex = (this.focusIndex + 1) % focusables.length;
+      this.engine.audio.playUiClick(false);
+    } else if (ev.up || ev.left) {
+      this.focusIndex = (this.focusIndex - 1 + focusables.length) % focusables.length;
+      this.engine.audio.playUiClick(false);
+    }
+
+    focusables.forEach((el, idx) => el.classList.toggle('focused', idx === this.focusIndex));
+    focusables[this.focusIndex]?.scrollIntoView({ block: 'nearest' });
+
+    if (ev.confirm) {
+      focusables[this.focusIndex]?.click();
+    } else if (ev.back) {
+      if (this.currentScreen === 'pause') {
+        this.engine.togglePause(false);
+      } else if (this.currentScreen === 'settings' || this.currentScreen === 'controls') {
+        this.openScreen(this.previousScreen);
+      } else if (this.currentScreen !== 'main') {
+        this.openScreen('main');
+      }
+    }
+  }
+
+  public renderMenu(): void {
+    if (!this.currentScreen) {
+      this.menuWrap.innerHTML = '';
+      return;
+    }
+
+    if (this.currentScreen === 'main') this.renderMainMenu();
+    else if (this.currentScreen === 'operations') this.renderOperationsMenu();
+    else if (this.currentScreen === 'armory') this.renderArmoryMenu();
+    else if (this.currentScreen === 'settings') this.renderSettingsMenu();
+    else if (this.currentScreen === 'controls') this.renderControlsMenu();
+    else if (this.currentScreen === 'pause') this.renderPauseMenu();
+    else if (this.currentScreen === 'debrief') this.renderDebriefMenu();
+
+    // Mark first focusable for immediate controller/TV clarity
+    const focusables = this.menuWrap.querySelectorAll<HTMLElement>('.menu-focusable:not(:disabled)');
+    if (focusables.length > 0) {
+      this.focusIndex = Math.min(this.focusIndex, focusables.length - 1);
+      focusables[this.focusIndex]?.classList.add('focused');
+    }
+  }
+
+  private renderMainMenu(): void {
+    const p = this.engine.save.profile;
+    const op = OPERATIONS[this.selectedOpId];
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card compact">
+          <div class="brand-kicker">TASKFORCE SPEARHEAD // COMMAND LINK</div>
+          <h1 class="brand-title">${GAME_TITLE}</h1>
+          <div class="brand-sub">${GAME_TAGLINE}</div>
+
+          <div class="status-pills">
+            <span class="status-pill">RENDER: ${this.engine.backend.toUpperCase()}</span>
+            <span class="status-pill">PHYSICS: RAPIER3D SIMD</span>
+            <span class="status-pill">REQ: ${p.credits} CR</span>
+            <span class="status-pill">KILLS: ${p.totalKills}</span>
+          </div>
+
+          <div class="menu-stack">
+            <button class="btn primary menu-focusable" data-action="deploy">
+              DEPLOY: ${op.code} ${op.title} (${DIFFICULTIES[this.engine.save.settings.difficulty].name})
+            </button>
+            <div class="menu-grid">
+              <button class="btn menu-focusable" data-action="operations">OPERATIONS (6)</button>
+              <button class="btn menu-focusable" data-action="armory">ARMORY (${p.credits} CR)</button>
+              <button class="btn menu-focusable" data-action="controls">CONTROLS & INTEL</button>
+              <button class="btn menu-focusable" data-action="settings">SETTINGS</button>
+              <button class="btn menu-focusable" data-action="fullscreen">FULLSCREEN</button>
+              <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO "/"</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="deploy"]')!.addEventListener('click', () => {
+      this.engine.audio.unlock();
+      this.engine.audio.playUiClick(true);
+      this.engine.startOperation(this.selectedOpId);
+    });
+    this.menuWrap.querySelector('[data-action="operations"]')!.addEventListener('click', () => {
+      this.engine.audio.unlock();
+      this.engine.audio.playUiClick(false);
+      this.openScreen('operations');
+    });
+    this.menuWrap.querySelector('[data-action="armory"]')!.addEventListener('click', () => {
+      this.engine.audio.unlock();
+      this.engine.audio.playUiClick(false);
+      this.openScreen('armory');
+    });
+    this.menuWrap.querySelector('[data-action="controls"]')!.addEventListener('click', () => {
+      this.engine.audio.unlock();
+      this.engine.audio.playUiClick(false);
+      this.openScreen('controls');
+    });
+    this.menuWrap.querySelector('[data-action="settings"]')!.addEventListener('click', () => {
+      this.engine.audio.unlock();
+      this.engine.audio.playUiClick(false);
+      this.openScreen('settings');
+    });
+    this.menuWrap.querySelector('[data-action="fullscreen"]')!.addEventListener('click', () => {
+      this.toggleFullscreen();
+    });
+    this.menuWrap.querySelector('[data-action="exit-root"]')!.addEventListener('click', () => {
+      this.exitToRoot();
+    });
+  }
+
+  private renderOperationsMenu(): void {
+    const curDiff = this.engine.save.settings.difficulty;
+    const records = this.engine.save.profile.records;
+
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card">
+          <div class="section-header">
+            <h2 class="section-title">SELECT OPERATION & DIFFICULTY</h2>
+            <button class="btn small menu-focusable" data-action="back">BACK</button>
+          </div>
+
+          <div class="diff-row">
+            ${(Object.keys(DIFFICULTIES) as DifficultyId[])
+              .map(
+                (dId) => `
+              <button class="btn small diff-btn menu-focusable ${curDiff === dId ? 'active' : ''}" data-diff="${dId}">
+                ${DIFFICULTIES[dId].name}
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+
+          <div class="ops-grid">
+            ${OPERATION_ORDER.map((opId) => {
+              const op = OPERATIONS[opId];
+              const rec = records[opId];
+              return `
+                <button class="op-card menu-focusable ${this.selectedOpId === opId ? 'selected' : ''}" data-op="${opId}">
+                  <div class="op-top">
+                    <span>${op.code}</span>
+                    <span>${rec?.completed ? `CLEARED • RANK ${rec.rank}` : op.isEndless ? `BEST WAVE ${rec?.bestWave ?? 0}` : 'ACTIVE'}</span>
+                  </div>
+                  <div class="op-name">${op.title}</div>
+                  <div class="op-theater">${op.theater}</div>
+                  <div class="op-brief">${op.briefing}</div>
+                  <div class="op-stats">
+                    <span>HIGH: ${rec?.bestScore ?? 0}</span>
+                    <span>${op.isEndless ? 'ENDLESS SURVIVAL' : `${op.waves.length} WAVES + BOSS`}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="menu-grid">
+            <button class="btn primary menu-focusable" data-action="launch">
+              DEPLOY TO ${OPERATIONS[this.selectedOpId].title}
+            </button>
+            <button class="btn menu-focusable" data-action="armory">CONFIGURE ARMORY</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="back"]')!.addEventListener('click', () => this.openScreen('main'));
+    this.menuWrap.querySelector('[data-action="armory"]')!.addEventListener('click', () => this.openScreen('armory'));
+    this.menuWrap.querySelector('[data-action="launch"]')!.addEventListener('click', () => {
+      this.engine.audio.playUiClick(true);
+      this.engine.startOperation(this.selectedOpId);
+    });
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = btn.dataset.diff as DifficultyId;
+        this.engine.applySettings({ ...this.engine.save.settings, difficulty: d });
+        this.engine.audio.playUiClick(false);
+        this.renderMenu();
+      });
+    });
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-op]').forEach((card) => {
+      card.addEventListener('click', () => {
+        this.selectedOpId = card.dataset.op as OperationId;
+        this.engine.audio.playUiClick(false);
+        this.renderMenu();
+      });
+    });
+  }
+
+  private renderArmoryMenu(): void {
+    const p = this.engine.save.profile;
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card">
+          <div class="section-header">
+            <h2 class="section-title">TACTICAL ARMORY — ${p.credits} REQ CREDITS</h2>
+            <button class="btn small menu-focusable" data-action="back">BACK</button>
+          </div>
+          <div class="brand-sub" style="margin-bottom:12px;">
+            Equipped Loadout: <strong>SLOT 1: ${WEAPONS[p.equippedWeapons[0]].shortName}</strong> &nbsp;|&nbsp;
+            <strong>SLOT 2: ${WEAPONS[p.equippedWeapons[1]].shortName}</strong> (Swap live with Q / Wheel / LB)
+          </div>
+
+          <div class="armory-grid">
+            ${WEAPON_ORDER.map((id) => {
+              const base = WEAPONS[id];
+              const unlocked = p.unlockedWeapons.includes(id);
+              const lvl = p.weaponLevels[id] ?? 0;
+              const stats = getUpgradedWeaponStats(id, lvl);
+              const slot1 = p.equippedWeapons[0] === id;
+              const slot2 = p.equippedWeapons[1] === id;
+              const nextCost = lvl < 3 ? base.upgradeCosts[lvl] : null;
+
+              return `
+                <div class="weapon-card ${slot1 || slot2 ? 'equipped' : ''}">
+                  <div class="op-top">
+                    <span>${base.role}</span>
+                    <span>${unlocked ? `MK-${lvl + 1}` : 'LOCKED'}</span>
+                  </div>
+                  <div class="op-name">${base.name}</div>
+                  <div class="op-brief">${base.description}</div>
+                  <div class="stat-mini">
+                    <span>DMG: <strong>${stats.damage}${stats.pellets > 1 ? `×${stats.pellets}` : ''}</strong></span>
+                    <span>RPM: <strong>${Math.round(stats.fireRate * 60)}</strong></span>
+                    <span>MAG: <strong>${stats.magSize}</strong></span>
+                    <span>PEN: <strong>${Math.round(stats.armorPen * 100)}%</strong></span>
+                  </div>
+                  <div class="weapon-actions">
+                    ${
+                      !unlocked
+                        ? `<button class="btn small primary menu-focusable" data-unlock="${id}" ${p.credits < base.unlockCost ? 'disabled' : ''}>UNLOCK (${base.unlockCost} CR)</button>`
+                        : `
+                          <button class="btn small menu-focusable ${slot1 ? 'primary' : ''}" data-equip1="${id}">${slot1 ? 'SLOT 1 ✓' : 'EQUIP 1'}</button>
+                          <button class="btn small menu-focusable ${slot2 ? 'primary' : ''}" data-equip2="${id}">${slot2 ? 'SLOT 2 ✓' : 'EQUIP 2'}</button>
+                          ${
+                            nextCost !== null
+                              ? `<button class="btn small menu-focusable" data-upgrade="${id}" ${p.credits < nextCost ? 'disabled' : ''}>UPGRADE (${nextCost})</button>`
+                              : `<span class="status-pill">MAX TIER</span>`
+                          }
+                        `
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <button class="btn primary menu-focusable" data-action="deploy">DEPLOY WITH LOADOUT</button>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="back"]')!.addEventListener('click', () => this.openScreen('main'));
+    this.menuWrap.querySelector('[data-action="deploy"]')!.addEventListener('click', () => {
+      this.engine.audio.playUiClick(true);
+      this.engine.startOperation(this.selectedOpId);
+    });
+
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-unlock]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.unlock as WeaponId;
+        const cost = WEAPONS[id].unlockCost;
+        if (p.credits >= cost && !p.unlockedWeapons.includes(id)) {
+          p.credits -= cost;
+          p.unlockedWeapons.push(id);
+          this.engine.save.saveProfile();
+          this.engine.audio.playReloadClick(true);
+          this.renderMenu();
+        }
+      });
+    });
+
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.upgrade as WeaponId;
+        const lvl = p.weaponLevels[id] ?? 0;
+        const cost = WEAPONS[id].upgradeCosts[lvl];
+        if (lvl < 3 && p.credits >= cost) {
+          p.credits -= cost;
+          p.weaponLevels[id] = lvl + 1;
+          this.engine.save.saveProfile();
+          this.engine.audio.playReloadClick(true);
+          this.renderMenu();
+        }
+      });
+    });
+
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-equip1]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.equip1 as WeaponId;
+        if (p.equippedWeapons[1] === id) {
+          p.equippedWeapons[1] = p.equippedWeapons[0];
+        }
+        p.equippedWeapons[0] = id;
+        this.engine.save.saveProfile();
+        this.engine.audio.playUiClick(true);
+        this.renderMenu();
+      });
+    });
+
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-equip2]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.equip2 as WeaponId;
+        if (p.equippedWeapons[0] === id) {
+          p.equippedWeapons[0] = p.equippedWeapons[1];
+        }
+        p.equippedWeapons[1] = id;
+        this.engine.save.saveProfile();
+        this.engine.audio.playUiClick(true);
+        this.renderMenu();
+      });
+    });
+  }
+
+  private renderSettingsMenu(): void {
+    const s = this.engine.save.settings;
+    const kbUsed = (this.engine.save.getStorageUsageBytes() / 1024).toFixed(1);
+
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card compact">
+          <div class="section-header">
+            <h2 class="section-title">SETTINGS</h2>
+            <button class="btn small menu-focusable" data-action="back">BACK</button>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <label>MASTER VOLUME (${Math.round(s.masterVolume * 100)}%)</label>
+              <input type="range" min="0" max="100" value="${Math.round(s.masterVolume * 100)}" id="set-master" />
+            </div>
+            <div class="setting-row">
+              <label>SFX VOLUME (${Math.round(s.sfxVolume * 100)}%)</label>
+              <input type="range" min="0" max="100" value="${Math.round(s.sfxVolume * 100)}" id="set-sfx" />
+            </div>
+            <div class="setting-row">
+              <label>MUSIC VOLUME (${Math.round(s.musicVolume * 100)}%)</label>
+              <input type="range" min="0" max="100" value="${Math.round(s.musicVolume * 100)}" id="set-music" />
+            </div>
+            <div class="setting-row">
+              <label>MUTE ALL AUDIO</label>
+              <button class="btn small menu-focusable" data-toggle="muted">${s.muted ? 'MUTED' : 'ACTIVE'}</button>
+            </div>
+            <div class="setting-row">
+              <label>GRAPHICS QUALITY</label>
+              <button class="btn small menu-focusable" data-action="cycle-gfx">${s.graphicsQuality.toUpperCase()}</button>
+            </div>
+            <div class="setting-row">
+              <label>SCREEN SHAKE (${Math.round(s.screenShake * 100)}%)</label>
+              <input type="range" min="0" max="100" value="${Math.round(s.screenShake * 100)}" id="set-shake" />
+            </div>
+            <div class="setting-row">
+              <label>AUTO-FIRE ON STICK (TOUCH/PAD)</label>
+              <button class="btn small menu-focusable" data-toggle="autoFireOnStick">${s.autoFireOnStick ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="setting-row">
+              <label>CONTROLLER RUMBLE</label>
+              <button class="btn small menu-focusable" data-toggle="vibration">${s.vibration ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="setting-row">
+              <label>TV OVERSCAN SAFE-ZONE</label>
+              <button class="btn small menu-focusable" data-toggle="tvSafeZone">${s.tvSafeZone ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="setting-row">
+              <label>LARGE 10-FOOT TV HUD</label>
+              <button class="btn small menu-focusable" data-toggle="largeHud">${s.largeHud ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="setting-row">
+              <label>SHOW FPS / BACKEND</label>
+              <button class="btn small menu-focusable" data-toggle="showFps">${s.showFps ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+
+          <div class="menu-grid">
+            <button class="btn small menu-focusable" data-action="fullscreen">TOGGLE FULLSCREEN</button>
+            <button class="btn small danger menu-focusable" data-action="reset">
+              ${this.confirmReset ? 'CLICK AGAIN TO CONFIRM RESET' : `RESET SAVE (${kbUsed} kB / 500 kB)`}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="back"]')!.addEventListener('click', () => {
+      this.openScreen(this.previousScreen);
+    });
+    this.menuWrap.querySelector('[data-action="fullscreen"]')!.addEventListener('click', () => this.toggleFullscreen());
+
+    const bindRange = (id: string, key: 'masterVolume' | 'sfxVolume' | 'musicVolume' | 'screenShake') => {
+      const input = this.menuWrap.querySelector(id) as HTMLInputElement;
+      input.addEventListener('input', () => {
+        this.engine.applySettings({ ...this.engine.save.settings, [key]: Number(input.value) / 100 });
+        const lbl = input.parentElement?.querySelector('label');
+        if (lbl) lbl.textContent = lbl.textContent!.replace(/\(\d+%\)/, `(${input.value}%)`);
+      });
+    };
+    bindRange('#set-master', 'masterVolume');
+    bindRange('#set-sfx', 'sfxVolume');
+    bindRange('#set-music', 'musicVolume');
+    bindRange('#set-shake', 'screenShake');
+
+    this.menuWrap.querySelectorAll<HTMLElement>('[data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.toggle as
+          | 'muted'
+          | 'autoFireOnStick'
+          | 'vibration'
+          | 'tvSafeZone'
+          | 'largeHud'
+          | 'showFps';
+        this.engine.applySettings({
+          ...this.engine.save.settings,
+          [key]: !this.engine.save.settings[key],
+        });
+        this.applyDisplayFlags();
+        this.engine.audio.playUiClick(false);
+        this.renderMenu();
+      });
+    });
+
+    this.menuWrap.querySelector('[data-action="cycle-gfx"]')!.addEventListener('click', () => {
+      const order: Array<'low' | 'medium' | 'high'> = ['low', 'medium', 'high'];
+      const idx = (order.indexOf(this.engine.save.settings.graphicsQuality) + 1) % order.length;
+      this.engine.applySettings({ ...this.engine.save.settings, graphicsQuality: order[idx] });
+      this.engine.audio.playUiClick(false);
+      this.renderMenu();
+    });
+
+    this.menuWrap.querySelector('[data-action="reset"]')!.addEventListener('click', () => {
+      if (!this.confirmReset) {
+        this.confirmReset = true;
+        this.renderMenu();
+      } else {
+        this.engine.save.resetProfile();
+        this.confirmReset = false;
+        this.engine.audio.playUiClick(true);
+        this.renderMenu();
+      }
+    });
+  }
+
+  private renderControlsMenu(): void {
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card">
+          <div class="section-header">
+            <h2 class="section-title">CONTROLS & TACTICAL BRIEFING</h2>
+            <button class="btn small menu-focusable" data-action="back">BACK</button>
+          </div>
+
+          <div class="controls-cols">
+            <div class="ctrl-box">
+              <h4>KEYBOARD & MOUSE</h4>
+              <div class="ctrl-row"><span>Move</span><strong>WASD / Arrows</strong></div>
+              <div class="ctrl-row"><span>Aim & Fire</span><strong>Mouse + LMB</strong></div>
+              <div class="ctrl-row"><span>Combat Dash</span><strong>Shift / RMB</strong></div>
+              <div class="ctrl-row"><span>Active Reload</span><strong>R (tap sweet spot!)</strong></div>
+              <div class="ctrl-row"><span>Frag Grenade</span><strong>G / E</strong></div>
+              <div class="ctrl-row"><span>Call Fire Support</span><strong>F (1-4 select)</strong></div>
+              <div class="ctrl-row"><span>Swap Weapon</span><strong>Q / Scroll</strong></div>
+              <div class="ctrl-row"><span>Pause / Fullscreen</span><strong>Esc / F11</strong></div>
+            </div>
+
+            <div class="ctrl-box">
+              <h4>GAMEPAD / CONTROLLER</h4>
+              <div class="ctrl-row"><span>Move / Aim</span><strong>L-Stick / R-Stick</strong></div>
+              <div class="ctrl-row"><span>Fire</span><strong>RT or R-Stick Outer</strong></div>
+              <div class="ctrl-row"><span>Combat Dash</span><strong>LT / A (Cross)</strong></div>
+              <div class="ctrl-row"><span>Active Reload</span><strong>X (Square)</strong></div>
+              <div class="ctrl-row"><span>Frag Grenade</span><strong>RB / R1</strong></div>
+              <div class="ctrl-row"><span>Call Fire Support</span><strong>Y (Triangle)</strong></div>
+              <div class="ctrl-row"><span>Select Support</span><strong>D-Pad</strong></div>
+              <div class="ctrl-row"><span>Swap / Pause</span><strong>LB / Start</strong></div>
+            </div>
+
+            <div class="ctrl-box">
+              <h4>FIELD TACTICS</h4>
+              <div class="ctrl-row"><span>Active Reload</span><strong>+35% DMG Overdrive</strong></div>
+              <div class="ctrl-row"><span>Red Fuel Barrels</span><strong>Chain Explosions</strong></div>
+              <div class="ctrl-row"><span>Shield Heavies</span><strong>Flank or Blast</strong></div>
+              <div class="ctrl-row"><span>Sniper Lasers</span><strong>Dash Sideways</strong></div>
+              <div class="ctrl-row"><span>Mobile Touch</span><strong>Dual Virtual Sticks</strong></div>
+              <div class="ctrl-row"><span>TV Mode</span><strong>Settings → Safe-Zone</strong></div>
+            </div>
+          </div>
+
+          <button class="btn primary menu-focusable" data-action="back2">UNDERSTOOD</button>
+        </div>
+      </div>
+    `;
+
+    const back = () => this.openScreen(this.previousScreen);
+    this.menuWrap.querySelector('[data-action="back"]')!.addEventListener('click', back);
+    this.menuWrap.querySelector('[data-action="back2"]')!.addEventListener('click', back);
+  }
+
+  private renderPauseMenu(): void {
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card compact">
+          <div class="brand-kicker">MISSION PAUSED</div>
+          <h2 class="section-title" style="margin:6px 0 14px;">${this.engine.currentOp.code}: ${this.engine.currentOp.title}</h2>
+
+          <div class="menu-stack">
+            <button class="btn primary menu-focusable" data-action="resume">RESUME MISSION</button>
+            <button class="btn menu-focusable" data-action="restart">RESTART OPERATION</button>
+            <div class="menu-grid">
+              <button class="btn menu-focusable" data-action="settings">SETTINGS</button>
+              <button class="btn menu-focusable" data-action="controls">CONTROLS</button>
+              <button class="btn menu-focusable" data-action="fullscreen">FULLSCREEN</button>
+              <button class="btn menu-focusable" data-action="hq">ABORT TO HQ</button>
+            </div>
+            <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO SITE ROOT "/"</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="resume"]')!.addEventListener('click', () => this.engine.togglePause(false));
+    this.menuWrap.querySelector('[data-action="restart"]')!.addEventListener('click', () => {
+      this.engine.startOperation(this.engine.currentOpId);
+    });
+    this.menuWrap.querySelector('[data-action="settings"]')!.addEventListener('click', () => this.openScreen('settings'));
+    this.menuWrap.querySelector('[data-action="controls"]')!.addEventListener('click', () => this.openScreen('controls'));
+    this.menuWrap.querySelector('[data-action="fullscreen"]')!.addEventListener('click', () => this.toggleFullscreen());
+    this.menuWrap.querySelector('[data-action="hq"]')!.addEventListener('click', () => this.engine.returnToMenu());
+    this.menuWrap.querySelector('[data-action="exit-root"]')!.addEventListener('click', () => this.exitToRoot());
+  }
+
+  private renderDebriefMenu(): void {
+    const r: CompletionReport | null = this.engine.lastCompletionReport;
+    const isWin = r?.outcome === 'victory';
+    const opIdx = OPERATION_ORDER.indexOf(this.engine.currentOpId);
+    const nextOpId = isWin && opIdx >= 0 && opIdx < OPERATION_ORDER.length - 1 ? OPERATION_ORDER[opIdx + 1] : null;
+
+    this.menuWrap.innerHTML = `
+      <div class="menu-backdrop ui-interactive">
+        <div class="menu-card compact">
+          <div class="brand-kicker" style="color:${isWin ? 'var(--accent-green)' : 'var(--accent-red)'};">
+            ${isWin ? 'OPERATION ACCOMPLISHED' : 'OPERATOR KIA — MISSION FAILED'}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <h2 class="section-title" style="margin:4px 0;">${this.engine.currentOp.code}: ${this.engine.currentOp.title}</h2>
+              <div class="brand-sub" style="margin:0;">${DIFFICULTIES[this.engine.difficulty].name} DIFFICULTY</div>
+            </div>
+            <div class="debrief-rank">${r?.rank ?? 'C'}</div>
+          </div>
+
+          <div class="debrief-grid">
+            <div class="debrief-stat"><span>SCORE</span><strong>${r?.score ?? 0}</strong></div>
+            <div class="debrief-stat"><span>HOSTILES KIA</span><strong>${r?.kills ?? 0}</strong></div>
+            <div class="debrief-stat"><span>WAVE REACHED</span><strong>${r?.waveReached ?? 1}</strong></div>
+            <div class="debrief-stat"><span>ACCURACY</span><strong>${Math.round((r?.accuracy ?? 0) * 100)}%</strong></div>
+            <div class="debrief-stat"><span>TIME</span><strong>${formatTime(r?.timeElapsed ?? 0)}</strong></div>
+            <div class="debrief-stat"><span>REQ EARNED</span><strong style="color:var(--accent-amber)">+${r?.creditsEarned ?? 0}</strong></div>
+          </div>
+
+          ${
+            r && r.medals.length > 0
+              ? `<div class="status-pills">${r.medals.map((m) => `<span class="status-pill">★ ${m}</span>`).join('')}</div>`
+              : ''
+          }
+
+          <div class="menu-stack">
+            ${
+              nextOpId
+                ? `<button class="btn primary menu-focusable" data-action="next">NEXT: ${OPERATIONS[nextOpId].code} ${OPERATIONS[nextOpId].title}</button>`
+                : ''
+            }
+            <button class="btn ${nextOpId ? '' : 'primary'} menu-focusable" data-action="retry">REDEPLOY OPERATION</button>
+            <div class="menu-grid">
+              <button class="btn menu-focusable" data-action="armory">ARMORY</button>
+              <button class="btn menu-focusable" data-action="menu">MAIN MENU</button>
+            </div>
+            <button class="btn danger menu-focusable" data-action="exit-root">EXIT TO SITE ROOT "/"</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuWrap.querySelector('[data-action="next"]')?.addEventListener('click', () => {
+      if (nextOpId) {
+        this.selectedOpId = nextOpId;
+        this.engine.startOperation(nextOpId);
+      }
+    });
+    this.menuWrap.querySelector('[data-action="retry"]')!.addEventListener('click', () => {
+      this.engine.startOperation(this.engine.currentOpId);
+    });
+    this.menuWrap.querySelector('[data-action="armory"]')!.addEventListener('click', () => {
+      this.engine.returnToMenu();
+      this.openScreen('armory');
+    });
+    this.menuWrap.querySelector('[data-action="menu"]')!.addEventListener('click', () => {
+      this.engine.returnToMenu();
+    });
+    this.menuWrap.querySelector('[data-action="exit-root"]')!.addEventListener('click', () => this.exitToRoot());
+  }
+
+  public updateHud(s: HudSnapshot): void {
+    if (s.phase !== 'playing' && s.phase !== 'paused') return;
+
+    this.updateTouchVisibility();
+
+    this.elOpCode.textContent = `${s.operationTitle} • ${DIFFICULTIES[s.difficulty].name}`;
+    this.elWaveTitle.textContent =
+      s.totalWaves > 0 ? `WAVE ${s.wave}/${s.totalWaves} — ${s.waveTitle}` : `WAVE ${s.wave} — ${s.waveTitle}`;
+    this.elEnemies.textContent = String(s.enemiesRemaining);
+    this.elScore.textContent = s.score.toLocaleString();
+    this.elCombo.textContent = s.combo > 1 ? `×${s.combo}` : '';
+    this.elTimer.textContent = formatTime(s.timeElapsed);
+
+    // Boss bar
+    if (s.boss) {
+      this.elBossWrap.style.display = 'block';
+      this.elBossName.textContent = s.boss.name;
+      this.elBossPhase.textContent = `PHASE ${s.boss.phase}`;
+      this.elBossFill.style.width = `${Math.max(0, (s.boss.hp / s.boss.maxHp) * 100)}%`;
+    } else {
+      this.elBossWrap.style.display = 'none';
+    }
+
+    // Radio banner
+    if (s.radioBannerTimer > 0 && s.radioBanner) {
+      this.elRadio.style.display = 'block';
+      this.elRadio.textContent = s.radioBanner;
+    } else {
+      this.elRadio.style.display = 'none';
+    }
+
+    // FPS badge
+    if (this.engine.save.settings.showFps) {
+      this.elFps.style.display = 'inline-block';
+      this.elFps.textContent = `${s.fps} FPS • ${s.backend.toUpperCase()}`;
+    } else {
+      this.elFps.style.display = 'none';
+    }
+
+    // Vitals
+    const hpPct = Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100));
+    this.elHpText.textContent = `${s.hp}/${s.maxHp}`;
+    this.elHpFill.style.width = `${hpPct}%`;
+    this.elHpFill.classList.toggle('low', hpPct < 30);
+
+    const arPct = Math.max(0, Math.min(100, (s.armor / s.maxArmor) * 100));
+    this.elArmorText.textContent = `${s.armor}/${s.maxArmor}`;
+    this.elArmorFill.style.width = `${arPct}%`;
+
+    this.elStamFill.style.width = `${Math.max(0, Math.min(100, (s.stamina / s.maxStamina) * 100))}%`;
+
+    // Fire Support
+    this.elSupportChargeText.textContent = `${s.supportCharge}%`;
+    this.elSupportChargeFill.style.width = `${s.supportCharge}%`;
+    SUPPORT_ORDER.forEach((id, idx) => {
+      const btn = this.elSupportSlots[idx];
+      if (!btn) return;
+      const def = SUPPORTS[id];
+      const cd = s.supportCooldowns[id];
+      const ready = s.supportCharge >= def.chargeCost && cd <= 0;
+      btn.classList.toggle('selected', s.selectedSupport === id);
+      btn.classList.toggle('ready', ready);
+      const label = cd > 0 ? `${Math.ceil(cd)}s` : def.shortName;
+      btn.innerHTML = `<span class="slot-key">[${idx + 1}]</span>${label}`;
+    });
+
+    // Weapon & Active Reload
+    this.elWeaponName.textContent = s.weaponName;
+    this.elSecondaryHint.textContent = `[Q] SWAP: ${s.secondaryWeaponShort}`;
+    this.elAmmoBig.classList.toggle('overdrive', s.activeReloadBuffTimer > 0);
+    this.elAmmoBig.innerHTML = s.reloading
+      ? `RELOAD <span>${s.activeReloadLocked ? '...' : '[R]'}</span>`
+      : `${s.ammo} <span>/ ${s.magSize}</span>`;
+
+    if (s.reloading) {
+      this.elReloadGauge.style.display = 'block';
+      const [wMin, wMax] = s.activeReloadWindow;
+      this.elReloadSweet.style.left = `${wMin * 100}%`;
+      this.elReloadSweet.style.width = `${(wMax - wMin) * 100}%`;
+      this.elReloadCursor.style.left = `${s.reloadProgress * 100}%`;
+    } else {
+      this.elReloadGauge.style.display = 'none';
+    }
+
+    this.elGrenades.textContent = `FRAG [G]: ${s.grenades}/${s.maxGrenades}`;
+    this.elCreditsHud.textContent = `REQ: +${s.creditsEarned}`;
+
+    // Damage vignette & Hitmarker
+    this.damageVignetteEl.style.opacity = String(s.damageVignette.toFixed(2));
+    this.hitmarkerEl.style.opacity = s.hitmarkerTimer > 0 ? '0.95' : '0';
+    this.hitmarkerEl.classList.toggle('kill', s.hitmarkerKill);
+
+    // Floating combat callouts
+    if (s.callouts.length > 0) {
+      this.calloutsLayerEl.innerHTML = s.callouts
+        .map((c) => {
+          const opacity = Math.max(0, 1 - c.age / c.duration).toFixed(2);
+          return `<div class="callout-item ${c.big ? 'big' : ''}" style="left:${c.screenX.toFixed(1)}%;top:${c.screenY.toFixed(1)}%;color:${c.color};opacity:${opacity}">${c.text}</div>`;
+        })
+        .join('');
+    } else if (this.calloutsLayerEl.childElementCount > 0) {
+      this.calloutsLayerEl.innerHTML = '';
+    }
+
+    // Tactical Minimap Radar
+    this.drawRadar(s.radar);
+  }
+
+  private drawRadar(r: HudSnapshot['radar']): void {
+    const ctx = this.radarCtx;
+    const w = this.radarCanvas.width;
+    const h = this.radarCanvas.height;
+
+    ctx.fillStyle = '#07111a';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle tactical grid
+    ctx.strokeStyle = 'rgba(56, 226, 255, 0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 20; x < w; x += 20) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 20; y < h; y += 20) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    const toX = (wx: number) => ((wx + r.halfW) / (r.halfW * 2)) * (w - 12) + 6;
+    const toY = (wz: number) => ((wz + r.halfD) / (r.halfD * 2)) * (h - 12) + 6;
+
+    // Hazards
+    for (const hz of r.hazards) {
+      ctx.strokeStyle = hz.kind === 'emp' ? '#b088ff' : '#ff5232';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(toX(hz.x), toY(hz.z), Math.max(4, (hz.radius / r.halfW) * (w * 0.45)), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Pickups
+    for (const pk of r.pickups) {
+      ctx.fillStyle = pk.kind === 'medkit' ? '#4be37a' : pk.kind === 'armor' ? '#38d9ff' : '#ffd452';
+      ctx.fillRect(toX(pk.x) - 2, toY(pk.z) - 2, 4, 4);
+    }
+
+    // Enemies
+    for (const e of r.enemies) {
+      ctx.fillStyle = e.isBoss ? '#ff2a55' : '#ff6838';
+      ctx.beginPath();
+      ctx.arc(toX(e.x), toY(e.z), e.isBoss ? 4.8 : 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player & aim vector
+    const px = toX(r.playerX);
+    const py = toY(r.playerZ);
+    ctx.strokeStyle = 'rgba(56, 226, 255, 0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - Math.sin(r.aimAngle) * 14, py - Math.cos(r.aimAngle) * 14);
+    ctx.stroke();
+
+    ctx.fillStyle = '#38e2ff';
+    ctx.beginPath();
+    ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
