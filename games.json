@@ -17,5 +17,6 @@
   { "slug": "bad-penny", "model": "Claude Fable 5.2", "released": "2026-11-09", "started": "2026-12-24T11:22:11-05:00", "genre": "Space Shooter", "commit": "0ce3970c0913c490725006a859d98a1a4ba364fe", "prompt": "0.9",
     "pauses": [["2026-12-24T15:42:00-05:00", "2026-12-24T18:52:00-05:00"]] },
   { "slug": "operation-dustline", "model": "GPT-6.3 Astra", "released": "2026-12-11", "started": "2026-12-26T23:35:02-05:00", "genre": "Military Shooter", "commit": "9dcd8b78fb98695a7a7243fea98fba8df13ddcc7", "prompt": "0.10",
-    "title": "Operation Dustline", "tagline": "Move independently of your aim, break cover with grenades, line up airstrikes and make it to the helicopter." }
+    "title": "Operation Dustline", "tagline": "Move independently of your aim, break cover with grenades, line up airstrikes and make it to the helicopter." },
+  { "slug": "danger-close", "model": "Claude Opus 5.6", "released": "2026-12-21", "started": "2026-12-27T11:46:13-05:00", "genre": "Military Shooter", "commit": "c86e61d671e483d7bce202d6001a689e882ff2f3", "prompt": "0.10" }
 ]
