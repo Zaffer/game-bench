@@ -395,7 +395,7 @@ export class Game {
     const mesh = this.assets.clone(model);
     mesh.position.set(x, 0, z);
     mesh.rotation.y = yaw;
-    if (model === "building" || model === "tower" || model === "tree" || model === "wall") {
+    if (model === "building" || model === "tower" || model === "tree" || model === "wall" || model === "crate" || model === "sandbag") {
       mesh.traverse((o: THREE.Object3D) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
@@ -405,7 +405,9 @@ export class Game {
         mat.opacity = 1;
         m.material = mat;
       });
-      mesh.userData.occludeNear = model !== "wall";
+      const bulky = model === "building" || model === "tower" || model === "tree";
+      mesh.userData.occludeNear = bulky;
+      mesh.userData.occludeReach = bulky ? 3.6 : model === "wall" ? 2.05 : 1.45;
       this.occluders.push(mesh);
     }
     this.scene.add(mesh);
@@ -587,17 +589,19 @@ export class Game {
         this.spawnQueue.push(pool[Math.floor(Math.random() * pool.length)]);
       }
       if (this.wave >= 6 && this.wave % 3 === 0) this.spawnQueue.push("heli");
+      const hasTank = this.spawnQueue.includes("tank");
       const caps: Partial<Record<EnemyKind, number>> = {
         tank: this.wave < 7 ? 1 : 2,
-        technical: 2,
+        technical: hasTank && this.wave < 7 ? 1 : 2,
         heli: 1,
+        sniper: 2,
       };
       const seen: Partial<Record<EnemyKind, number>> = {};
       this.spawnQueue = this.spawnQueue.map((kind) => {
         const cap = caps[kind];
         if (cap == null) return kind;
         seen[kind] = (seen[kind] ?? 0) + 1;
-        return seen[kind]! > cap ? (this.wave < 4 ? "rifle" : "heavy") : kind;
+        return seen[kind]! > cap ? (kind === "sniper" || this.wave < 4 ? "rifle" : "heavy") : kind;
       });
     }
     this.spawnT = 0.2;
@@ -1528,7 +1532,7 @@ export class Game {
       const dx = c.x + vx * t - mesh.position.x;
       const dz = c.z + vz * t - mesh.position.z;
       const near = mesh.userData.occludeNear && Math.hypot(mesh.position.x - p.x, mesh.position.z - p.z) < 4.8;
-      const reach = mesh.userData.occludeNear ? 3.6 : 2.05;
+      const reach = mesh.userData.occludeReach ?? (mesh.userData.occludeNear ? 3.6 : 2.05);
       const fade = near || (t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < reach);
       mesh.traverse((o: THREE.Object3D) => {
         const m = o as THREE.Mesh;
