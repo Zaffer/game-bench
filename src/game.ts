@@ -382,7 +382,7 @@ export class Game {
       }
       if (!ok) continue;
       placed.push({ x, z });
-      this.addStatic("crate", x, z, 0.4, 0.69, 0.4, rng() * 3);
+      this.addStatic("crate", x, z, 0.4, 0.59, 0.4, rng() * 3);
     }
     for (let i = 0; i < 8; i++) {
       let x = 0, z = 0, ok = false;
@@ -395,7 +395,7 @@ export class Game {
       }
       if (!ok) continue;
       placed.push({ x, z });
-      this.addStatic("sandbag", x, z, 0.55, 0.72, 0.22, rng() * 3);
+      this.addStatic("sandbag", x, z, 0.55, 0.58, 0.22, rng() * 3);
     }
     const walls = biome === "compound" || biome === "citadel" ? 8 : 5;
     for (let i = 0; i < walls; i++) {
@@ -910,7 +910,7 @@ export class Game {
       const spread = (Math.random() - 0.5) * def.spread * 2;
       const yaw = p.yaw + spread;
       const aim = this.playerAimPoint(p.mesh.position.x, p.mesh.position.z, yaw, def.range);
-      this.hitscan(p.mesh.position.x, 1.28, p.mesh.position.z, aim.x, aim.y, aim.z, def.range, def.damage * p.dmgMul, true, p.collider);
+      this.hitscan(p.mesh.position.x, 1.08, p.mesh.position.z, aim.x, aim.y, aim.z, def.range, def.damage * p.dmgMul, true, p.collider);
     }
   }
 
@@ -932,7 +932,7 @@ export class Game {
     }
     if (best) {
       const t = best.body.translation();
-      return { x: t.x, y: ENEMIES[best.kind].flying ? t.y : 1.15, z: t.z };
+      return { x: t.x, y: ENEMIES[best.kind].flying ? t.y : 1.08, z: t.z };
     }
     return { x: x + ax * range, y: 1.2, z: z + az * range };
   }
@@ -942,7 +942,7 @@ export class Game {
     const dist = Math.hypot(p.x - x, p.z - z) || 1;
     const jx = (Math.random() - 0.5) * spread * dist;
     const jz = (Math.random() - 0.5) * spread * dist;
-    this.hitscan(x, y, z, p.x + jx, 1.05, p.z + jz, range, dmg, false, exclude);
+    this.hitscan(x, y, z, p.x + jx, 1.02, p.z + jz, range, dmg, false, exclude);
   }
 
   hitscan(x: number, y: number, z: number, tx: number, ty: number, tz: number, range: number, dmg: number, fromPlayer: boolean, exclude?: RAPIER.Collider) {
@@ -1024,7 +1024,7 @@ export class Game {
           e.telegraph += dt;
           this.aimSniperLaser(e, true);
           if (e.telegraph > 0.95) {
-            this.enemyShot(t.x, 1.1, t.z, def.range, def.damage * dmgMul, e.collider, 0.03);
+            this.enemyShot(t.x, 1.02, t.z, def.range, def.damage * dmgMul, e.collider, 0.03);
             e.cd = def.cooldown;
             e.telegraph = 0;
             this.aimSniperLaser(e, false);
@@ -1065,7 +1065,7 @@ export class Game {
         else if (dist < 5) { mx = -dx / dist; mz = -dz / dist; }
         if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
           if (e.kind !== "tank") {
-            this.enemyShot(t.x, 1.05, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
+            this.enemyShot(t.x, 1.02, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
           }
           if (e.kind === "tank") this.spawnRocket(t.x, t.z, e.yaw, def.damage * dmgMul, 3.5, false);
           e.cd = def.cooldown;
@@ -1084,7 +1084,7 @@ export class Game {
     }
   }
 
-  hasLos(x1: number, z1: number, x2: number, z2: number, exclude?: RAPIER.Collider, y = 1.0) {
+  hasLos(x1: number, z1: number, x2: number, z2: number, exclude?: RAPIER.Collider, y = 1.02) {
     const dx = x2 - x1, dz = z2 - z1;
     const dist = Math.hypot(dx, dz) || 1;
     const ray = new this.rapier.Ray({ x: x1, y, z: z1 }, { x: dx / dist, y: 0, z: dz / dist });
