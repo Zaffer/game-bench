@@ -18,7 +18,7 @@ export class Gfx {
     this.torch = new THREE.SpotLight('#dfe9ff', 0, 34, 0.58, 0.6, 1.15); this.torch.position.set(0, -20, 0); this.torch.castShadow = this.settings.quality >= 2; this.torch.shadow.mapSize.set(1024, 1024); this.torch.shadow.camera.near = 0.6; this.torch.shadow.bias = -0.002; this.scene.add(this.torch, this.torch.target);
     this.applyQuality(); this.buildPost(); addEventListener('resize', () => this.resize()); this.resize();
   }
-  applyQuality() { const q = this.settings.quality, s = this.sun.shadow, n = q >= 3 ? 4096 : q >= 2 ? 3072 : q === 1 ? 2048 : 1024; s.mapSize.set(n, n); const e = 27; Object.assign(s.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 110 }); s.bias = -0.0004; s.normalBias = 0.035; s.radius = 2.2; s.camera.updateProjectionMatrix(); }
+  applyQuality() { const q = this.settings.quality, s = this.sun.shadow, n = q >= 3 ? 4096 : q >= 2 ? 3072 : q === 1 ? 2048 : 1024; s.mapSize.set(n, n); const e = this.shE ??= 27; Object.assign(s.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 110 }); s.bias = -0.0004; s.normalBias = 0.035; s.radius = 2.2; s.camera.updateProjectionMatrix(); }
   // Pixels drawn per CSS pixel. A phone shows the same field on a screen a third as tall, so its soldiers are a third the size: it gets
   // the lines a desktop window has, as far as its screen can show them. floor is how far Hold the frame rate may take that down.
   resize() { const q = this.settings.quality, d = devicePixelRatio, short = Math.min(innerWidth, innerHeight), desk = (q >= 3 ? Math.min(2, Math.max(1.5, d)) : Math.min(d, q >= 2 ? 1.5 : 1)) * (q === 0 ? 0.8 : 1), base = Math.max(desk, Math.min(d, ([720, 900, 1080, 1440][q] ?? 1080) / short)), sc = (this.settings.scale ?? 1) * (this.auto ?? 1); this.floor = Math.max(0.6, Math.min(1, 600 / (base * short))); this.r.setPixelRatio(base * sc); this.r.setSize(innerWidth, innerHeight); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }
@@ -52,6 +52,7 @@ export class Gfx {
     this.pm ??= new THREE.PMREMGenerator(this.r); const rt = this.pm.fromScene(s, 0.02); this.envRT?.dispose(); this.envRT = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = L.envI ?? 0.5; g.dispose(); m.dispose();
   }
   // Keep the shadow frustum centred on the action, snapped to texels so edges do not crawl.
-  follow(x, y, z) { const d = 55, s = this.sun, tx = 54 / s.shadow.mapSize.x; const q = Math.round(x / tx / 4) * tx * 4, w = Math.round(z / tx / 4) * tx * 4; s.target.position.set(q, y, w); s.position.set(q + this.sunDir.x * d, y + this.sunDir.y * d, w + this.sunDir.z * d); s.target.updateMatrixWorld(); }
+  // The shadows cover 27 m each way from the middle of the picture, and 37 m when the camera stands further back than the game's own furthest.
+  follow(x, y, z, D) { if (D) { const e = D > 63 ? 37 : D < 57 ? 27 : this.shE; if (e !== this.shE) { this.shE = e; Object.assign(this.sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e }); this.sun.shadow.camera.updateProjectionMatrix(); } } const d = 55, s = this.sun, tx = (2 * this.shE) / s.shadow.mapSize.x; const q = Math.round(x / tx / 4) * tx * 4, w = Math.round(z / tx / 4) * tx * 4; s.target.position.set(q, y, w); s.position.set(q + this.sunDir.x * d, y + this.sunDir.y * d, w + this.sunDir.z * d); s.target.updateMatrixWorld(); }
   render() { this.pipe.render(); }
 }

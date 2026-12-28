@@ -27,7 +27,7 @@ Saves are in local storage, under keys that start with `danger-close:`. Fullscre
 | Fire support (hold, release), choose | F, number keys or wheel | left trigger, d-pad |
 | Swap / use / pause | Q / E / Esc or P | Y / X / Start |
 
-Touch: the left thumb moves and the right thumb aims, each from wherever it lands, and pushing the right thumb out fires. Frag and the fire support button are held, dragged to where the round should land, and let go. A tap on the support tray picks the support, and the prompt is its own Use button. A phone gets its own layout on its side and upright, and draws at the lines a desktop window has (Medium, 900 lines, to start with).
+Touch: the left thumb moves and the right thumb aims, each from wherever it lands, and pushing the right thumb out fires. Frag and the fire support button are held, dragged to where the round should land, and let go. A tap on the support tray picks the support, and the prompt is its own Use button. A phone gets its own layout on its side and upright, and draws at the lines a desktop window has (Medium, 900 lines, to start with). A screen narrower than 16:9 has the camera further back, until it shows the same area of ground, and the camera's look-ahead is a share of the screen's width, so the soldier stays in the picture upright. Camera distance in Settings goes to 160%.
 
 ## Where things are
 - `src/gfx`: renderer and post, storage-buffer rigs, compute particles and debris, decal terrain, procedural models
