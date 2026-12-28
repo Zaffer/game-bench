@@ -658,7 +658,7 @@ export class GameEngine {
     const w0 = this.getActiveWeaponDef();
     const w1 = this.getSecondaryWeaponDef();
     this.weaponAmmo = [w0.magSize, w1.magSize];
-    this.grenades = 3;
+    this.grenades = this.maxGrenades;
     this.grenadeCooldown = 0;
     this.selectedSupport = 'airstrike';
     this.supportCharge = 55;
@@ -1173,11 +1173,15 @@ export class GameEngine {
       substeps++;
     }
 
-    // Sync player visual rig from Rapier body (clamped to playable land!)
+    // Sync player visual rig from Rapier body (clamped to playable land + hard cover depenetration!)
     if (this.playerBody) {
       const p = this.playerBody.translation();
-      this.playerX = Math.max(-this.currentOp.halfWidth + 0.9, Math.min(this.currentOp.halfWidth - 0.9, p.x));
-      this.playerZ = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 0.9, p.z));
+      const dep = this.pushOutOfCovers(p.x, p.z, 0.72);
+      this.playerX = Math.max(-this.currentOp.halfWidth + 0.9, Math.min(this.currentOp.halfWidth - 0.9, dep.x));
+      this.playerZ = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 0.9, dep.z));
+      if (dep.pushed) {
+        this.playerBody.setTranslation({ x: this.playerX, y: p.y, z: this.playerZ }, true);
+      }
       this.playerRig.root.position.set(this.playerX, 0, this.playerZ);
     }
 
@@ -1201,22 +1205,21 @@ export class GameEngine {
     if (this.muzzleFlashTimer > 0) {
       this.playerRig.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     }
-    // Raycast-terminate the player's green tactical laser sight AND clamp 3D ground reticle to actual hit point!
+    // Raycast-terminate BOTH the tactical laser sight AND 3D ground reticle strictly at min(colliderHit, aimDistance)!
+    const rawRetX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
+    const rawRetZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
+    const rawDist = Math.max(1.2, Math.min(24, Math.hypot(rawRetX - this.playerX, rawRetZ - this.playerZ)));
     const maxLaser = this.computeLaserDistance(
       this.playerX,
       this.playerZ,
       this.playerAimDirX,
       this.playerAimDirZ,
-      24
+      rawDist
     );
+    const clampedDist = Math.min(rawDist, maxLaser + 0.85);
     if (this.playerRig.laserLine) {
-      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.5, maxLaser));
+      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.3, clampedDist - 0.85));
     }
-    // Position 3D ground tactical reticle (clamped so it NEVER floats behind solid containers!)
-    const rawRetX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
-    const rawRetZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
-    const rawDist = Math.hypot(rawRetX - this.playerX, rawRetZ - this.playerZ);
-    const clampedDist = Math.min(rawDist, maxLaser + 0.7);
     const retX = this.playerX + this.playerAimDirX * clampedDist;
     const retZ = this.playerZ + this.playerAimDirZ * clampedDist;
     this.aimReticleMesh.visible = true;
@@ -1374,11 +1377,24 @@ export class GameEngine {
       this.playerAimDirZ * speed
     );
 
-    const gMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x3b4f34, emissive: 0xff5522, emissiveIntensity: 0.7 })
+    // Authentic M67 Military Frag Grenade (olive ribbed body + steel fuse lever + flashing red armed beacon)
+    const gGroup = new THREE.Group();
+    const gBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.34, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3b4f34, roughness: 0.6, metalness: 0.35 })
     );
-    this.renderer.scene.add(gMesh);
+    const gCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.11, 0.12, 6),
+      new THREE.MeshStandardMaterial({ color: 0x8a95a0, roughness: 0.35, metalness: 0.75 })
+    );
+    gCap.position.y = 0.21;
+    const gLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xff3b22 })
+    );
+    gLed.position.y = 0.28;
+    gGroup.add(gBody, gCap, gLed);
+    this.renderer.scene.add(gGroup);
 
     const radius = 5.6;
     const ringMat = this.getTacticalRingMat(0xff6b22, 6.0);
@@ -1399,7 +1415,7 @@ export class GameEngine {
       fromPlayer: true,
       mesh: ring,
       grenadePhysics: gPhys,
-      grenadeMesh: gMesh,
+      grenadeMesh: gGroup as unknown as THREE.Mesh,
     });
     this.audio.playDash();
   }
@@ -1478,8 +1494,11 @@ export class GameEngine {
       }
     } else if (id === 'sentry') {
       this.showRadio('OVERLORD: AUTO-SENTRY POD DEPLOYED!');
-      const sx = this.playerX + this.playerAimDirX * 2.4;
-      const sz = this.playerZ + this.playerAimDirZ * 2.4;
+      const rawSx = this.playerX + this.playerAimDirX * 3.0;
+      const rawSz = this.playerZ + this.playerAimDirZ * 3.0;
+      const clearSpot = this.findClearDropSpot(rawSx, rawSz, 1.35);
+      const sx = clearSpot.x;
+      const sz = clearSpot.z;
       const visual = buildSentryTurretMesh();
       visual.root.position.set(sx, 0, sz);
       this.renderer.scene.add(visual.root);
@@ -1612,7 +1631,7 @@ export class GameEngine {
     rig.root.position.set(sx, 0, sz);
     this.renderer.scene.add(rig.root);
 
-    const body = this.physics.createCharacterBody(sx, sz, def.radius, def.height * 0.42, false, def.mass);
+    const body = this.physics.createCharacterBody(sx, sz, def.radius + 0.16, def.height * 0.42, false, def.mass);
     const waveScale = this.currentOp.isEndless ? 1 + (this.waveIndex - 1) * 0.08 : 1;
     const hp = Math.round(def.hp * diff.enemyHpMult * waveScale);
 
@@ -1673,10 +1692,16 @@ export class GameEngine {
         continue;
       }
 
-      // Sync position from Rapier body (clamped to playable land!)
+      // Sync position from Rapier body + hard cover depenetration (ZERO enemies clipping into containers!)
       const pos = e.body.translation();
-      e.x = Math.max(-this.currentOp.halfWidth + 1, Math.min(this.currentOp.halfWidth - 1, pos.x));
-      e.z = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 1, pos.z));
+      const dep = e.def.isBoss
+        ? this.pushOutOfStaticCovers(pos.x, pos.z, e.def.radius + 0.25)
+        : this.pushOutOfCovers(pos.x, pos.z, e.def.radius + 0.18);
+      e.x = Math.max(-this.currentOp.halfWidth + 1, Math.min(this.currentOp.halfWidth - 1, dep.x));
+      e.z = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 1, dep.z));
+      if (dep.pushed) {
+        e.body.setTranslation({ x: e.x, y: pos.y, z: e.z }, true);
+      }
       e.rig.root.position.set(e.x, 0, e.z);
 
       // Spin rotors on drones & Valkyrie gunship
@@ -2450,25 +2475,93 @@ export class GameEngine {
 
   private spawnPickup(x: number, z: number, kind: PickupEntity['kind']): void {
     const group = new THREE.Group();
-    const colorMap: Record<PickupEntity['kind'], number> = {
+    const itemGroup = new THREE.Group();
+    itemGroup.position.y = 0.52;
+
+    const ringColorMap: Record<PickupEntity['kind'], number> = {
       medkit: 0x3dff85,
       armor: 0x3ec8ff,
       ammo: 0xffc842,
-      credits: 0xf0e060,
+      credits: 0xf5b82e,
     };
-    const col = colorMap[kind];
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.68, 0.45, 0.68),
-      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.35 })
-    );
-    box.position.y = 0.55;
+    const ringCol = ringColorMap[kind];
+
+    if (kind === 'medkit') {
+      // Military Trauma Medkit: crisp white field case + raised bright red 3D cross + dark tactical latches
+      const kit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.36, 0.58),
+        new THREE.MeshStandardMaterial({ color: 0xf0f4f8, roughness: 0.4, metalness: 0.15 })
+      );
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xe62b2b, emissive: 0x770808, emissiveIntensity: 0.4, roughness: 0.35 });
+      const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.13), redMat);
+      crossA.position.y = 0.19;
+      const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.38), redMat);
+      crossB.position.y = 0.19;
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.08, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x2a323c, roughness: 0.5, metalness: 0.6 })
+      );
+      handle.position.set(0, 0.02, -0.32);
+      itemGroup.add(kit, crossA, crossB, handle);
+    } else if (kind === 'armor') {
+      // Ballistic Kevlar Plate Carrier Vest with glowing cyan SAPI armor plate insert
+      const vest = new THREE.Mesh(
+        new THREE.BoxGeometry(0.64, 0.56, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0x2c3c4c, roughness: 0.55, metalness: 0.4 })
+      );
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.42, 0.36),
+        new THREE.MeshStandardMaterial({ color: 0x38d8ff, emissive: 0x1680b8, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.65 })
+      );
+      const strapL = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.2, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x1e2832, roughness: 0.6 })
+      );
+      strapL.position.set(-0.22, 0.34, 0);
+      const strapR = strapL.clone();
+      strapR.position.x = 0.22;
+      itemGroup.add(vest, plate, strapL, strapR);
+    } else if (kind === 'ammo') {
+      // Olive-drab .50-Cal Military Steel Ammo Can with gold brass band & carry handle
+      const can = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.48, 0.44),
+        new THREE.MeshStandardMaterial({ color: 0x4b5c3e, roughness: 0.58, metalness: 0.45 })
+      );
+      const lid = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.1, 0.48),
+        new THREE.MeshStandardMaterial({ color: 0x3a4830, roughness: 0.5, metalness: 0.55 })
+      );
+      lid.position.y = 0.24;
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(0.78, 0.12, 0.46),
+        new THREE.MeshStandardMaterial({ color: 0xf5b82e, emissive: 0x6b4500, emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.6 })
+      );
+      itemGroup.add(can, lid, band);
+    } else {
+      // Tactical Requisition Intel Case with gold corner trim & glowing amber beacon
+      const briefcase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.72, 0.26, 0.54),
+        new THREE.MeshStandardMaterial({ color: 0x262e38, roughness: 0.42, metalness: 0.68 })
+      );
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.08, 0.57),
+        new THREE.MeshStandardMaterial({ color: 0xf5b82e, emissive: 0x805400, emissiveIntensity: 0.5, roughness: 0.28, metalness: 0.8 })
+      );
+      const led = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.08, 0.16),
+        new THREE.MeshBasicMaterial({ color: 0xffe266 })
+      );
+      led.position.y = 0.16;
+      itemGroup.add(briefcase, trim, led);
+    }
+
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.72, 16),
-      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      new THREE.RingGeometry(0.58, 0.76, 18),
+      new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
-    group.add(box, ring);
+    group.add(itemGroup, ring);
     group.position.set(x, 0, z);
     this.renderer.scene.add(group);
 
@@ -2618,9 +2711,11 @@ export class GameEngine {
 
     const medals: string[] = [];
     if (victory) medals.push('OPERATION CLEARED');
-    if ((accuracy ?? 0) >= 0.45 && this.shotsFired >= 20) medals.push('SHARPSHOOTER');
-    if (this.kills >= 40) medals.push('VANGUARD ELITE');
-    if (this.difficulty === 'specops' || this.difficulty === 'ironman') medals.push('HARDCORE OPS');
+    if ((accuracy ?? 0) >= 0.48 && this.shotsFired >= 20) medals.push('SHARPSHOOTER');
+    if (this.kills >= 40 && ((accuracy ?? 0) >= 0.42 || this.difficulty !== 'recruit')) medals.push('VANGUARD ELITE');
+    if ((this.difficulty === 'specops' || this.difficulty === 'ironman') && (victory || this.kills >= 15)) {
+      medals.push('HARDCORE OPS');
+    }
 
     const report: CompletionReport = {
       gameId: GAME_ID,
@@ -2890,6 +2985,82 @@ export class GameEngine {
 
   public setAgentInput(override: AgentInputOverride | null): void {
     this.input.setAgentInput(override);
+  }
+
+  private pushOutOfCovers(x: number, z: number, rad: number): { x: number; z: number; pushed: boolean } {
+    let cx = x;
+    let cz = z;
+    let pushed = false;
+    for (const c of this.arena.covers) {
+      if (!c.alive) continue;
+      const minX = c.x - c.hx - rad;
+      const maxX = c.x + c.hx + rad;
+      const minZ = c.z - c.hz - rad;
+      const maxZ = c.z + c.hz + rad;
+      if (cx > minX && cx < maxX && cz > minZ && cz < maxZ) {
+        const dL = cx - minX;
+        const dR = maxX - cx;
+        const dT = cz - minZ;
+        const dB = maxZ - cz;
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL) cx = minX;
+        else if (m === dR) cx = maxX;
+        else if (m === dT) cz = minZ;
+        else cz = maxZ;
+        pushed = true;
+      }
+    }
+    return { x: cx, z: cz, pushed };
+  }
+
+  private pushOutOfStaticCovers(x: number, z: number, rad: number): { x: number; z: number; pushed: boolean } {
+    let cx = x;
+    let cz = z;
+    let pushed = false;
+    for (const c of this.arena.covers) {
+      if (!c.alive || c.destructible) continue;
+      const minX = c.x - c.hx - rad;
+      const maxX = c.x + c.hx + rad;
+      const minZ = c.z - c.hz - rad;
+      const maxZ = c.z + c.hz + rad;
+      if (cx > minX && cx < maxX && cz > minZ && cz < maxZ) {
+        const dL = cx - minX;
+        const dR = maxX - cx;
+        const dT = cz - minZ;
+        const dB = maxZ - cz;
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL) cx = minX;
+        else if (m === dR) cx = maxX;
+        else if (m === dT) cz = minZ;
+        else cz = maxZ;
+        pushed = true;
+      }
+    }
+    return { x: cx, z: cz, pushed };
+  }
+
+  private findClearDropSpot(tx: number, tz: number, rad: number): { x: number; z: number } {
+    const isClear = (x: number, z: number): boolean => {
+      if (Math.abs(x) > this.currentOp.halfWidth - 2.5 || z < this.arena.playableMinZ + 1.5 || z > this.currentOp.halfDepth - 2.5) {
+        return false;
+      }
+      if (Math.hypot(x - this.playerX, z - this.playerZ) < 2.2) return false;
+      for (const c of this.arena.covers) {
+        if (!c.alive) continue;
+        if (Math.abs(x - c.x) < c.hx + rad + 0.35 && Math.abs(z - c.z) < c.hz + rad + 0.35) return false;
+      }
+      return true;
+    };
+    if (isClear(tx, tz)) return { x: tx, z: tz };
+    for (let ring = 2.6; ring <= 8.0; ring += 1.4) {
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2;
+        const cx = this.playerX + Math.cos(ang) * ring;
+        const cz = this.playerZ + Math.sin(ang) * ring;
+        if (isClear(cx, cz)) return { x: cx, z: cz };
+      }
+    }
+    return { x: tx, z: tz };
   }
 
   private disposeObject3D(root: THREE.Object3D): void {

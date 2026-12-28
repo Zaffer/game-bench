@@ -231,30 +231,33 @@ export function createAnimatedSurfaceMaterial(
   const wz = positionWorld.z;
 
   if (mode === 'lava') {
-    // Organic domain-warped molten magma rivers with incandescent yellow-white fissures & dark volcanic basalt plates
-    const warpX = wx.add(sin(wz.mul(0.95).add(wx.mul(0.32)).add(time.mul(speed * 0.45))).mul(1.15));
-    const warpZ = wz.add(sin(wx.mul(0.85).sub(wz.mul(0.42)).sub(time.mul(speed * 0.38))).mul(1.05));
-    const vein1 = float(1.0).sub(abs(sin(warpX.mul(1.15).add(warpZ.mul(0.75)))));
-    const vein2 = float(1.0).sub(abs(sin(warpX.mul(0.72).sub(warpZ.mul(1.42)).add(time.mul(speed * 0.3)))));
-    const vein3 = sin(warpX.mul(2.1).add(warpZ.mul(1.8)).sub(time.mul(speed * 0.65))).mul(0.18).add(0.18);
-    const rawHeat = vein1.mul(0.5).add(vein2.mul(0.48)).add(vein3);
-    const magmaMask = smoothstep(float(0.42), float(0.82), rawHeat);
-    const hotCore = smoothstep(float(0.72), float(1.05), rawHeat);
-    const crust = color(0x211410);
-    const magma = mix(color(colorAHex), color(colorBHex), hotCore);
+    // Flowing horizontal molten magma streams along trench with jagged cooled basalt crust & glowing white-gold fissures!
+    const flowX = wx.mul(0.85).sub(time.mul(speed * 0.55));
+    const warpZ = wz.add(sin(flowX.mul(1.1)).mul(0.65)).add(sin(flowX.mul(2.4).sub(wz.mul(1.3))).mul(0.28));
+    const stream1 = float(1.0).sub(abs(sin(warpZ.mul(1.45).add(sin(flowX.mul(0.65)).mul(0.8)))));
+    const stream2 = float(1.0).sub(abs(sin(flowX.mul(0.55).sub(warpZ.mul(1.85)))));
+    const crack = stream1.mul(0.62).add(stream2.mul(0.45));
+    const magmaMask = smoothstep(float(0.46), float(0.76), crack);
+    const hotCore = smoothstep(float(0.74), float(0.98), crack);
+    const whiteHot = smoothstep(float(0.88), float(1.04), crack);
+    const crust = color(0x1b110d);
+    const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff4c2).mul(whiteHot.mul(0.55)));
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Crisp dark naval swells with sharp specular wave crests & frothy quay surf (zero blurry blobs!)
-    const w1 = sin(wx.mul(0.55).add(wz.mul(2.1)).add(time.mul(speed * 1.15))).mul(0.5).add(0.5);
-    const w2 = sin(wx.mul(-1.15).add(wz.mul(1.85)).add(time.mul(speed * 1.55))).mul(0.5).add(0.5);
-    const w3 = sin(wx.mul(2.1).add(wz.mul(0.95)).sub(time.mul(speed * 2.0))).mul(0.5).add(0.5);
-    const w4 = sin(wz.mul(5.2).sub(wx.mul(0.75)).add(time.mul(speed * 2.6))).mul(0.5).add(0.5);
-    const swell = w1.mul(0.32).add(w2.mul(0.28)).add(w3.mul(0.22)).add(w4.mul(0.18));
-    const crest = smoothstep(float(0.68), float(0.92), swell);
-    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.08), uv().y));
-    const foamMask = edgeSurf.mul(w3.mul(0.6).add(0.4));
-    const deepWater = mix(color(colorAHex), color(colorBHex), swell.mul(0.48));
-    mat.colorNode = deepWater.add(color(0x88d4ff).mul(crest.mul(0.36))).add(color(0xdcf2ff).mul(foamMask.mul(0.52)));
+    // Sweeping horizontal parallel stormy naval swells rolling toward the pier (ZERO egg-carton polka dots!)
+    const sway1 = sin(wx.mul(0.24).add(time.mul(speed * 0.35))).mul(1.45);
+    const sway2 = sin(wx.mul(-0.42).add(time.mul(speed * 0.5))).mul(0.85);
+    const swell1 = sin(wz.mul(1.75).add(sway1).add(time.mul(speed * 1.25))).mul(0.5).add(0.5);
+    const swell2 = sin(wz.mul(3.6).add(sway2).add(wx.mul(0.18)).add(time.mul(speed * 1.75))).mul(0.5).add(0.5);
+    const ripple = sin(wz.mul(8.2).sub(wx.mul(0.35)).add(time.mul(speed * 2.6))).mul(0.5).add(0.5);
+    const wave = swell1.mul(0.56).add(swell2.mul(0.3)).add(ripple.mul(0.14));
+    // Thin crisp linear specular wave crest ribbons (not round dots!)
+    const crestLine = smoothstep(float(0.78), float(0.96), swell1.mul(0.72).add(swell2.mul(0.28)));
+    // Animated frothy breaking surf right along the quay seawall
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.1), uv().y));
+    const foamBreak = edgeSurf.mul(swell2.mul(0.55).add(0.45));
+    const deepWater = mix(color(colorAHex), color(colorBHex), wave.mul(0.52));
+    mat.colorNode = deepWater.add(color(0x8cd6ff).mul(crestLine.mul(0.38))).add(color(0xe4f5ff).mul(foamBreak.mul(0.58)));
   }
   return mat;
 }

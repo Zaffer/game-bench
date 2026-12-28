@@ -155,19 +155,19 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   muzzleLight.visible = false;
   weaponGroup.add(muzzleLight);
 
-  // Crisp continuous glowing tactical laser sight beam (thickened + MSAA-ready so zero breaks on mobile!)
+  // Sleek thin translucent additive tactical laser beam (clamped strictly to aim/hit point!)
   const laserMat = new THREE.MeshBasicMaterial({
     color: 0x5effa8,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.46,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const laserGeo = new THREE.BoxGeometry(0.095, 0.045, 1);
+  const laserGeo = new THREE.BoxGeometry(0.052, 0.032, 1);
   laserGeo.translate(0, 0, -0.5);
   const laserLine = new THREE.Mesh(laserGeo, laserMat);
   laserLine.position.set(0, 0.08, -0.85);
-  laserLine.scale.set(1, 1, 16);
+  laserLine.scale.set(1, 1, 12);
   weaponGroup.add(laserLine);
 
   // Subtle tactical locator ring at operator feet so player is ALWAYS readable in chaotic fights
@@ -348,137 +348,150 @@ export function buildEnemyRig(
     muzzlePoint.position.set(0, 0, -0.5);
     weaponGroup.add(muzzlePoint, muzzleFlash);
   } else if (type === 'boss_sandviper') {
-    // BESPOKE ARMORED HALFTRACK: Front armored cab + bullbar + real front rubber tires + rear track bogies + road wheels + rear twin-autocannon turret + rocket pod!
+    // BESPOKE BOSS-SCALE ARMORED HALFTRACK: Prominent outboard armored halftrack treads visible from overhead,
+    // crimson-gold war stripes, front armored cab + bullbar + oversized front tires + rear twin-autocannon turret + rocket pod!
     leftLeg.visible = false;
     rightLeg.visible = false;
-    const metalRimMat = makeMat(0x8a95a0, 0.35, 0.78);
+    const metalRimMat = makeMat(0x8c98a4, 0.34, 0.8);
     const glassMat = makeMat(0x16384c, 0.14, 0.85, 0x0e2a3c, 0.6);
+    const warStripeMat = makeMat(0xc4321e, 0.45, 0.25, 0x661208, 0.25);
 
-    // 1. Armored Halftrack Hull + Front Engine Hood + Front Cab + Rear Bed + Side Skirts (1 merged draw call!)
-    const hoodG = new THREE.BoxGeometry(2.35, 0.95, 2.0);
-    hoodG.translate(0, 1.08, -2.05);
-    const cabG = new THREE.BoxGeometry(2.65, 1.15, 1.65);
-    cabG.translate(0, 1.55, -0.45);
-    const bedG = new THREE.BoxGeometry(2.85, 1.05, 2.75);
-    bedG.translate(0, 1.02, 1.55);
-    const fenderL = new THREE.BoxGeometry(0.45, 0.35, 1.7);
-    fenderL.translate(-1.45, 1.25, -1.95);
-    const fenderR = new THREE.BoxGeometry(0.45, 0.35, 1.7);
-    fenderR.translate(1.45, 1.25, -1.95);
-    const skirtL = new THREE.BoxGeometry(0.24, 0.65, 2.85);
-    skirtL.translate(-1.58, 0.92, 1.45);
-    const skirtR = new THREE.BoxGeometry(0.24, 0.65, 2.85);
-    skirtR.translate(1.58, 0.92, 1.45);
-    const hullMesh = new THREE.Mesh(mergeParts([hoodG, cabG, bedG, fenderL, fenderR, skirtL, skirtR]), bodyMat);
+    // 1. Armored Halftrack Hull + Hood + Sloped Cab + Rear Gun Deck (narrower rear bed so outboard treads show clearly!)
+    const hoodG = new THREE.BoxGeometry(2.3, 0.98, 2.25);
+    hoodG.translate(0, 1.12, -2.35);
+    const cabG = new THREE.BoxGeometry(2.75, 1.25, 1.75);
+    cabG.translate(0, 1.68, -0.55);
+    const bedG = new THREE.BoxGeometry(2.45, 1.05, 3.05);
+    bedG.translate(0, 1.1, 1.65);
+    const fenderL = new THREE.BoxGeometry(0.55, 0.28, 1.85);
+    fenderL.translate(-1.55, 1.38, -2.15);
+    const fenderR = new THREE.BoxGeometry(0.55, 0.28, 1.85);
+    fenderR.translate(1.55, 1.38, -2.15);
+    const hullMesh = new THREE.Mesh(mergeParts([hoodG, cabG, bedG, fenderL, fenderR]), bodyMat);
     hullMesh.castShadow = true;
     hullMesh.receiveShadow = true;
     root.add(hullMesh);
 
-    // 2. Dark Steel Chassis: Front Bullbar, Front Rubber Tires, Rear Halftrack Treads, Exhaust Stacks, Radiator Grille!
+    // Bold Crimson Boss War-Stripes along hood & cab roof
+    const stHood = new THREE.BoxGeometry(0.68, 0.08, 2.28);
+    stHood.translate(0, 1.63, -2.35);
+    const stCab = new THREE.BoxGeometry(2.78, 0.12, 0.42);
+    stCab.translate(0, 2.32, -0.55);
+    root.add(new THREE.Mesh(mergeParts([stHood, stCab]), warStripeMat));
+
+    // 2. Prominent Outboard Halftrack Treads + Cleats + Oversized Front Tires + Bullbar + Exhaust Stacks!
     const darkGeos: THREE.BufferGeometry[] = [];
-    const bullbar = new THREE.BoxGeometry(2.85, 0.58, 0.32);
-    bullbar.translate(0, 0.88, -3.18);
+    const bullbar = new THREE.BoxGeometry(3.25, 0.65, 0.36);
+    bullbar.translate(0, 0.92, -3.65);
     darkGeos.push(bullbar);
-    const grille = new THREE.BoxGeometry(1.65, 0.62, 0.16);
-    grille.translate(0, 1.12, -3.08);
+    const grille = new THREE.BoxGeometry(1.75, 0.68, 0.18);
+    grille.translate(0, 1.15, -3.5);
     darkGeos.push(grille);
-    // Real Front Cylindrical Tires!
-    for (const wx of [-1.42, 1.42]) {
-      const tire = new THREE.CylinderGeometry(0.72, 0.72, 0.56, 12);
+    // Oversized Front Tires
+    for (const wx of [-1.62, 1.62]) {
+      const tire = new THREE.CylinderGeometry(0.82, 0.82, 0.64, 14);
       tire.rotateZ(Math.PI / 2);
-      tire.translate(wx, 0.72, -1.95);
+      tire.translate(wx, 0.82, -2.15);
       darkGeos.push(tire);
     }
-    // Rear Halftrack Bogie Tracks!
-    for (const tx of [-1.44, 1.44]) {
-      const track = new THREE.BoxGeometry(0.68, 0.88, 2.95);
-      track.translate(tx, 0.48, 1.45);
+    // Wide Outboard Rear Halftrack Treads (visible from overhead 3/4 view!) with raised horizontal tread cleats!
+    for (const tx of [-1.68, 1.68]) {
+      const track = new THREE.BoxGeometry(0.92, 1.02, 3.35);
+      track.translate(tx, 0.54, 1.62);
       darkGeos.push(track);
+      for (let cz = 0.18; cz <= 3.1; cz += 0.42) {
+        const cleat = new THREE.BoxGeometry(0.98, 0.12, 0.16);
+        cleat.translate(tx, 1.08, cz);
+        darkGeos.push(cleat);
+      }
     }
-    // Dual Rear Armored Exhaust Pipes + Whip Antenna
-    for (const ex of [-1.15, 1.15]) {
-      const pipe = new THREE.CylinderGeometry(0.11, 0.13, 1.55, 6);
-      pipe.translate(ex, 1.95, 0.32);
+    for (const ex of [-1.28, 1.28]) {
+      const pipe = new THREE.CylinderGeometry(0.13, 0.15, 1.75, 6);
+      pipe.translate(ex, 2.08, 0.28);
       darkGeos.push(pipe);
     }
-    const ant = new THREE.CylinderGeometry(0.03, 0.04, 2.4, 5);
-    ant.translate(-1.25, 2.8, 2.55);
+    const ant = new THREE.CylinderGeometry(0.03, 0.04, 2.6, 5);
+    ant.translate(-1.35, 3.0, 2.85);
     darkGeos.push(ant);
     const darkMesh = new THREE.Mesh(mergeParts(darkGeos), darkMat);
     darkMesh.castShadow = true;
     root.add(darkMesh);
 
-    // 3. Metallic Hubcaps + Halftrack Bogie Road-Wheel Rollers (1 merged draw call!)
+    // 3. Exposed Metallic Hubcaps + Drive Sprockets + Road-Wheel Rollers
     const rimGeos: THREE.BufferGeometry[] = [];
-    for (const wx of [-1.44, 1.44]) {
-      const hub = new THREE.CylinderGeometry(0.36, 0.36, 0.62, 10);
+    for (const wx of [-1.66, 1.66]) {
+      const hub = new THREE.CylinderGeometry(0.42, 0.42, 0.72, 10);
       hub.rotateZ(Math.PI / 2);
-      hub.translate(wx, 0.72, -1.95);
+      hub.translate(wx, 0.82, -2.15);
       rimGeos.push(hub);
-      for (const rz of [0.45, 1.45, 2.45]) {
-        const roller = new THREE.CylinderGeometry(0.32, 0.32, 0.74, 8);
+      for (const rz of [0.25, 1.15, 2.05, 2.95]) {
+        const roller = new THREE.CylinderGeometry(0.36, 0.36, 1.02, 8);
         roller.rotateZ(Math.PI / 2);
-        roller.translate(wx, 0.42, rz);
+        roller.translate(wx, 0.48, rz);
         rimGeos.push(roller);
       }
     }
     root.add(new THREE.Mesh(mergeParts(rimGeos), metalRimMat));
 
-    // 4. Armored Slotted Cab Windshield
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.46, 0.18), glassMat);
+    // 4. Slotted Armored Cab Windshield
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.5, 0.2), glassMat);
     ws.rotation.x = 0.2;
-    ws.position.set(0, 1.78, -1.26);
+    ws.position.set(0, 1.92, -1.42);
     root.add(ws);
 
-    // 5. Glowing Front Headlights + Rear Engine Cooling Vents
-    const hlL = new THREE.BoxGeometry(0.42, 0.24, 0.14);
-    hlL.translate(-0.92, 1.15, -3.12);
-    const hlR = new THREE.BoxGeometry(0.42, 0.24, 0.14);
-    hlR.translate(0.92, 1.15, -3.12);
-    const vent = new THREE.BoxGeometry(1.55, 0.28, 0.24);
-    vent.translate(0, 1.25, 2.94);
+    // 5. Glowing Dual Headlights + Rear Reactor Exhaust Vents
+    const hlL = new THREE.BoxGeometry(0.46, 0.26, 0.16);
+    hlL.translate(-0.98, 1.2, -3.56);
+    const hlR = new THREE.BoxGeometry(0.46, 0.26, 0.16);
+    hlR.translate(0.98, 1.2, -3.56);
+    const vent = new THREE.BoxGeometry(1.65, 0.32, 0.24);
+    vent.translate(0, 1.32, 3.22);
     root.add(new THREE.Mesh(mergeParts([hlL, hlR, vent]), accentMat));
 
     // 6. Rotating Rear Combat Turret + Twin Heavy Autocannons + 4-Tube Side Rocket Pod
     turret = new THREE.Group();
-    turret.position.set(0, 1.88, 1.35);
+    turret.position.set(0, 1.98, 1.48);
     root.add(turret);
     upperBody.position.set(0, 0, 0);
     turret.add(upperBody);
 
-    const tRing = new THREE.CylinderGeometry(1.12, 1.22, 0.32, 12);
+    const tRing = new THREE.CylinderGeometry(1.2, 1.32, 0.36, 14);
     tRing.translate(0, -0.18, 0);
-    const tHousing = new THREE.BoxGeometry(1.85, 0.85, 2.05);
-    tHousing.translate(0, 0.32, 0.12);
+    const tHousing = new THREE.BoxGeometry(2.05, 0.92, 2.25);
+    tHousing.translate(0, 0.36, 0.14);
     const tMesh = new THREE.Mesh(mergeParts([tRing, tHousing]), bodyMat);
     tMesh.castShadow = true;
     upperBody.add(tMesh);
 
+    const tStripe = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.1, 0.48), warStripeMat);
+    tStripe.position.set(0, 0.84, 0.14);
+    upperBody.add(tStripe);
+
     const gunGeos: THREE.BufferGeometry[] = [];
-    for (const bx of [-0.36, 0.36]) {
-      const barrel = new THREE.CylinderGeometry(0.11, 0.14, 2.9, 8);
+    for (const bx of [-0.4, 0.4]) {
+      const barrel = new THREE.CylinderGeometry(0.12, 0.16, 3.15, 8);
       barrel.rotateX(Math.PI / 2);
-      barrel.translate(bx, 0.35, -1.95);
+      barrel.translate(bx, 0.38, -2.1);
       gunGeos.push(barrel);
-      const brake = new THREE.BoxGeometry(0.26, 0.24, 0.34);
-      brake.translate(bx, 0.35, -3.38);
+      const brake = new THREE.BoxGeometry(0.28, 0.26, 0.38);
+      brake.translate(bx, 0.38, -3.65);
       gunGeos.push(brake);
     }
-    const pod = new THREE.BoxGeometry(0.56, 0.62, 1.15);
-    pod.translate(1.22, 0.45, 0.15);
+    const pod = new THREE.BoxGeometry(0.62, 0.68, 1.25);
+    pod.translate(1.36, 0.48, 0.16);
     gunGeos.push(pod);
     const gMesh = new THREE.Mesh(mergeParts(gunGeos), darkMat);
     gMesh.castShadow = true;
     upperBody.add(gMesh);
 
-    const podGlow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.14), accentMat);
-    podGlow.position.set(1.22, 0.45, -0.45);
+    const podGlow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.14), accentMat);
+    podGlow.position.set(1.36, 0.48, -0.48);
     upperBody.add(podGlow);
 
     upperBody.add(weaponGroup);
-    muzzlePoint.position.set(0, 0.35, -3.55);
+    muzzlePoint.position.set(0, 0.38, -3.8);
     muzzleFlash.position.copy(muzzlePoint.position);
-    muzzleFlash.scale.setScalar(2.1);
+    muzzleFlash.scale.setScalar(2.3);
     weaponGroup.add(muzzlePoint, muzzleFlash);
   } else if (
     type === 'tank' ||

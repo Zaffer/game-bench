@@ -153,14 +153,14 @@ export class TextureBank {
       }
     }
 
-    // Fine grit, gravel, puddles, tire tracks, or steel treads
-    for (let i = 0; i < 2400; i++) {
+    // Fine grit, crisp desert pebbles, puddles, tire tracks, or steel treads
+    for (let i = 0; i < 3600; i++) {
       const x = rand() * size;
       const y = rand() * size;
-      const r = 1 + rand() * 3.8;
-      const dark = rand() > 0.5;
+      const r = kind === 'desert' ? 1.2 + rand() * 3.2 : 1 + rand() * 3.8;
+      const dark = rand() > 0.48;
       if (kind === 'desert') {
-        ctx.fillStyle = dark ? 'rgba(92,65,35,0.14)' : 'rgba(232,202,150,0.15)';
+        ctx.fillStyle = dark ? 'rgba(78,52,26,0.24)' : 'rgba(240,214,165,0.22)';
       } else if (kind === 'dock') {
         ctx.fillStyle = dark ? 'rgba(12,18,26,0.25)' : 'rgba(78,98,118,0.16)';
       } else if (kind === 'foundry') {
@@ -172,8 +172,22 @@ export class TextureBank {
       }
       ctx.fillRect(x, y, r, r);
 
-      bCtx.fillStyle = dark ? 'rgba(40,40,40,0.25)' : 'rgba(220,220,220,0.22)';
+      bCtx.fillStyle = dark ? 'rgba(32,32,32,0.35)' : 'rgba(230,230,230,0.32)';
       bCtx.fillRect(x, y, r, r);
+    }
+
+    if (kind === 'desert') {
+      // Crisp small desert stones & gravel clusters for high-frequency tactical ground sharpness
+      for (let i = 0; i < 160; i++) {
+        const sx = rand() * size;
+        const sy = rand() * size;
+        const rw = 3 + rand() * 5;
+        const rh = 2 + rand() * 4;
+        ctx.fillStyle = rand() > 0.4 ? 'rgba(105, 80, 52, 0.42)' : 'rgba(195, 165, 120, 0.38)';
+        ctx.fillRect(sx, sy, rw, rh);
+        bCtx.fillStyle = '#d8d8d8';
+        bCtx.fillRect(sx, sy, rw, rh);
+      }
     }
 
     // Theater-specific signature details

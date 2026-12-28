@@ -86,25 +86,27 @@ export const OPERATIONS: Record<OperationId, OperationDef> = {
       {
         title: 'PERIMETER BREACH',
         entries: [
-          { type: 'grunt', count: 6 },
-          { type: 'breacher', count: 2 },
+          { type: 'grunt', count: 8 },
+          { type: 'breacher', count: 4 },
+          { type: 'sniper', count: 1 },
         ],
       },
       {
         title: 'FLANKING SQUADS',
         entries: [
-          { type: 'grunt', count: 7 },
-          { type: 'breacher', count: 4 },
+          { type: 'grunt', count: 8 },
+          { type: 'breacher', count: 5 },
           { type: 'sniper', count: 2 },
+          { type: 'heavy', count: 1 },
         ],
       },
       {
         title: 'HEAVY ADVANCE',
         entries: [
-          { type: 'grunt', count: 6 },
-          { type: 'heavy', count: 2 },
+          { type: 'grunt', count: 7 },
+          { type: 'heavy', count: 3 },
           { type: 'mortar', count: 2 },
-          { type: 'drone', count: 4 },
+          { type: 'drone', count: 5 },
         ],
       },
       {

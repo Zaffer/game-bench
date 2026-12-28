@@ -16,12 +16,12 @@ export type MenuScreen =
   | null;
 
 const WEAPON_SVGS: Record<WeaponId, string> = {
-  carbine: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M8 15h14l4-4h34l4 2h38v4H66l-4 3H48l-3 7h-7l2-7H24l-5 4H8v-9z" fill="#b7cde0"/><rect x="40" y="7" width="14" height="3" fill="#38e2ff"/></svg>`,
-  shotgun: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M10 16h16l5-4h68v4H58l-4 3H30l-7 5H10v-8z" fill="#d8b48a"/><rect x="52" y="16" width="22" height="5" rx="1" fill="#f5a623"/></svg>`,
-  saw: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M6 14h18l4-4h44l5 2h32v5H70l-3 2H26l-6 4H6v-9z" fill="#9fb6a4"/><rect x="44" y="17" width="16" height="9" rx="1" fill="#f5a623"/></svg>`,
-  dmr: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M6 15h18l4-3h82v3H68l-5 3H34l-6 5H6v-8z" fill="#9bd2e8"/><rect x="34" y="7" width="24" height="3" fill="#38e2ff"/><rect x="74" y="11" width="34" height="2" fill="#38e2ff"/></svg>`,
-  grenadier: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M10 14h20l4-4h58v8H62l-5 4H34l-8 4H10v-12z" fill="#c89a78"/><circle cx="52" cy="15" r="7" fill="#f5a623" stroke="#182028" stroke-width="2"/></svg>`,
-  flamer: `<svg width="116" height="28" viewBox="0 0 116 28" fill="none"><path d="M14 14h22l5-3h58v5H44l-8 4H14v-6z" fill="#d48066"/><rect x="24" y="17" width="26" height="8" rx="4" fill="#ff5a22"/><circle cx="104" cy="13" r="4" fill="#ffae22"/></svg>`,
+  carbine: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M6 13h16l5-3h40l3 2h44v2h10v3h-10l-3 1H74l-4 3H54l-4 8h-8l2-8H31l-4 5h-6l2-5H6v-8z" fill="#b9d0e4"/><rect x="34" y="6" width="22" height="3" rx="1" fill="#38e2ff"/><rect x="44" y="4" width="6" height="2" fill="#f5a623"/><rect x="76" y="13" width="26" height="2" fill="#18222c"/></svg>`,
+  shotgun: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M8 15h18l6-4h88v3h-26v2h-22l-4 3H34l-8 7H8v-11z" fill="#d4b185"/><rect x="58" y="15" width="32" height="5" rx="1.5" fill="#f5a623"/><rect x="28" y="10" width="24" height="2" fill="#38e2ff"/></svg>`,
+  saw: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M4 12h18l5-4h48l5 2h42v4h-12v2H78l-4 3H28l-6 5H4v-12z" fill="#9fb9a6"/><rect x="46" y="17" width="20" height="11" rx="1.5" fill="#f5a623"/><rect x="32" y="6" width="20" height="2.5" fill="#38e2ff"/><path d="M98 16l6 8h-4l-6-8z" fill="#6f8074"/></svg>`,
+  dmr: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M4 14h20l5-3h98v3H76l-5 3H38l-7 6H4v-9z" fill="#9bd2e8"/><rect x="32" y="5" width="30" height="4" rx="1" fill="#38e2ff"/><rect x="82" y="10" width="38" height="2" fill="#38e2ff"/><rect x="44" y="17" width="10" height="8" rx="1" fill="#5e7f92"/></svg>`,
+  grenadier: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M8 13h22l5-4h68v9H68l-5 4H36l-8 5H8v-14z" fill="#c99b76"/><circle cx="56" cy="15" r="8" fill="#f5a623" stroke="#141c24" stroke-width="2"/><circle cx="56" cy="15" r="3" fill="#141c24"/><rect x="32" y="7" width="18" height="2.5" fill="#38e2ff"/></svg>`,
+  flamer: `<svg width="132" height="32" viewBox="0 0 132 32" fill="none"><path d="M10 13h24l5-3h72v5H48l-8 4H10v-6z" fill="#d4846a"/><rect x="24" y="17" width="34" height="9" rx="4.5" fill="#ff5a22"/><rect x="64" y="16" width="18" height="4" rx="1" fill="#f5a623"/><circle cx="118" cy="12" r="4.5" fill="#ffbe33"/></svg>`,
 };
 
 export class UiManager {
@@ -71,6 +71,9 @@ export class UiManager {
   private elMobWeapon!: HTMLElement;
   private elMobAmmo!: HTMLElement;
   private elMobFrag!: HTMLElement;
+  private elMobReloadGauge!: HTMLElement;
+  private elMobReloadSweet!: HTMLElement;
+  private elMobReloadCursor!: HTMLElement;
   private elSupportKeyLabel!: HTMLElement;
   private elDashKeyLabel!: HTMLElement;
   private elWeaponName!: HTMLElement;
@@ -139,7 +142,11 @@ export class UiManager {
                 <span id="hud-boss-name">BOSS</span>
                 <span id="hud-boss-phase">PHASE 1</span>
               </div>
-              <div class="boss-bar-track"><div class="boss-bar-fill" id="hud-boss-fill" style="width:100%"></div></div>
+              <div class="boss-bar-track">
+                <div class="boss-phase-notch" style="left:32%"></div>
+                <div class="boss-phase-notch" style="left:65%"></div>
+                <div class="boss-bar-fill" id="hud-boss-fill" style="width:100%"></div>
+              </div>
             </div>
             <div class="radio-banner" id="hud-radio" style="display:none;"></div>
           </div>
@@ -165,7 +172,11 @@ export class UiManager {
           <div class="mob-ammo">
             <span class="mob-weap" id="mob-weap">M41A</span>
             <span id="mob-ammo">32/32</span>
-            <span class="mob-frag" id="mob-frag">G:3</span>
+            <span class="mob-frag" id="mob-frag">G:4</span>
+          </div>
+          <div class="reload-gauge mob-reload-wrap" id="mob-reload-gauge" style="display:none;">
+            <div class="reload-sweet" id="mob-reload-sweet"></div>
+            <div class="reload-cursor" id="mob-reload-cursor"></div>
           </div>
         </div>
 
@@ -268,6 +279,9 @@ export class UiManager {
     this.elMobWeapon = this.root.querySelector('#mob-weap')!;
     this.elMobAmmo = this.root.querySelector('#mob-ammo')!;
     this.elMobFrag = this.root.querySelector('#mob-frag')!;
+    this.elMobReloadGauge = this.root.querySelector('#mob-reload-gauge')!;
+    this.elMobReloadSweet = this.root.querySelector('#mob-reload-sweet')!;
+    this.elMobReloadCursor = this.root.querySelector('#mob-reload-cursor')!;
     this.elSupportKeyLabel = this.root.querySelector('#hud-sup-key')!;
     this.elDashKeyLabel = this.root.querySelector('#hud-dash-key')!;
     this.elWeaponName = this.root.querySelector('#hud-weapon-name')!;
@@ -988,7 +1002,7 @@ export class UiManager {
           </div>
 
           <div class="debrief-grid">
-            <div class="debrief-stat"><span>SCORE</span><strong>${r?.score ?? 0}</strong></div>
+            <div class="debrief-stat"><span>SCORE</span><strong>${(r?.score ?? 0).toLocaleString()}</strong></div>
             <div class="debrief-stat"><span>HOSTILES KIA</span><strong>${r?.kills ?? 0}</strong></div>
             <div class="debrief-stat"><span>WAVE REACHED</span><strong>${r?.waveReached ?? 1}</strong></div>
             <div class="debrief-stat"><span>ACCURACY</span><strong>${r && r.accuracy !== null ? `${Math.round(r.accuracy * 100)}%` : '—'}</strong></div>
@@ -1156,8 +1170,13 @@ export class UiManager {
       this.elReloadSweet.style.left = `${wMin * 100}%`;
       this.elReloadSweet.style.width = `${(wMax - wMin) * 100}%`;
       this.elReloadCursor.style.left = `${s.reloadProgress * 100}%`;
+      this.elMobReloadGauge.style.display = 'block';
+      this.elMobReloadSweet.style.left = `${wMin * 100}%`;
+      this.elMobReloadSweet.style.width = `${(wMax - wMin) * 100}%`;
+      this.elMobReloadCursor.style.left = `${s.reloadProgress * 100}%`;
     } else {
       this.elReloadGauge.style.display = 'none';
+      this.elMobReloadGauge.style.display = 'none';
     }
 
     const isTouch = this.root.classList.contains('input-touch');

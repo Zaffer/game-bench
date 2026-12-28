@@ -263,10 +263,19 @@ body,
   margin-bottom: 5px;
 }
 .boss-bar-track {
+  position: relative;
   height: 10px;
   background: rgba(255, 255, 255, 0.12);
   border-radius: 2px;
   overflow: hidden;
+}
+.boss-phase-notch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(10, 14, 19, 0.85);
+  z-index: 2;
 }
 .boss-bar-fill {
   height: 100%;
@@ -1061,6 +1070,7 @@ body,
   /* Slim single-row Vitals + Stamina + Ammo bar docked cleanly BELOW top row (zero overlap with minimap!) */
   .mobile-top-strip {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -1148,14 +1158,18 @@ body,
     font-size: 0.68em;
     white-space: nowrap;
   }
-  /* Left outer-edge tactical column: SWAP / RLD / SUP */
+  /* Left outer-edge weapon column: SWAP / RLD / FRAG */
   .touch-actions > [data-touch='swap'] { grid-column: 1; grid-row: 1; }
   .touch-actions > [data-touch='reload'] { grid-column: 1; grid-row: 2; }
-  .touch-actions > #touch-sup-cycle { grid-column: 1; grid-row: 3; }
-  /* Right outer-edge combat column: FRAG / A-10 / DASH */
-  .touch-actions > [data-touch='grenade'] { grid-column: 3; grid-row: 1; }
+  .touch-actions > [data-touch='grenade'] { grid-column: 1; grid-row: 3; }
+  /* Right outer-edge consolidated Fire Support + Dash column: SUP -> A-10 -> DASH */
+  .touch-actions > #touch-sup-cycle { grid-column: 3; grid-row: 1; }
   .touch-actions > #touch-sup-btn { grid-column: 3; grid-row: 2; }
   .touch-actions > [data-touch='dash'] { grid-column: 3; grid-row: 3; }
+  .mob-reload-wrap {
+    margin-top: 4px;
+    width: 100%;
+  }
   .stick-zone {
     width: 108px;
     height: 108px;
@@ -1200,13 +1214,14 @@ body,
     gap: 7px;
     margin-top: 2px;
   }
-  /* Dock Radio toast cleanly at bottom-center right above 44px touch action pills */
+  /* Dock Radio/Boss cleanly at top-center right BELOW the mobile vitals strip (ZERO overlap with bottom buttons!) */
   .hud-center-top {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 58px;
-    max-width: 440px;
+    top: 58px;
+    bottom: auto;
+    max-width: 340px;
     pointer-events: none;
   }
   .radio-banner {
@@ -1299,14 +1314,30 @@ body,
     margin-left: -21px;
     margin-top: -21px;
   }
+  /* Ergonomic dual thumb-arc clusters right beside L/R thumbsticks (ZERO unreachable bottom-center buttons!) */
   .touch-actions {
-    bottom: 8px;
-    gap: 6px;
+    left: 122px;
+    right: 122px;
+    transform: none;
+    bottom: 10px;
+    display: grid;
+    grid-template-columns: 74px 74px 1fr 84px 76px;
+    grid-template-rows: 44px 44px;
+    gap: 8px;
+    pointer-events: none;
   }
-  .touch-btn {
-    min-width: 54px;
+  .touch-actions > .touch-btn {
+    pointer-events: auto;
+    min-width: 0;
+    width: 100%;
     height: 44px;
-    padding: 0 8px;
-    font-size: 0.68em;
+    padding: 0 6px;
+    font-size: 0.66em;
   }
+  .touch-actions > [data-touch='swap'] { grid-column: 1; grid-row: 1; }
+  .touch-actions > [data-touch='reload'] { grid-column: 1; grid-row: 2; }
+  .touch-actions > [data-touch='grenade'] { grid-column: 2; grid-row: 2; }
+  .touch-actions > #touch-sup-cycle { grid-column: 4; grid-row: 1; }
+  .touch-actions > #touch-sup-btn { grid-column: 4; grid-row: 2; }
+  .touch-actions > [data-touch='dash'] { grid-column: 5; grid-row: 2; }
 }

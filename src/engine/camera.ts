@@ -27,10 +27,10 @@ export class TacticalCamera {
     this.camera.aspect = safeAspect;
 
     if (safeAspect < 0.85) {
-      // Mobile Portrait: wider 54° FoV for crisp flank awareness in narrow viewport
-      this.camera.fov = 54;
-      this.baseHeight = 26.5;
-      this.baseBack = 19.8;
+      // Mobile Portrait: elevated & wide 58° FoV so 9:19 phones have true horizontal flank awareness (no tunnel vision!)
+      this.camera.fov = 58;
+      this.baseHeight = 31.5;
+      this.baseBack = 22.8;
     } else if (safeAspect > 2.15) {
       // Ultrawide 21:9 / 32:9: cinematic panoramic warzone framing
       this.camera.fov = 37;
@@ -86,10 +86,10 @@ export class TacticalCamera {
     const leadDist = bossPos ? 2.4 : 4.2;
     let rawX = playerX + aimDirX * leadDist;
     let rawZ = playerZ + aimDirZ * leadDist;
-    // Dynamic Boss-Framing: blend camera midpoint toward Boss + pull height up so Boss has generous HUD clearance!
+    // Dynamic Boss-Framing: blend camera midpoint toward Boss + pull height up so Boss clears bottom HUD cleanly!
     if (bossPos) {
-      rawX = rawX * 0.62 + bossPos.x * 0.38;
-      rawZ = rawZ * 0.62 + bossPos.z * 0.38;
+      rawX = rawX * 0.58 + bossPos.x * 0.42;
+      rawZ = rawZ * 0.58 + bossPos.z * 0.42 + (bossPos.z > playerZ ? 2.2 : 0);
     }
 
     const desiredX = clamp(rawX, -arenaHalfW + 5.5, arenaHalfW - 5.5);
@@ -99,7 +99,7 @@ export class TacticalCamera {
     this.currentLook.x += (desiredX - this.currentLook.x) * smooth;
     this.currentLook.z += (desiredZ - this.currentLook.z) * smooth;
 
-    const targetExtraH = bossPos ? 5.6 : 0;
+    const targetExtraH = bossPos ? 6.4 : 0;
     this.currentExtraHeight += (targetExtraH - this.currentExtraHeight) * (1 - Math.exp(-4.0 * dt));
 
     const kickDecay = Math.exp(-16 * dt);
