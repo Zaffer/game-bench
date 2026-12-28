@@ -31,6 +31,7 @@ interface Enemy extends Actor {
   cd: number;
   telegraph: number;
   speed: number;
+  laser?: THREE.Mesh;
 }
 
 interface Pickup {
@@ -215,7 +216,7 @@ export class Game {
     const h = window.innerHeight;
     const aspect = w / h;
     document.body.classList.toggle("ultrawide", aspect > 2.0);
-    document.body.classList.toggle("mobile", matchMedia("(pointer: coarse)").matches);
+    document.body.classList.toggle("mobile", matchMedia("(pointer: coarse)").matches || this.input.actions.usingTouch);
     const prCap = this.settings.gfx === "low" ? 1 : this.settings.gfx === "medium" ? 1 : Math.min(devicePixelRatio, 1.15);
     this.renderer.setPixelRatio(prCap);
     this.renderer.setSize(w, h, false);
@@ -499,18 +500,20 @@ export class Game {
     if (edge === 3) { x = rim; z = (Math.random() - 0.5) * 22; }
     const mesh = this.assets.clone(def.model);
     mesh.scale.setScalar(def.scale * (def.flying ? 1.25 : 1.4));
+    const tint = kind === "sniper" ? 0x3a1848 : kind === "rusher" ? 0x6a2808 : kind === "shield" ? 0x143048 : kind === "drone" ? 0x4a2010 : 0x4a140c;
+    const ring = kind === "sniper" ? 0xc070ff : kind === "rusher" ? 0xff8844 : kind === "shield" ? 0x66a0ff : 0xff5533;
     mesh.traverse((o: THREE.Object3D) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const src = m.material as THREE.MeshStandardMaterial;
       const mat = src.clone();
-      mat.emissive = new THREE.Color(0x4a140c);
-      mat.emissiveIntensity = 0.42;
+      mat.emissive = new THREE.Color(tint);
+      mat.emissiveIntensity = 0.48;
       m.material = mat;
     });
     const mark = new THREE.Mesh(
       new THREE.RingGeometry(0.48, 0.68, 18),
-      new THREE.MeshBasicMaterial({ color: 0xff5533, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }),
     );
     mark.rotation.x = -Math.PI / 2;
     mark.position.y = 0.05;
@@ -529,6 +532,28 @@ export class Game {
       id, kind, mesh, body, collider, hp: def.hp * hpMul, maxHp: def.hp * hpMul,
       yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed,
     });
+    if (kind === "sniper") {
+      const laser = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 1, 6),
+        new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: 0.85 }),
+      );
+      laser.visible = false;
+      this.scene.add(laser);
+      this.enemies[this.enemies.length - 1].laser = laser;
+    }
+  }
+
+  aimSniperLaser(e: Enemy, on: boolean) {
+    if (!e.laser) return;
+    e.laser.visible = on;
+    if (!on) return;
+    const a = e.body.translation();
+    const b = this.player.mesh.position;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    e.laser.position.set((a.x + b.x) / 2, 1.25, (a.z + b.z) / 2);
+    e.laser.scale.set(1, len, 1);
+    e.laser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, 0, dz / len));
   }
 
   showHud(v: boolean) {
@@ -560,6 +585,7 @@ export class Game {
     const mouseAim = this.mouseAimDir();
     const actions = this.input.sample(mouseAim);
     const wantTouch = document.body.classList.contains("mobile") || actions.usingTouch;
+    if (actions.usingTouch) document.body.classList.add("mobile");
     document.getElementById("touch")!.classList.toggle("hidden", !wantTouch || this.paused);
 
     if (this.input.pressed("pause") && !this.upgradeWait) {
@@ -908,15 +934,20 @@ export class Game {
       if (e.kind === "sniper") {
         if (dist < 10) { mx = -dx / dist; mz = -dz / dist; }
         else if (dist > 22) { mx = dx / dist; mz = dz / dist; }
-        if (dist < def.range && e.cd <= 0) {
+        if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
           e.telegraph += dt;
+          this.aimSniperLaser(e, true);
           if (e.telegraph > 0.7) {
             this.enemyShot(t.x, 1.1, t.z, def.range, def.damage * dmgMul, e.collider, 0.03);
             e.cd = def.cooldown;
             e.telegraph = 0;
+            this.aimSniperLaser(e, false);
             this.audio.play("dmr", 0.35);
           }
-        } else e.telegraph = 0;
+        } else {
+          e.telegraph = 0;
+          this.aimSniperLaser(e, false);
+        }
       } else if (e.kind === "rusher" || e.kind === "shield") {
         mx = dx / dist; mz = dz / dist;
         if (dist < def.range && e.cd <= 0) {
@@ -936,8 +967,7 @@ export class Game {
         if (dist > def.range * 0.7) { mx = dx / dist; mz = dz / dist; }
         else if (dist < 5) { mx = -dx / dist; mz = -dz / dist; }
         if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
-          const shots = e.kind === "heavy" || e.kind === "technical" ? 1 : 1;
-          for (let i = 0; i < shots; i++) {
+          if (e.kind !== "tank") {
             this.enemyShot(t.x, 1.05, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
           }
           if (e.kind === "tank") this.spawnRocket(t.x, t.z, e.yaw, def.damage * dmgMul, 3.5, false);
@@ -1041,6 +1071,7 @@ export class Game {
     }
     this.world.removeRigidBody(e.body);
     this.scene.remove(e.mesh);
+    if (e.laser) this.scene.remove(e.laser);
     this.enemies = this.enemies.filter((x) => x.id !== e.id);
     this.audio.play("hurt", 0.25, 0.7);
   }
