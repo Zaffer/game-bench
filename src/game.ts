@@ -1145,7 +1145,7 @@ export class Game {
     mesh.scale.setScalar(1.55);
     this.scene.add(mesh);
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.3, z));
-    const collider = this.world.createCollider(this.rapier.ColliderDesc.ball(0.35).setSensor(true), body);
+    const collider = this.world.createCollider(this.rapier.ColliderDesc.ball(0.55).setSensor(true), body);
     const id = this.nextId++;
     this.tags.set(collider.handle, { kind: "pickup", id });
     this.pickups.push({ id, kind, mesh, body, collider });
