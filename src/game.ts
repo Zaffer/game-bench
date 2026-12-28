@@ -669,7 +669,7 @@ export class Game {
     const actions = this.input.sample(mouseAim);
     const wantTouch = document.body.classList.contains("mobile") || actions.usingTouch;
     if (actions.usingTouch) document.body.classList.add("mobile");
-    document.getElementById("touch")!.classList.toggle("hidden", !wantTouch || this.paused);
+    document.getElementById("touch")!.classList.toggle("hidden", !wantTouch || this.paused || this.upgradeWait);
 
     if (this.input.pressed("pause") && !this.upgradeWait) {
       this.paused = !this.paused;
