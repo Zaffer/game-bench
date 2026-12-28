@@ -82,7 +82,8 @@ export class UI {
     this.focus = 0;
     this.highlight();
     const playing = this.game.inMission || this.game.paused;
-    if (!playing && name !== "pause") this.game.showHud(false);
+    if (name === "upgrade" || name === "result" || name === "complete") this.game.showHud(false);
+    else if (!playing && name !== "pause") this.game.showHud(false);
   }
 
   hideAll() {

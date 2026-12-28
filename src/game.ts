@@ -679,8 +679,10 @@ export class Game {
     if (this.paused || this.upgradeWait) {
       this.updateCamera(dt);
       this.render();
-      this.drawHud();
-      this.drawMinimap();
+      if (this.paused) {
+        this.drawHud();
+        this.drawMinimap();
+      }
       return;
     }
 
