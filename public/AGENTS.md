@@ -121,10 +121,10 @@ Whenever a run finishes (**Mission Victory** or **KIA / Game Over**), the game n
      //   score: number,
      //   kills: number,
      //   waveReached: number,
-     //   accuracy: number,
+     //   accuracy: number | null,
      //   timeElapsed: number,
      //   creditsEarned: number,
-     //   rank: "C" | "B" | "A" | "S",
+     //   rank: "F" | "C" | "B" | "A" | "S",
      //   medals: string[],
      //   timestamp: number
      // }

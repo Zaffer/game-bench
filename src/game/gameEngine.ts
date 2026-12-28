@@ -1126,7 +1126,7 @@ export class GameEngine {
             this.weaponAmmo[this.activeWeaponSlot] = weapon.magSize;
             this.activeReloadBuffTimer = 5.0;
             this.audio.playReloadClick(true);
-            this.addCallout(this.playerX, 2.5, this.playerZ, 'TACTICAL RELOAD! +35% DMG', '#4dff9b', true);
+            this.addCallout(this.playerX, 2.5, this.playerZ, 'TACTICAL RELOAD! +35% DMG', '#7affb8', true);
           } else {
             // Jam slight penalty
             this.reloadTimer += 0.35;
@@ -1521,14 +1521,15 @@ export class GameEngine {
       }
     } else if (id === 'sentry') {
       this.showRadio('OVERLORD: AUTO-SENTRY POD DEPLOYED!');
-      const rawSx = this.playerX + this.playerAimDirX * 3.0;
-      const rawSz = this.playerZ + this.playerAimDirZ * 3.0;
-      const clearSpot = this.findClearDropSpot(rawSx, rawSz, 1.35);
+      const rawSx = this.playerX + this.playerAimDirX * 3.6;
+      const rawSz = this.playerZ + this.playerAimDirZ * 3.6;
+      const clearSpot = this.findClearDropSpot(rawSx, rawSz, 1.45);
       const sx = clearSpot.x;
       const sz = clearSpot.z;
       const visual = buildSentryTurretMesh();
       visual.root.position.set(sx, 0, sz);
       this.renderer.scene.add(visual.root);
+      this.vfx.spawnDropBeam(sx, sz, 0x38e2ff);
       this.vfx.spawnExplosion(sx, 0.3, sz, 2.2, 0x38d9ff, true);
       this.audio.playExplosion(0.5);
       this.sentries.push({
@@ -1549,8 +1550,9 @@ export class GameEngine {
       const w1 = this.getSecondaryWeaponDef();
       this.weaponAmmo = [w0.magSize, w1.magSize];
       this.reloading = false;
+      this.vfx.spawnDropBeam(this.playerX, this.playerZ, 0x4be37a);
       this.vfx.spawnExplosion(this.playerX, 0.4, this.playerZ, 2.8, 0x4be37a, true);
-      this.addCallout(this.playerX, 2.6, this.playerZ, '+HP +ARMOR +AMMO', '#5cff9d', true);
+      this.addCallout(this.playerX, 2.6, this.playerZ, '+HP +ARMOR +AMMO', '#7affb8', true);
     } else if (id === 'emp') {
       this.showRadio('EW-COMMAND: EMP MORTAR SALVO IMPACTING!');
       for (let i = 0; i < 3; i++) {
@@ -2260,7 +2262,7 @@ export class GameEngine {
       const count = m ? Number(m[1]) + 1 : 2;
       existingBlast.text = `CHAIN DETONATION! ×${count}`;
     } else {
-      this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#ffe666', true);
+      this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#fff066', true);
     }
     this.triggerExplosion(b.x, b.z, 6.4, 210, true, 0xff5a1f);
   }
@@ -3087,23 +3089,29 @@ export class GameEngine {
       if (Math.abs(x) > this.currentOp.halfWidth - 2.5 || z < this.arena.playableMinZ + 1.5 || z > this.currentOp.halfDepth - 2.5) {
         return false;
       }
-      if (Math.hypot(x - this.playerX, z - this.playerZ) < 2.2) return false;
+      if (Math.hypot(x - this.playerX, z - this.playerZ) < 3.2) return false;
+      for (const s of this.sentries) {
+        if (Math.hypot(x - s.x, z - s.z) < 2.8) return false;
+      }
       for (const c of this.arena.covers) {
         if (!c.alive) continue;
-        if (Math.abs(x - c.x) < c.hx + rad + 0.35 && Math.abs(z - c.z) < c.hz + rad + 0.35) return false;
+        if (Math.abs(x - c.x) < c.hx + rad + 0.45 && Math.abs(z - c.z) < c.hz + rad + 0.45) return false;
       }
       return true;
     };
     if (isClear(tx, tz)) return { x: tx, z: tz };
-    for (let ring = 2.6; ring <= 8.0; ring += 1.4) {
-      for (let a = 0; a < 8; a++) {
-        const ang = (a / 8) * Math.PI * 2;
+    for (let ring = 3.4; ring <= 9.6; ring += 1.2) {
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
         const cx = this.playerX + Math.cos(ang) * ring;
         const cz = this.playerZ + Math.sin(ang) * ring;
         if (isClear(cx, cz)) return { x: cx, z: cz };
       }
     }
-    return { x: tx, z: tz };
+    return {
+      x: Math.max(-this.currentOp.halfWidth + 3, Math.min(this.currentOp.halfWidth - 3, this.playerX + this.playerAimDirX * 3.4)),
+      z: Math.max(this.arena.playableMinZ + 2, Math.min(this.currentOp.halfDepth - 3, this.playerZ + this.playerAimDirZ * 3.4)),
+    };
   }
 
   private disposeObject3D(root: THREE.Object3D): void {

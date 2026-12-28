@@ -513,6 +513,109 @@ export class TextureBank {
     return tex;
   }
 
+  public getRunwayTexture(kind: 'desert' | 'arctic'): THREE.CanvasTexture {
+    const key = `runway_${kind}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    const rand = seededRandom(kind === 'arctic' ? 409 : 701);
+
+    ctx.fillStyle = kind === 'arctic' ? '#58758c' : '#33312d';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Concrete slab expansion joints
+    ctx.strokeStyle = kind === 'arctic' ? 'rgba(28, 44, 58, 0.36)' : 'rgba(14, 13, 11, 0.42)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.lineTo(512, 128);
+    ctx.stroke();
+
+    // Fine aggregate tarmac grain & weathered tire skid streaks
+    for (let i = 0; i < 2200; i++) {
+      const x = rand() * 512;
+      const y = rand() * 256;
+      const dark = rand() > 0.48;
+      ctx.fillStyle =
+        kind === 'arctic'
+          ? dark
+            ? 'rgba(34, 54, 70, 0.22)'
+            : 'rgba(218, 238, 252, 0.24)'
+          : dark
+            ? 'rgba(18, 17, 15, 0.26)'
+            : 'rgba(138, 124, 102, 0.18)';
+      ctx.fillRect(x, y, 2 + rand() * 3, 1.5 + rand() * 2.5);
+    }
+
+    // Aircraft/vehicle rubber tire tracks down the lanes
+    ctx.fillStyle = kind === 'arctic' ? 'rgba(30, 46, 60, 0.18)' : 'rgba(12, 12, 10, 0.26)';
+    for (const ty of [68, 92, 164, 188]) {
+      ctx.fillRect(0, ty, 512, 8);
+    }
+
+    // Wind-blown sand or snow frost creeping across outer edges
+    for (let i = 0; i < 28; i++) {
+      const px = rand() * 512;
+      const py = rand() > 0.5 ? rand() * 44 : 212 + rand() * 44;
+      const rad = 18 + rand() * 34;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+      g.addColorStop(0, kind === 'arctic' ? 'rgba(232, 246, 255, 0.44)' : 'rgba(184, 146, 94, 0.34)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = configureRepeat(new THREE.CanvasTexture(c), 4, 1, true);
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getConcreteTexture(baseHex: string): THREE.CanvasTexture {
+    const key = `concrete_${baseHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const rand = seededRandom(baseHex.charCodeAt(1) * 197 + 53);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Poured concrete aggregate grain + formwork seam lines + bottom grime
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(20,22,24,0.16)' : 'rgba(255,255,255,0.14)';
+      ctx.fillRect(rand() * 256, rand() * 128, 2 + rand() * 3, 2 + rand() * 2);
+    }
+    const grime = ctx.createLinearGradient(0, 88, 0, 128);
+    grime.addColorStop(0, 'rgba(22,18,14,0)');
+    grime.addColorStop(1, 'rgba(22,18,14,0.42)');
+    ctx.fillStyle = grime;
+    ctx.fillRect(0, 88, 256, 40);
+    ctx.strokeStyle = 'rgba(18,20,22,0.34)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, 252, 124);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
   public getFloodlightPoolTexture(hexCss: string): THREE.CanvasTexture {
     const key = `flood_${hexCss}`;
     const existing = this.propCache.get(key);

@@ -76,6 +76,26 @@ interface FlashSlot {
   colorHex: number;
 }
 
+interface CoreBlastSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  maxRadius: number;
+  life: number;
+  maxLife: number;
+  colorHex: number;
+}
+
+interface DropBeamSlot {
+  active: boolean;
+  x: number;
+  z: number;
+  life: number;
+  maxLife: number;
+  colorHex: number;
+}
+
 function createSoftCloudTexture(): THREE.CanvasTexture {
   const size = 128;
   const c = document.createElement('canvas');
@@ -148,6 +168,18 @@ export class VfxSystem {
   private flashes: FlashSlot[] = [];
   private flashCursor = 0;
   private flashMesh: THREE.InstancedMesh;
+
+  // 4c. Pooled 3D Incandescent Explosion Core Spheres (4-stage volumetric blast punch!)
+  private readonly maxCores = 10;
+  private cores: CoreBlastSlot[] = [];
+  private coreCursor = 0;
+  private coreMesh: THREE.InstancedMesh;
+
+  // 4d. Pooled Orbital Drop-Pod Energy Beams (Sentry & Resupply orbital drop streaks!)
+  private readonly maxBeams = 4;
+  private beams: DropBeamSlot[] = [];
+  private beamCursor = 0;
+  private beamMesh: THREE.InstancedMesh;
 
   // 5. Pre-allocated Pooled TSL Shockwave Rings (12 rings created at boot — ZERO mid-frame shader compiles!)
   private readonly maxShockwaves = 12;
@@ -274,6 +306,44 @@ export class VfxSystem {
     }
     this.scene.add(this.flashMesh);
 
+    // 4c. Blazing 3D Explosion Core Spheres
+    const coreGeo = new THREE.IcosahedronGeometry(1, 1);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.coreMesh = new THREE.InstancedMesh(coreGeo, coreMat, this.maxCores);
+    this.coreMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.coreMesh.frustumCulled = false;
+    this.coreMesh.count = 0;
+    for (let i = 0; i < this.maxCores; i++) {
+      this.cores.push({ active: false, x: 0, y: 0, z: 0, maxRadius: 2, life: 0, maxLife: 0.22, colorHex: 0xffe488 });
+    }
+    this.scene.add(this.coreMesh);
+
+    // 4d. Orbital Drop-Pod Sky Beams
+    const beamGeo = new THREE.CylinderGeometry(0.45, 0.85, 22, 10, 1, true);
+    beamGeo.translate(0, 11, 0);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.beamMesh = new THREE.InstancedMesh(beamGeo, beamMat, this.maxBeams);
+    this.beamMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.beamMesh.frustumCulled = false;
+    this.beamMesh.count = 0;
+    for (let i = 0; i < this.maxBeams; i++) {
+      this.beams.push({ active: false, x: 0, z: 0, life: 0, maxLife: 0.45, colorHex: 0x38e2ff });
+    }
+    this.scene.add(this.beamMesh);
+
     // 5. Pre-allocate Shockwave Ring Pool at boot (ZERO mid-combat shader compilation!)
     for (let i = 0; i < this.maxShockwaves; i++) {
       const { material, uOpacity, uColor } = createShockwaveMaterial(0xff6b22);
@@ -354,6 +424,10 @@ export class VfxSystem {
     this.scorchMesh.count = 0;
     for (const f of this.flashes) f.active = false;
     this.flashMesh.count = 0;
+    for (const c of this.cores) c.active = false;
+    this.coreMesh.count = 0;
+    for (const b of this.beams) b.active = false;
+    this.beamMesh.count = 0;
     for (const r of this.shockwaves) {
       r.active = false;
       r.mesh.visible = false;
@@ -466,41 +540,66 @@ export class VfxSystem {
     this.scorchMesh.instanceMatrix.needsUpdate = true;
   }
 
+  public spawnDropBeam(x: number, z: number, colorHex = 0x38e2ff): void {
+    const slot = this.beams[this.beamCursor];
+    this.beamCursor = (this.beamCursor + 1) % this.maxBeams;
+    slot.active = true;
+    slot.x = x;
+    slot.z = z;
+    slot.life = 0.48;
+    slot.maxLife = 0.48;
+    slot.colorHex = colorHex;
+  }
+
   public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22, isDeploy = false): void {
+    // Stage 1: Blazing 3D Incandescent Explosion Core Sphere!
+    const cSlot = this.cores[this.coreCursor];
+    this.coreCursor = (this.coreCursor + 1) % this.maxCores;
+    cSlot.active = true;
+    cSlot.x = x;
+    cSlot.y = Math.max(0.75, y + 0.55);
+    cSlot.z = z;
+    cSlot.maxRadius = isDeploy ? radius * 0.42 : radius * 0.62;
+    cSlot.maxLife = isDeploy ? 0.18 : 0.24;
+    cSlot.life = cSlot.maxLife;
+    cSlot.colorHex = colorHex;
+
     // Dynamic 3D PointLight illuminates nearby containers, Humvees & bosses on hardware GPU!
     if (this.enableDynamicLights) {
       this.explosionLight.color.setHex(colorHex);
       this.explosionLight.position.set(x, Math.max(1.8, y + 1.4), z);
-      this.explosionLight.intensity = isDeploy ? 24 : Math.min(58, radius * 10);
+      this.explosionLight.intensity = isDeploy ? 28 : Math.min(68, radius * 12);
       this.explosionLight.visible = true;
-      this.explosionLightMaxLife = isDeploy ? 0.22 : 0.34;
+      this.explosionLightMaxLife = isDeploy ? 0.24 : 0.38;
       this.explosionLightLife = this.explosionLightMaxLife;
     }
     // Warm subtle ground bounce light
     if (!isDeploy) {
-      this.spawnGroundFlash(x, z, radius * 1.15, colorHex, 0.22);
+      this.spawnGroundFlash(x, z, radius * 1.4, colorHex, 0.26);
     }
 
-    const fireCount = isDeploy ? 3 : Math.min(7, Math.max(4, Math.round(radius * 1.3)));
+    // Stage 2: Rich Volumetric Fireball Cloud
+    const fireCount = isDeploy ? 4 : Math.min(10, Math.max(6, Math.round(radius * 1.8)));
     for (let i = 0; i < fireCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = Math.random() * radius * 0.85;
+      const spd = Math.random() * radius * 0.95;
       this.spawnSoftPuff(
-        x + (Math.random() - 0.5) * radius * 0.35, y + 0.65, z + (Math.random() - 0.5) * radius * 0.35,
-        Math.cos(a) * spd, 2.2 + Math.random() * 2.4, Math.sin(a) * spd,
-        radius * 0.48, radius * 1.25, 0.32 + Math.random() * 0.14, true, colorHex
+        x + (Math.random() - 0.5) * radius * 0.42, y + 0.7, z + (Math.random() - 0.5) * radius * 0.42,
+        Math.cos(a) * spd, 2.8 + Math.random() * 2.8, Math.sin(a) * spd,
+        radius * 0.56, radius * 1.45, 0.42 + Math.random() * 0.18, true, colorHex
       );
     }
 
+    // Stage 3: Rising Dark Tactical Smoke Plume
     if (!isDeploy) {
-      const smokeCount = Math.min(5, Math.max(3, Math.round(radius * 0.85)));
+      const smokeCount = Math.min(7, Math.max(4, Math.round(radius * 1.15)));
       for (let i = 0; i < smokeCount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const spd = (0.3 + Math.random() * 0.65) * radius * 0.8;
+        const spd = (0.3 + Math.random() * 0.65) * radius * 0.85;
         this.spawnSoftPuff(
-          x + (Math.random() - 0.5) * radius * 0.55, y + 0.9, z + (Math.random() - 0.5) * radius * 0.55,
-          Math.cos(a) * spd, 2.4 + Math.random() * 2.0, Math.sin(a) * spd,
-          radius * 0.55, radius * 1.6, 0.78 + Math.random() * 0.3, false, 0x262422
+          x + (Math.random() - 0.5) * radius * 0.55, y + 1.0, z + (Math.random() - 0.5) * radius * 0.55,
+          Math.cos(a) * spd, 3.0 + Math.random() * 2.2, Math.sin(a) * spd,
+          radius * 0.65, radius * 1.9, 1.05 + Math.random() * 0.35, false, 0x22201e
         );
       }
       this.stampScorch(x, z, radius);
@@ -696,6 +795,63 @@ export class VfxSystem {
       }
     }
 
+    // 4c. 3D Incandescent Explosion Core Spheres
+    let activeCores = 0;
+    for (let i = 0; i < this.maxCores; i++) {
+      const c = this.cores[i];
+      if (!c.active) continue;
+      c.life -= dt;
+      if (c.life <= 0) {
+        c.active = false;
+        continue;
+      }
+      const t = 1 - c.life / c.maxLife;
+      const rad = c.maxRadius * (0.35 + 0.85 * Math.sin(t * Math.PI));
+      this.dummy.position.set(c.x, c.y + t * 0.7, c.z);
+      this.dummy.rotation.set(t * 2, t * 3, 0);
+      this.dummy.scale.setScalar(Math.max(0.05, rad));
+      this.dummy.updateMatrix();
+      this.coreMesh.setMatrixAt(activeCores, this.dummy.matrix);
+      this.tmpColor.setHex(0xffffff).lerp(this.tmpColor2.setHex(c.colorHex), t).multiplyScalar(1 - t * 0.85);
+      this.coreMesh.setColorAt(activeCores, this.tmpColor);
+      activeCores++;
+    }
+    if (activeCores > 0 || this.coreMesh.count !== 0) {
+      this.coreMesh.count = activeCores;
+      if (activeCores > 0) {
+        this.coreMesh.instanceMatrix.needsUpdate = true;
+        if (this.coreMesh.instanceColor) this.coreMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // 4d. Orbital Drop-Pod Sky Beams
+    let activeBeams = 0;
+    for (let i = 0; i < this.maxBeams; i++) {
+      const b = this.beams[i];
+      if (!b.active) continue;
+      b.life -= dt;
+      if (b.life <= 0) {
+        b.active = false;
+        continue;
+      }
+      const k = b.life / b.maxLife;
+      this.dummy.position.set(b.x, 0.05, b.z);
+      this.dummy.rotation.set(0, k * 4, 0);
+      this.dummy.scale.set(Math.max(0.08, k * 1.15), 1, Math.max(0.08, k * 1.15));
+      this.dummy.updateMatrix();
+      this.beamMesh.setMatrixAt(activeBeams, this.dummy.matrix);
+      this.tmpColor.setHex(b.colorHex).multiplyScalar(k);
+      this.beamMesh.setColorAt(activeBeams, this.tmpColor);
+      activeBeams++;
+    }
+    if (activeBeams > 0 || this.beamMesh.count !== 0) {
+      this.beamMesh.count = activeBeams;
+      if (activeBeams > 0) {
+        this.beamMesh.instanceMatrix.needsUpdate = true;
+        if (this.beamMesh.instanceColor) this.beamMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
     // 5. Weather particles (updated every 2nd frame)
     this.weatherFrameSkip = (this.weatherFrameSkip + 1) & 1;
     if (this.weatherFrameSkip === 0) {
@@ -749,6 +905,8 @@ export class VfxSystem {
       this.shellMesh,
       this.scorchMesh,
       this.flashMesh,
+      this.coreMesh,
+      this.beamMesh,
       this.weatherMesh,
       this.explosionLight
     );

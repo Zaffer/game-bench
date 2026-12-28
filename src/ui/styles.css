@@ -181,8 +181,13 @@ body,
   white-space: nowrap;
 }
 .callout-item.big {
-  font-size: 1.32em;
-  letter-spacing: 0.09em;
+  font-size: 1.2em;
+  letter-spacing: 0.08em;
+  background: rgba(7, 12, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 3px 10px;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
 }
 
 /* HUD Top Row */
@@ -1151,11 +1156,11 @@ body,
     left: 10px;
     right: 10px;
     transform: none;
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 138px);
     display: grid;
     grid-template-columns: 78px 1fr 88px;
     grid-template-rows: repeat(3, 44px);
-    row-gap: 7px;
+    row-gap: 6px;
     pointer-events: none;
   }
   .touch-actions > .touch-btn {
@@ -1324,16 +1329,16 @@ body,
     margin-left: -21px;
     margin-top: -21px;
   }
-  /* Ergonomic dual thumb-arc clusters right beside L/R thumbsticks (ZERO unreachable bottom-center buttons!) */
+  /* Ergonomic dual thumb-arc clusters with >=26px safe thumbstick clearance (no accidental misfires!) */
   .touch-actions {
-    left: 122px;
-    right: 122px;
+    left: 140px;
+    right: 140px;
     transform: none;
     bottom: 10px;
     display: grid;
-    grid-template-columns: 74px 74px 1fr 84px 76px;
+    grid-template-columns: 68px 68px 1fr 78px 70px;
     grid-template-rows: 44px 44px;
-    gap: 8px;
+    gap: 7px;
     pointer-events: none;
   }
   .touch-actions > .touch-btn {

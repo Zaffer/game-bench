@@ -71,6 +71,7 @@ export class ArenaBuilder {
   public sunOffset: [number, number, number] = [26, 44, 18];
   public hemiLight: THREE.HemisphereLight | null = null;
   public radarDishes: THREE.Object3D[] = [];
+  public searchlights: THREE.Object3D[] = [];
   public playableMinZ = -28;
 
   // Instanced pools for destructible barriers, crates & explosive barrels (cuts ~95 draw calls -> 6!)
@@ -230,6 +231,25 @@ export class ArenaBuilder {
         dishGroup.add(mast, dish);
         this.group.add(dishGroup);
         this.radarDishes.push(dishGroup);
+
+        // Sweeping volumetric corner watchtower searchlight beam (brings Main Menu & night bases alive!)
+        const beamPivot = new THREE.Group();
+        beamPivot.position.set(cx, 7.1, cz);
+        beamPivot.rotation.y = idx === 0 ? 0.65 : -2.45;
+        const beamGeo = new THREE.ConeGeometry(4.2, 28, 12, 1, true);
+        beamGeo.rotateX(Math.PI / 2 - 0.34);
+        beamGeo.translate(0, -4.6, 13.5);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: theme.accentLightColor,
+          transparent: true,
+          opacity: isDarkMap ? 0.11 : 0.055,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        beamPivot.add(new THREE.Mesh(beamGeo, beamMat));
+        this.group.add(beamPivot);
+        this.searchlights.push(beamPivot);
       }
 
       // On night/dark maps ONLY, add a physical Floodlight Lamp Pole right beside the light pool!
@@ -436,18 +456,19 @@ export class ArenaBuilder {
       true
     );
 
-    // 2. Stepped Jersey Barriers — 2 SINGLE InstancedMeshes! (Cuts 20+10 shadow draw calls -> 2!)
+    // 2. Beveled 3-Tier Concrete Jersey Barriers — 2 SINGLE InstancedMeshes with weathered concrete texture!
     const barrierColor =
       theme.groundKind === 'desert' ? 0xc2a472 : theme.groundKind === 'arctic' ? 0x94a8b8 : 0x8a929b;
+    const barrierHexCss = `#${barrierColor.toString(16).padStart(6, '0')}`;
     const barrierMatBase = new THREE.MeshStandardMaterial({
-      color: barrierColor,
-      roughness: 0.85,
+      map: textures.getConcreteTexture(barrierHexCss),
+      roughness: 0.84,
       metalness: 0.08,
     });
     const hazardPaintMat = new THREE.MeshStandardMaterial({
       color: 0xf0ad28,
-      roughness: 0.5,
-      metalness: 0.15,
+      roughness: 0.48,
+      metalness: 0.18,
     });
 
     const barrierPlacements: Array<{ x: number; z: number; horiz: boolean }> = [];
@@ -464,20 +485,26 @@ export class ArenaBuilder {
     }
 
     if (barrierPlacements.length > 0) {
-      const gFoot = new THREE.BoxGeometry(3.4, 0.55, 1.1);
-      gFoot.translate(0, 0.275, 0);
-      const gUpper = new THREE.BoxGeometry(3.26, 0.88, 0.64);
-      gUpper.translate(0, 0.98, 0);
-      const mergedBarrierGeo = mergeGeometries([gFoot, gUpper], false)!;
-      gFoot.dispose();
-      gUpper.dispose();
+      // Multi-beveled trapezoidal New Jersey barrier profile (foot + sloped skirt + narrow crest + lifting lugs!)
+      const gFoot = new THREE.BoxGeometry(3.45, 0.34, 1.18);
+      gFoot.translate(0, 0.17, 0);
+      const gMid = new THREE.BoxGeometry(3.38, 0.44, 0.86);
+      gMid.translate(0, 0.55, 0);
+      const gUpper = new THREE.BoxGeometry(3.26, 0.66, 0.56);
+      gUpper.translate(0, 1.08, 0);
+      const lugL = new THREE.BoxGeometry(0.18, 0.14, 0.14);
+      lugL.translate(-1.15, 1.46, 0);
+      const lugR = new THREE.BoxGeometry(0.18, 0.14, 0.14);
+      lugR.translate(1.15, 1.46, 0);
+      const mergedBarrierGeo = mergeGeometries([gFoot, gMid, gUpper, lugL, lugR], false)!;
+      for (const g of [gFoot, gMid, gUpper, lugL, lugR]) g.dispose();
 
       this.barrierMesh = new THREE.InstancedMesh(mergedBarrierGeo, barrierMatBase, barrierPlacements.length);
       this.barrierMesh.castShadow = true;
       this.barrierMesh.receiveShadow = true;
 
-      const stripeGeo = new THREE.BoxGeometry(3.3, 0.16, 0.68);
-      stripeGeo.translate(0, 1.3, 0);
+      const stripeGeo = new THREE.BoxGeometry(3.3, 0.15, 0.6);
+      stripeGeo.translate(0, 1.28, 0);
       this.barrierStripeMesh = new THREE.InstancedMesh(stripeGeo, hazardPaintMat, barrierPlacements.length);
 
       barrierPlacements.forEach((bp, idx) => {
@@ -752,7 +779,11 @@ export class ArenaBuilder {
     if (kind === 'desert') {
       const runway = new THREE.Mesh(
         new THREE.PlaneGeometry(hw * 2 - 4, 8.0),
-        new THREE.MeshStandardMaterial({ color: 0x383632, roughness: 0.88 })
+        new THREE.MeshStandardMaterial({
+          map: textures.getRunwayTexture('desert'),
+          roughness: 0.86,
+          metalness: 0.08,
+        })
       );
       runway.rotation.x = -Math.PI / 2;
       runway.position.y = 0.015;
@@ -847,9 +878,20 @@ export class ArenaBuilder {
       const buoyTowerGeos: THREE.BufferGeometry[] = [];
       const buoyLampGeos: THREE.BufferGeometry[] = [];
       for (let bx = -24; bx <= 24; bx += 8) {
-        const bg = new THREE.CylinderGeometry(0.32, 0.42, 0.95, 8);
-        bg.translate(bx, 0.48, -hd + 17.4);
-        bollardGeos.push(bg);
+        // Multi-tiered nautical T-head cast-iron mooring bitts with bolted baseplate!
+        const plate = new THREE.BoxGeometry(1.15, 0.16, 0.95);
+        plate.translate(bx, 0.08, -hd + 17.4);
+        bollardGeos.push(plate);
+        const post = new THREE.CylinderGeometry(0.24, 0.32, 0.78, 10);
+        post.translate(bx, 0.5, -hd + 17.4);
+        bollardGeos.push(post);
+        const cap = new THREE.CylinderGeometry(0.38, 0.34, 0.18, 10);
+        cap.translate(bx, 0.94, -hd + 17.4);
+        bollardGeos.push(cap);
+        const horn = new THREE.CylinderGeometry(0.11, 0.11, 0.96, 8);
+        horn.rotateZ(Math.PI / 2);
+        horn.translate(bx, 0.78, -hd + 17.4);
+        bollardGeos.push(horn);
 
         // Weathered timber/steel dock fender pilings along the seawall edge
         const pil = new THREE.CylinderGeometry(0.28, 0.3, 1.8, 8);
@@ -981,6 +1023,13 @@ export class ArenaBuilder {
       }
       addMergedBatch(this.group, bridgeGeos, steelMat, false, true);
 
+      // Warm molten magma PointLights cast genuine glowing orange light onto the steel bridges & smelter deck!
+      const lavaLightN = new THREE.PointLight(0xff5a18, 28, 24, 1.6);
+      lavaLightN.position.set(0, 2.4, -9.8);
+      const lavaLightS = new THREE.PointLight(0xff5a18, 28, 24, 1.6);
+      lavaLightS.position.set(0, 2.4, 9.8);
+      this.group.add(lavaLightN, lavaLightS);
+
       // Multi-tiered industrial steel foundry smelter platform + 4 glowing slag vents & overhead gantry pipes!
       const deckBase = new THREE.CylinderGeometry(5.8, 6.4, 0.24, 8);
       deckBase.translate(0, 0.12, 0);
@@ -1094,12 +1143,37 @@ export class ArenaBuilder {
 
       const iceStrip = new THREE.Mesh(
         new THREE.PlaneGeometry(hw * 2 - 4, 8.8),
-        new THREE.MeshStandardMaterial({ color: 0x628098, roughness: 0.38, metalness: 0.16 })
+        new THREE.MeshStandardMaterial({
+          map: textures.getRunwayTexture('arctic'),
+          roughness: 0.48,
+          metalness: 0.14,
+        })
       );
       iceStrip.rotation.x = -Math.PI / 2;
       iceStrip.position.y = 0.015;
       iceStrip.receiveShadow = true;
       this.group.add(iceStrip);
+
+      // Sculpted faceted Arctic glacier crystal ridges flanking the perimeter
+      const glacierGeos: THREE.BufferGeometry[] = [];
+      for (const [gx, gz, gs] of [
+        [-hw + 2.6, -hd + 5.0, 2.4],
+        [hw - 2.6, -hd + 5.5, 2.8],
+        [-hw + 2.8, hd - 5.2, 2.5],
+        [hw - 2.8, hd - 4.8, 2.2],
+      ]) {
+        const ridge = new THREE.DodecahedronGeometry(gs, 0);
+        ridge.scale(1.4, 0.72, 1.1);
+        ridge.translate(gx, gs * 0.42, gz);
+        glacierGeos.push(ridge);
+      }
+      addMergedBatch(
+        this.group,
+        glacierGeos,
+        new THREE.MeshStandardMaterial({ color: 0xaad4f0, roughness: 0.25, metalness: 0.22 }),
+        true,
+        true
+      );
 
       // Crisp painted Arctic airfield runway edge borders & centerline dashes (reads unmistakably as an airstrip, never a snow seam!)
       const rwyWhiteGeos: THREE.BufferGeometry[] = [];
@@ -1286,18 +1360,28 @@ export class ArenaBuilder {
     const body = new THREE.BoxGeometry(2.45, 0.86, 4.95);
     body.translate(0, 0.96, 0);
     hullGeos.push(body);
-    const hood = new THREE.BoxGeometry(2.08, 0.42, 1.55);
-    hood.rotateX(0.14);
+    const hood = new THREE.BoxGeometry(2.12, 0.46, 1.62);
+    hood.rotateX(0.16);
     hood.translate(0, 1.48, -1.52);
     hullGeos.push(hood);
-    const cab = new THREE.BoxGeometry(2.18, 0.84, 2.25);
-    cab.translate(0, 1.8, 0.25);
+    const cab = new THREE.BoxGeometry(2.22, 0.86, 2.3);
+    cab.translate(0, 1.82, 0.25);
     hullGeos.push(cab);
-    const turretRing = new THREE.CylinderGeometry(0.54, 0.6, 0.34, 10);
-    turretRing.translate(0, 2.34, 0.2);
+    // Fender flares + roof cupola hatch + beveled gun shield
+    for (const fx of [-1.28, 1.28]) {
+      const fF = new THREE.BoxGeometry(0.28, 0.18, 1.15);
+      fF.translate(fx, 1.22, -1.52);
+      hullGeos.push(fF);
+      const fR = new THREE.BoxGeometry(0.28, 0.18, 1.15);
+      fR.translate(fx, 1.22, 1.48);
+      hullGeos.push(fR);
+    }
+    const turretRing = new THREE.CylinderGeometry(0.58, 0.66, 0.34, 12);
+    turretRing.translate(0, 2.36, 0.2);
     hullGeos.push(turretRing);
-    const gunShield = new THREE.BoxGeometry(0.85, 0.55, 0.12);
-    gunShield.translate(0, 2.6, -0.25);
+    const gunShield = new THREE.BoxGeometry(0.92, 0.58, 0.14);
+    gunShield.rotateX(-0.18);
+    gunShield.translate(0, 2.62, -0.25);
     hullGeos.push(gunShield);
     addMergedBatch(grp, hullGeos, hullMat, true, false);
 
@@ -1393,6 +1477,9 @@ export class ArenaBuilder {
     for (const dish of this.radarDishes) {
       dish.rotation.y += dt * 0.95;
     }
+    this.searchlights.forEach((beam, idx) => {
+      beam.rotation.y += dt * (idx % 2 === 0 ? 0.34 : -0.28);
+    });
   }
 
   public clear(scene: THREE.Scene, physics: PhysicsWorld): void {
@@ -1405,6 +1492,7 @@ export class ArenaBuilder {
     this.covers = [];
     this.barrels = [];
     this.radarDishes = [];
+    this.searchlights = [];
     this.barrierMesh = null;
     this.barrierStripeMesh = null;
     this.crateMesh = null;

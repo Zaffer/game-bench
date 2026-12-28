@@ -84,17 +84,32 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   upperBody.position.set(0, 0.72, 0);
   root.add(upperBody);
 
-  // Merged Armor (Torso + Pauldrons + Combat Helmet -> 1 draw call!)
-  const torsoG = new THREE.BoxGeometry(0.74, 0.72, 0.46);
+  // Merged Tactical Armor (Plate Carrier + 3 Front Mag Pouches + Sloped Pauldrons + Beveled MICH Helmet & Brim!)
+  const torsoG = new THREE.BoxGeometry(0.76, 0.72, 0.48);
   torsoG.translate(0, 0.36, 0);
-  const leftPG = new THREE.BoxGeometry(0.28, 0.28, 0.42);
+  const chestPlate = new THREE.BoxGeometry(0.62, 0.5, 0.14);
+  chestPlate.translate(0, 0.42, -0.25);
+  const pouchL = new THREE.BoxGeometry(0.16, 0.22, 0.12);
+  pouchL.translate(-0.2, 0.26, -0.3);
+  const pouchC = new THREE.BoxGeometry(0.16, 0.22, 0.12);
+  pouchC.translate(0, 0.26, -0.3);
+  const pouchR = new THREE.BoxGeometry(0.16, 0.22, 0.12);
+  pouchR.translate(0.2, 0.26, -0.3);
+  const leftPG = new THREE.BoxGeometry(0.3, 0.28, 0.44);
+  leftPG.rotateZ(0.22);
   leftPG.translate(-0.48, 0.58, 0);
-  const rightPG = new THREE.BoxGeometry(0.28, 0.28, 0.42);
+  const rightPG = new THREE.BoxGeometry(0.3, 0.28, 0.44);
+  rightPG.rotateZ(-0.22);
   rightPG.translate(0.48, 0.58, 0);
-  const helmetG = new THREE.SphereGeometry(0.31, 10, 8);
-  helmetG.scale(1, 0.92, 1.08);
-  helmetG.translate(0, 0.94, 0);
-  const armorMesh = new THREE.Mesh(mergeParts([torsoG, leftPG, rightPG, helmetG]), armorMat);
+  const helmetG = new THREE.SphereGeometry(0.32, 12, 10);
+  helmetG.scale(1, 0.9, 1.1);
+  helmetG.translate(0, 0.95, 0);
+  const brimG = new THREE.CylinderGeometry(0.33, 0.35, 0.08, 12);
+  brimG.translate(0, 0.88, -0.04);
+  const armorMesh = new THREE.Mesh(
+    mergeParts([torsoG, chestPlate, pouchL, pouchC, pouchR, leftPG, rightPG, helmetG, brimG]),
+    armorMat
+  );
   armorMesh.castShadow = true;
   upperBody.add(armorMesh);
 
@@ -361,18 +376,32 @@ export function buildEnemyRig(
     const glassMat = makeMat(0x16384c, 0.14, 0.85, 0x0e2a3c, 0.6);
     const warStripeMat = makeMat(0xc4321e, 0.45, 0.25, 0x661208, 0.25);
 
-    // 1. Armored Halftrack Hull + Hood + Sloped Cab + Rear Gun Deck (narrower rear bed so outboard treads show clearly!)
+    // 1. Armored Halftrack Hull + Sloped Glacis Hood + Cab + Reactive Armor Brick Panels + Rear Gun Deck
     const hoodG = new THREE.BoxGeometry(2.3, 0.98, 2.25);
     hoodG.translate(0, 1.12, -2.35);
+    const glacis = new THREE.BoxGeometry(2.26, 0.48, 1.25);
+    glacis.rotateX(0.36);
+    glacis.translate(0, 1.48, -2.85);
     const cabG = new THREE.BoxGeometry(2.75, 1.25, 1.75);
     cabG.translate(0, 1.68, -0.55);
+    const cupola = new THREE.CylinderGeometry(0.54, 0.62, 0.34, 10);
+    cupola.translate(-0.62, 2.45, -0.55);
     const bedG = new THREE.BoxGeometry(2.45, 1.05, 3.05);
     bedG.translate(0, 1.1, 1.65);
     const fenderL = new THREE.BoxGeometry(0.55, 0.28, 1.85);
     fenderL.translate(-1.55, 1.38, -2.15);
     const fenderR = new THREE.BoxGeometry(0.55, 0.28, 1.85);
     fenderR.translate(1.55, 1.38, -2.15);
-    const hullMesh = new THREE.Mesh(mergeParts([hoodG, cabG, bedG, fenderL, fenderR]), bodyMat);
+    const eraParts: THREE.BufferGeometry[] = [hoodG, glacis, cabG, cupola, bedG, fenderL, fenderR];
+    // Reactive armor brick panels along rear flanks
+    for (const sx of [-1.28, 1.28]) {
+      for (const ez of [0.65, 1.45, 2.25]) {
+        const brick = new THREE.BoxGeometry(0.18, 0.46, 0.62);
+        brick.translate(sx, 1.48, ez);
+        eraParts.push(brick);
+      }
+    }
+    const hullMesh = new THREE.Mesh(mergeParts(eraParts), bodyMat);
     hullMesh.castShadow = true;
     hullMesh.receiveShadow = true;
     root.add(hullMesh);

@@ -1192,11 +1192,12 @@ export class UiManager {
     this.hitmarkerEl.style.opacity = s.hitmarkerTimer > 0 ? '0.95' : '0';
     this.hitmarkerEl.classList.toggle('kill', s.hitmarkerKill);
 
-    // Floating combat callouts
+    // Floating combat callouts — hold 100% opaque for first 65% of duration so text NEVER washes out mid-action!
     if (s.callouts.length > 0) {
       this.calloutsLayerEl.innerHTML = s.callouts
         .map((c) => {
-          const opacity = Math.max(0, 1 - c.age / c.duration).toFixed(2);
+          const frac = c.age / c.duration;
+          const opacity = frac < 0.65 ? '1.00' : Math.max(0, 1 - (frac - 0.65) / 0.35).toFixed(2);
           return `<div class="callout-item ${c.big ? 'big' : ''}" style="left:${c.screenX.toFixed(1)}%;top:${c.screenY.toFixed(1)}%;color:${c.color};opacity:${opacity}">${c.text}</div>`;
         })
         .join('');
