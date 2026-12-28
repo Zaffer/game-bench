@@ -51,7 +51,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   drone: { kind: "drone", hp: 32, speed: 5.4, damage: 6, range: 14, cooldown: 0.95, radius: 0.55, score: 140, flying: true, model: "drone", scale: 1.7 },
   technical: { kind: "technical", hp: 180, speed: 4.0, damage: 8, range: 20, cooldown: 0.48, radius: 1.3, score: 400, flying: false, model: "technical", scale: 1 },
   tank: { kind: "tank", hp: 330, speed: 2.0, damage: 24, range: 24, cooldown: 2.8, radius: 1.7, score: 800, flying: false, model: "tank", scale: 1 },
-  heli: { kind: "heli", hp: 480, speed: 4.2, damage: 8, range: 22, cooldown: 0.82, radius: 2.2, score: 2500, flying: true, model: "heli", scale: 1.35 },
+  heli: { kind: "heli", hp: 420, speed: 4.2, damage: 7, range: 22, cooldown: 0.95, radius: 2.2, score: 2500, flying: true, model: "heli", scale: 1.35 },
 };
 
 export interface MissionDef {

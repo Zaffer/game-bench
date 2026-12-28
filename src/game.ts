@@ -447,7 +447,7 @@ export class Game {
     const kit = this.kits[def.id]!;
     this.player = {
       id: 1, mesh, body, collider, hp, maxHp: hp, yaw: 0,
-      armor: 55, maxArmor: 55, weapon: def.id, mag: kit.mag, reserve: kit.reserve,
+      armor: 70, maxArmor: 70, weapon: def.id, mag: kit.mag, reserve: kit.reserve,
       grenades: 4, fireCd: 0, reloadT: 0, dashT: 0, dashCd: 0, iFrames: 0, alive: true,
       dmgMul: 1, dashMul: 1,
     };
@@ -476,6 +476,10 @@ export class Game {
       }
     }
     this.wave++;
+    if (this.player && this.wave > 1) {
+      this.player.armor = Math.min(this.player.maxArmor, this.player.armor + 30);
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 18);
+    }
     if (this.mode === "campaign") {
       const m = MISSIONS[this.missionId - 1];
       this.spawnQueue = [...m.waves[this.wave - 1]];
@@ -494,7 +498,12 @@ export class Game {
       if (this.wave >= 6 && this.wave % 3 === 0) this.spawnQueue.push("heli");
     }
     this.spawnT = 0.2;
-    this.toast(`WAVE ${this.wave}`);
+    if (this.mode === "campaign" && this.missionId === 5 && this.wave === 3) {
+      this.spawnT = 1.6;
+      this.toast("GUNSHIP INBOUND");
+    } else {
+      this.toast(`WAVE ${this.wave}`);
+    }
     this.audio.play("alarm", 0.5);
   }
 
@@ -1183,14 +1192,14 @@ export class Game {
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const u = this.pickups[i];
       u.mesh.rotation.y += 0.03;
-      if (Math.hypot(u.mesh.position.x - p.mesh.position.x, u.mesh.position.z - p.mesh.position.z) < 1.1) {
+      if (Math.hypot(u.mesh.position.x - p.mesh.position.x, u.mesh.position.z - p.mesh.position.z) < 2.25) {
         if (u.kind === "med") p.hp = Math.min(p.maxHp, p.hp + 35);
         else {
           this.stashKit();
           for (const id of Object.keys(this.kits) as WeaponId[]) {
             const kit = this.kits[id];
             const w = WEAPONS[id];
-            if (kit && w) kit.reserve += Math.floor(w.mag * 1.5);
+            if (kit && w) kit.reserve += w.projectile ? 4 : Math.floor(w.mag * 1.5);
           }
           const kit = this.kits[p.weapon];
           if (kit) p.reserve = kit.reserve;
