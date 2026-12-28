@@ -464,7 +464,7 @@ export class Game {
       if (this.wave >= m.waves.length && this.wave > 0) {
         if (m.objective === "survive" && this.surviveLeft > 0) {
           this.spawnQueue = [...m.waves[m.waves.length - 1]];
-          this.spawnT = 0.2;
+          this.spawnT = 1.8;
           this.toast("REINFORCEMENTS");
           this.audio.play("alarm", 0.5);
           return;
