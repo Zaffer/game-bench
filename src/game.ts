@@ -1095,7 +1095,10 @@ export class Game {
       const face = Math.atan2(this.player.mesh.position.x - e.mesh.position.x, this.player.mesh.position.z - e.mesh.position.z);
       let diff = Math.abs(face - e.yaw);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff < 1.0 && yaw !== 0) dmg *= 0.2;
+      if (diff < 1.0 && yaw !== 0) {
+        dmg *= 0.2;
+        if (this.toastT <= 0) this.toast("FLANK THE SHIELD");
+      }
     }
     if (e.kind === "tank") dmg *= this.player.weapon === "rpg" ? 1 : 0.55;
     e.hp -= dmg;
