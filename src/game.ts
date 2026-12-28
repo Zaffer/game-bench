@@ -530,6 +530,15 @@ export class Game {
       );
       this.scene.add(beam);
     }
+    if (kind === "shield") {
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.15, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x3a6ea8, metalness: 0.45, roughness: 0.35, emissive: 0x143050, emissiveIntensity: 0.4 }),
+      );
+      plate.position.set(0, 0.95, 0.42);
+      plate.castShadow = true;
+      mesh.add(plate);
+    }
     this.scene.add(mesh);
     const y = def.flying ? 1.6 : 0.7;
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
