@@ -39,7 +39,9 @@ jobs:
           # The memo as MEMO.md, and nothing else.
           tree=$(printf '100644 blob %s\tMEMO.md\n' "$(git rev-parse "HEAD:$memo")" | git mktree)
           old=$(git ls-remote origin refs/heads/start | cut -f1)
-          if [ -n "$old" ] && [ "$(git rev-parse "$old^{tree}")" = "$tree" ]; then
+          # The same text under another version (a memo that was given a new number) still makes
+          # start again: the commit's message must name the version the memo has now.
+          if [ -n "$old" ] && [ "$(git rev-parse "$old^{tree}")" = "$tree" ] && [ "$(git log -1 --format=%s "$old")" = "MEMO $version" ]; then
             echo "start already holds $memo."
             exit 0
           fi
