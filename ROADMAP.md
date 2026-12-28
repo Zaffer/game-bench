@@ -42,7 +42,7 @@ GitHub Pages cannot set headers. The site is behind Cloudflare, so a rule there 
 - The games are not short of processor time. Operation Dustline held 100 frames a second in its busiest waves, on a fast desktop computer.
 - Threads cost a model part of its build time: worker files, paths that must work from a subfolder, and a dev server that sends the same headers.
 
-Threads help when the simulation is the slow part: thousands of bodies that collide, or hundreds of units that each find a path. The RTS genre is the first one where that is likely, so decide this when that genre is written.
+Threads help when the simulation is the slow part: thousands of bodies that collide, or hundreds of units that each find a path. An RTS is the first kind of game where that is likely, so decide this when a memo asks for one.
 
 **What was tested.** The built site was served on this computer with the headers, and every game, the rank page and a Turnstile page were opened in headless Chrome:
 

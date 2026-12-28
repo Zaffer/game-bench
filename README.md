@@ -10,7 +10,8 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 - **Each game has a genre**, the kind of game its prompt asked for: ARPG, Space Shooter or Military Shooter. The rank page shows one genre at a time, with a link for each above the games, and each genre is by itself: its own games, votes, ranking and scoreboard. A game is only compared with games that were made from the same kind of prompt.
 - **`main` holds the site**: the rank page in `site/`, the list of games in `games.json`, and the build in `tools/build.js`.
 - **`prompts/` holds the three prompts**: the memo, which a model makes its game from, `PROMO.md`, which the same model makes the game's promo files from once the game is finished, and `PLAYTEST.md`, which a model tests a game from. Each version of the memo is a file of its own, with the version in its name (`MEMO_v0.5.md`), and the newest is the one with the highest version.
-- **From MEMO v0.8 the memo is in two files.** The memo itself is the same for every game: what a game must have, how it is hosted, and how to work. What kind of game to make is in a genre file beside it (`prompts/GENRE-ARPG.md`), with the play that is wanted, the nice-to-have features and the games to look to. A model gets the memo and one genre file, as `MEMO.md` and `GENRE.md`. A genre file has no version in its name: the copy a game was made from is in the first commit of its branch.
+- **From MEMO v0.10 the memo is one file again**, and it says the kind of game to make itself. A model gets it as `MEMO.md`.
+- **MEMO v0.8 and v0.9 were in two files.** The memo itself was the same for every game: what a game must have, how it is hosted, and how to work. What kind of game to make was in a genre file beside it (`prompts/GENRE-ARPG.md`), with the play that is wanted, the nice-to-have features and the games to look to. A model got the memo and one genre file, as `MEMO.md` and `GENRE.md`. A genre file has no version in its name: the copy a game was made from is in the first commit of its branch. The genre files are still in `prompts/`, since games were made from them, and no new game is made from one.
 - **Each push to `main` publishes the site** to GitHub Pages (`.github/workflows/deploy.yml`). The rank page is at the root and each game is in its own folder, named after the game so the address doesn't say which model made it.
 - **The build makes the share card of each page**: the tags that say what a link shows where it is shared (X, Slack, a chat). A game's card has the game's cover, or its own first picture, and names no model. The site's card is a picture the build makes from the games' pictures (`card.jpg`). The tags need the site's full address, which is `site` in `config.json`.
 - **The build adds a tracker to each game** (`site/tracker.js`), which counts play time and keeps cloud saves. The games themselves are not changed on their branches.
@@ -21,13 +22,13 @@ Ranking frontier models on one-shot games played by humans. Play and vote for yo
 
 ## Starting a model
 
-The branch `start` holds only the prompt, in one commit with no history: the newest memo in `prompts/` on `main`, as `MEMO.md` at its root, and every genre file beside it under its own name (`GENRE-ARPG.md`). To start a model, make a new, empty folder and get `start` into it:
+The branch `start` holds only the prompt, in one commit with no history: the newest memo in `prompts/` on `main`, as `MEMO.md` at its root, and nothing else. To start a model, make a new, empty folder and get `start` into it:
 
 ```sh
 git clone --single-branch --branch start https://github.com/Zaffer/game-bench.git .
 ```
 
-Then choose the genre in the folder: rename its file to `GENRE.md`, and delete the other genre files. With that done, make the folder's one commit again:
+Then make the folder's one commit again:
 
 ```sh
 git add -A && git commit --amend --no-edit --reset-author
@@ -35,18 +36,18 @@ git add -A && git commit --amend --no-edit --reset-author
 
 - The clone gets `start` and nothing else. The folder has no names and no code of the other games, and a `git fetch` in it gets none.
 - The amend makes the folder's one commit again, at this moment: the build time of the game is counted from it. The folder's branch then no longer follows `start`, so GitHub refuses a push to `start` and the next model finds it as it was.
-- `git add -A` puts the choice of the genre into that commit, so the game's first commit holds the two files the model got, `MEMO.md` and `GENRE.md`, and no other genre. The play test takes the memo from there. A file that is changed after the amend is not in the commit, so the branch then doesn't say what the game was made from (Coalbearers, under Play tests).
+- `git add -A` puts a change that was made to the memo in the folder into that commit (another kind of game in its first line, say), so the game's first commit holds the memo as the model got it. The play test takes the memo from there. A file that is changed after the amend is not in the commit, so the branch then doesn't say what the game was made from (Coalbearers, under Play tests).
 
 Git can only keep the other games out of the folder. A model can still ask GitHub for the names of all the branches, or open the site, so the prompt tells it not to.
 
-To change the memo, copy the newest one to a file with the next version in its name (`prompts/MEMO_v0.9.md`), change the copy, and push `main`. The older files stay as they are, since games were made from them. To change a genre, change its file, and to add one, add a file (`prompts/GENRE-RACING.md`). `start` is then made again by itself (`.github/workflows/start.yml`): one new commit with only the prompt, named after the version in the memo's name (`MEMO v0.8`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
+To change the memo, copy the newest one to a file with the next version in its name (`prompts/MEMO_v0.11.md`), change the copy, and push `main`. The older files stay as they are, since games were made from them. `start` is then made again by itself (`.github/workflows/start.yml`): one new commit with only the memo, named after the version in the memo's name (`MEMO v0.10`). The repository refuses forced pushes on every branch, so the workflow takes `start` away and makes it again. To run it by hand: `gh workflow run start.yml`.
 
 ## When a model has finished
 
 The steps from a finished game to a game on the site with its play test. All of them are done in this repository, and the parts below say more about each.
 
 1. **See that it is finished.** `git fetch`, then `git log origin/<id>`: the model's last commit is the one for the entry. Wait until the model's session has ended, since a commit that is pushed after the entry is in gets served as a direct edit, and is not counted as the model's work.
-2. **Add the entry** to `games.json` (Adding a game). The model's full name and the day it came out are not on the branch: whoever started the model gives them. The version of the prompt is in the message of the branch's first commit (`MEMO v0.4`). From v0.8 the genre is the `GENRE.md` of that commit.
+2. **Add the entry** to `games.json` (Adding a game). The model's full name and the day it came out are not on the branch: whoever started the model gives them. The version of the prompt is in the message of the branch's first commit (`MEMO v0.4`). The genre is the kind of game the memo of that commit asks for: for v0.8 and v0.9 that is its `GENRE.md`.
 3. **Build it and look at it**: `bun tools/build.js`. The build stops at a game that doesn't fit, and says if the game had script errors as it started.
 4. **Push `main`.** The game is on the site about five minutes later, with no play test yet.
 5. **Have the promo files made** (Promo files): the model that made the game gets `prompts/PROMO.md`, and pushes the pictures, the cover and the trailer to the game's branch.
@@ -83,12 +84,12 @@ The tester's prompt is `prompts/PLAYTEST.md`: how to play, the nine scores and w
    git archive <commit> | tar -x -C tmp/playtest/<id>/<id>
    first=$(git rev-list --max-parents=0 <commit>)
    git show $first:MEMO.md > tmp/playtest/<id>/MEMO.md
-   git show $first:GENRE.md > tmp/playtest/<id>/GENRE.md   # from MEMO v0.8
+   git show $first:GENRE.md > tmp/playtest/<id>/GENRE.md   # MEMO v0.8 and v0.9 only
    ```
 
    Each test has a folder of its own, `tmp/playtest/<id>`, so the tester finds only the memo and the one game in it. The folder is working files only: the tester's scripts and pictures stay there, and it can be deleted once `playtests/<id>.json` is in.
 
-   The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit, and from MEMO v0.8 the `GENRE.md` of that commit beside it, since the memo is then in two files. The tester's prompt tells it to read the two as one memo. A game with a `dist/` folder comes with its source too: the tester's prompt tells it to play `dist/` as it is, and not to build it again.
+   The game is the entry's commit, as the model made it, without the fixes and the direct edits that came after. The memo is the one the game was made from: the `MEMO.md` of its branch's first commit, and for MEMO v0.8 and v0.9 the `GENRE.md` of that commit beside it, since that memo is in two files. The tester's prompt tells it to read the two as one memo. A game with a `dist/` folder comes with its source too: the tester's prompt tells it to play `dist/` as it is, and not to build it again.
 2. Start a new agent in `tmp/playtest/<id>`, with `prompts/PLAYTEST.md` as its whole prompt.
 3. Add `"commit": "<the entry's commit>"` to the `playtest.json` that it writes, and keep the file as `playtests/<id>.json`.
 

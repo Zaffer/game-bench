@@ -1,4 +1,4 @@
-<!-- For whoever writes this genre, and not for the model: an RTS is where WASM threads can pay off. Read "WASM threads for the games" in ROADMAP.md on main before a model gets this file, and take this note out then. -->
+<!-- For whoever writes a memo for an RTS, and not for the model: an RTS is where WASM threads can pay off. Read "WASM threads for the games" in ROADMAP.md on main first. This file is not given to a model: from MEMO v0.10 the memo says the kind of game itself. -->
 
 Action Role Playing Game
 
