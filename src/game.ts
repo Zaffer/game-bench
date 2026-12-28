@@ -263,7 +263,10 @@ export class Game {
       if (o !== this.scene && !keep.has(o) && o.parent === this.scene) remove.push(o);
     });
     for (const o of remove) this.scene.remove(o);
-    if (this.world) this.world.free();
+    if (this.world) {
+      this.world.free();
+      this.world = undefined!;
+    }
     this.enemies = [];
     this.pickups = [];
     this.shots = [];
