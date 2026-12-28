@@ -118,6 +118,7 @@ export class Game {
   barrels: Actor[] = [];
   tags = new Map<number, ColTag>();
   staticBodies: RAPIER.RigidBody[] = [];
+  mapMarks: { x: number; z: number; hx: number; hz: number; yaw: number }[] = [];
   groundMesh: THREE.Mesh | null = null;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
@@ -274,6 +275,7 @@ export class Game {
     this.barrels = [];
     this.tags.clear();
     this.staticBodies = [];
+    this.mapMarks = [];
   }
 
   startCampaign(missionId: number) {
@@ -313,8 +315,9 @@ export class Game {
     const night = biome === "night";
     this.scene.background = new THREE.Color(night ? 0x151c28 : 0x1a1e14);
     this.scene.fog = new THREE.Fog(night ? 0x151c28 : 0x1a1e14, night ? 24 : 26, night ? 64 : 72);
-    this.hemi.intensity = night ? 0.95 : 1.15;
-    this.sun.intensity = night ? 1.55 : 2.8;
+    const citadel = biome === "citadel";
+    this.hemi.intensity = night ? 0.95 : citadel ? 1.35 : 1.15;
+    this.sun.intensity = night ? 1.55 : citadel ? 3.15 : 2.8;
     this.sun.color.set(night ? 0x88a0c8 : 0xfff1d0);
     if (!this.scene.children.includes(this.hemi)) this.scene.add(this.hemi);
     if (!this.scene.children.includes(this.sun)) this.scene.add(this.sun);
@@ -327,7 +330,7 @@ export class Game {
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA * 2.4, ARENA * 2.4),
-      new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x3d4a58 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x4a4742 : 0x6a6758, roughness: 0.94 }),
+      new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x3d4a58 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x5c5850 : 0x6a6758, roughness: 0.94 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = this.settings.gfx === "high";
@@ -354,6 +357,7 @@ export class Game {
     const col = this.world.createCollider(this.rapier.ColliderDesc.cuboid(hx, hy, hz), body);
     this.tags.set(col.handle, { kind: "world", id: 0 });
     this.staticBodies.push(body);
+    this.mapMarks.push({ x, z, hx, hz, yaw });
   }
 
   buildArena(biome: string) {
@@ -553,6 +557,7 @@ export class Game {
       this.updateCamera(dt);
       this.render();
       this.drawHud();
+      this.drawMinimap();
       return;
     }
 
@@ -627,8 +632,21 @@ export class Game {
         return;
       }
       el.style.display = "block";
-      const cx = Math.max(side, Math.min(w - side, sx));
-      const cy = Math.max(top, Math.min(h - bot, sy));
+      let cx = Math.max(side, Math.min(w - side, sx));
+      let cy = Math.max(top, Math.min(h - bot, sy));
+      const mini = document.getElementById("minimap")!.getBoundingClientRect();
+      const pad = 24;
+      if (cx >= mini.left - pad && cx <= mini.right + pad && cy >= mini.top - pad && cy <= mini.bottom + pad) {
+        const left = mini.left - pad, right = mini.right + pad, topE = mini.top - pad, botE = mini.bottom + pad;
+        const dist = [cx - left, right - cx, cy - topE, botE - cy];
+        const nearest = dist.indexOf(Math.min(...dist));
+        if (nearest === 0) cx = left;
+        else if (nearest === 1) cx = right;
+        else if (nearest === 2) cy = topE;
+        else cy = botE;
+        cx = Math.max(side, Math.min(w - side, cx));
+        cy = Math.max(top, Math.min(h - bot, cy));
+      }
       const ang = Math.atan2(sy - h / 2, sx - w / 2) + Math.PI / 2;
       el.style.left = `${cx}px`;
       el.style.top = `${cy}px`;
@@ -1225,31 +1243,63 @@ export class Game {
     }
   }
 
-  drawMinimap() {
-    const c = document.getElementById("minimap") as HTMLCanvasElement;
-    const g = c.getContext("2d")!;
-    const w = c.width, h = c.height;
-    g.fillStyle = "rgba(28,38,22,0.96)";
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(196,161,90,0.55)";
-    g.lineWidth = 2;
-    g.strokeRect(3, 3, w - 6, h - 6);
-    const map = (x: number, z: number) => [((x + ARENA) / (ARENA * 2)) * w, ((z + ARENA) / (ARENA * 2)) * h] as const;
-    g.fillStyle = "#f0d27a";
-    if (this.player) {
-      const [x, y] = map(this.player.mesh.position.x, this.player.mesh.position.z);
-      g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+  miniPool(kind: string, count: number) {
+    const root = document.getElementById("minimap")!;
+    const nodes = [...root.querySelectorAll(`:scope > i.${kind}`)] as HTMLElement[];
+    while (nodes.length < count) {
+      const el = document.createElement("i");
+      el.className = kind;
+      root.appendChild(el);
+      nodes.push(el);
     }
-    for (const e of this.enemies) {
+    while (nodes.length > count) nodes.pop()!.remove();
+    return [...root.querySelectorAll(`:scope > i.${kind}`)] as HTMLElement[];
+  }
+
+  drawMinimap() {
+    const map = (x: number, z: number) => [((x + ARENA) / (ARENA * 2)) * 100, ((z + ARENA) / (ARENA * 2)) * 100] as const;
+    const covers = this.miniPool("cover", this.mapMarks.length);
+    this.mapMarks.forEach((m, i) => {
+      const [x, y] = map(m.x, m.z);
+      const el = covers[i];
+      const w = Math.max(2.2, (m.hx * 2) / (ARENA * 2) * 100);
+      const h = Math.max(2.2, (m.hz * 2) / (ARENA * 2) * 100);
+      el.style.left = `${x}%`;
+      el.style.top = `${y}%`;
+      el.style.width = `${w}%`;
+      el.style.height = `${h}%`;
+      el.style.margin = `${-h / 2}% 0 0 ${-w / 2}%`;
+      el.style.transform = `rotate(${m.yaw}rad)`;
+    });
+    const barrels = this.miniPool("barrel", this.barrels.length);
+    this.barrels.forEach((b, i) => {
+      const [x, y] = map(b.mesh.position.x, b.mesh.position.z);
+      barrels[i].style.left = `${x}%`;
+      barrels[i].style.top = `${y}%`;
+    });
+    const pickups = this.miniPool("pickup", this.pickups.length);
+    this.pickups.forEach((u, i) => {
+      const [x, y] = map(u.mesh.position.x, u.mesh.position.z);
+      pickups[i].style.left = `${x}%`;
+      pickups[i].style.top = `${y}%`;
+    });
+    const foes = this.miniPool("foe", this.enemies.length);
+    this.enemies.forEach((e, i) => {
       const [x, y] = map(e.mesh.position.x, e.mesh.position.z);
       const big = e.kind === "tank" || e.kind === "heli" || e.kind === "technical";
-      g.fillStyle = big ? "#ff8844" : "#ff5533";
-      g.beginPath(); g.arc(x, y, big ? 5 : 3.5, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = "#8fd46a";
-    for (const u of this.pickups) {
-      const [x, y] = map(u.mesh.position.x, u.mesh.position.z);
-      g.fillRect(x - 2, y - 2, 5, 5);
+      foes[i].className = big ? "foe big" : "foe";
+      foes[i].style.left = `${x}%`;
+      foes[i].style.top = `${y}%`;
+    });
+    const you = this.miniPool("you", this.player ? 1 : 0);
+    const aim = this.miniPool("aim", this.player ? 1 : 0);
+    if (this.player) {
+      const [x, y] = map(this.player.mesh.position.x, this.player.mesh.position.z);
+      you[0].style.left = `${x}%`;
+      you[0].style.top = `${y}%`;
+      aim[0].style.left = `${x}%`;
+      aim[0].style.top = `${y}%`;
+      aim[0].style.transform = `translate(-50%, -100%) rotate(${Math.PI + this.player.yaw}rad)`;
     }
   }
 

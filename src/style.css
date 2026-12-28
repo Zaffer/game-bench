@@ -57,7 +57,18 @@ select, input[type="range"] { max-width: 220px; }
 #objective { font-size: clamp(14px, 2vw, 20px); letter-spacing: 0.12em; }
 #score { font-size: 22px; }
 #ammo { font-size: 22px; }
-#minimap { position: absolute; right: calc(12px + var(--safe-r)); bottom: calc(88px + var(--safe-b)); width: min(22vw, 180px); height: min(22vw, 180px); background: rgba(18,24,14,0.88); border: 1px solid #c4a15a; }
+#minimap { position: absolute; right: calc(12px + var(--safe-r)); bottom: calc(88px + var(--safe-b)); width: min(22vw, 180px); height: min(22vw, 180px); overflow: hidden; border: 1px solid #c4a15a; background-color: #3a4a2c; background-image: linear-gradient(rgba(232,214,150,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(232,214,150,0.18) 1px, transparent 1px); background-size: 25% 25%; }
+#minimap i { position: absolute; display: block; pointer-events: none; }
+#minimap .cover { background: rgba(12,16,10,0.78); }
+#minimap .barrel { width: 5px; height: 5px; margin: -2px 0 0 -2px; background: #c45a32; }
+#minimap .pickup { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #b6f08a; }
+#minimap .foe { width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff4a32; box-shadow: 0 0 0 1px #1a0806; }
+#minimap .foe.big { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #ffb347; }
+#minimap .you { width: 11px; height: 11px; margin: -5px 0 0 -5px; border-radius: 50%; background: #ffe08a; box-shadow: 0 0 0 2px #1a1408; z-index: 3; }
+#minimap .aim { width: 2px; height: 12px; margin: 0 0 0 -1px; background: #fff6d0; transform-origin: 50% 100%; z-index: 2; }
+body.mobile #minimap .foe { width: 7px; height: 7px; margin: -3px 0 0 -3px; }
+body.mobile #minimap .foe.big { width: 9px; height: 9px; margin: -4px 0 0 -4px; }
+body.mobile #minimap .you { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
 #crosshair { position: absolute; width: 18px; height: 18px; border: 2px solid rgba(236,230,210,0.85); border-radius: 50%; transform: translate(-50%, -50%); left: 50%; top: 50%; }
 #hitmarker { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%,-50%) rotate(45deg); border: 2px solid #fff; opacity: 0; }
 #damage-vignette { position: absolute; inset: 0; box-shadow: inset 0 0 80px rgba(160,20,10,0); pointer-events: none; }
