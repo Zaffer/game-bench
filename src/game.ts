@@ -199,6 +199,7 @@ export class Game {
     this.renderer.shadowMap.enabled = s.gfx !== "low";
     this.gfxBloom = s.gfx === "high" && !!this.pipeline;
     if (this.bloomPass) this.bloomPass.strength.value = s.gfx === "high" ? 0.22 : 0.0;
+    if (s.reduceMotion) this.shake = 0;
     document.body.classList.toggle("tv", s.tv);
     this.resize();
   }
@@ -701,7 +702,7 @@ export class Game {
   update(dt: number) {
     if (!this.running) return;
     if (this.attract) {
-      this.attractT += dt;
+      if (!this.settings.reduceMotion) this.attractT += dt;
       this.camera.position.set(Math.sin(this.attractT * 0.15) * 16, 12, Math.cos(this.attractT * 0.15) * 16);
       this.camera.lookAt(0, 1, 0);
       this.render();
@@ -1080,7 +1081,8 @@ export class Game {
       const dx = p.mesh.position.x - t.x;
       const dz = p.mesh.position.z - t.z;
       const dist = Math.hypot(dx, dz) || 1;
-      e.yaw = Math.atan2(dx, dz);
+      const wantYaw = Math.atan2(dx, dz);
+      e.yaw = e.kind === "shield" ? turnToward(e.yaw, wantYaw, 0.68 * dt) : wantYaw;
       e.cd -= dt;
       let mx = 0, mz = 0;
       if (e.kind === "sniper") {
@@ -1420,7 +1422,8 @@ export class Game {
     const t = p.body.translation();
     p.mesh.position.set(t.x, 0, t.z);
     p.mesh.rotation.y = p.yaw;
-    p.mesh.position.y = Math.abs(Math.sin(this.timeAlive * 10)) * (Math.hypot(this.input.actions.moveX, this.input.actions.moveZ) > 0.1 ? 0.05 : 0);
+    const bob = this.settings.reduceMotion ? 0 : Math.abs(Math.sin(this.timeAlive * 10)) * (Math.hypot(this.input.actions.moveX, this.input.actions.moveZ) > 0.1 ? 0.05 : 0);
+    p.mesh.position.y = bob;
     for (const e of this.enemies) {
       const et = e.body.translation();
       const fly = ENEMIES[e.kind].flying;
@@ -1443,10 +1446,17 @@ export class Game {
     if (!this.player) return;
     const p = this.player.mesh.position;
     const aspect = this.camera.aspect;
-    const back = aspect > 2 ? 8.2 : 8.6;
-    const height = aspect < 0.8 ? 10.2 : 8.8;
-    const lookX = p.x + Math.sin(this.player.yaw) * 2.2;
-    const lookZ = p.z + Math.cos(this.player.yaw) * 2.2;
+    const rim = Math.min(1, Math.hypot(p.x, p.z) / PLAY);
+    const back = (aspect > 2 ? 8.2 : 8.6) + rim * 1.15;
+    const height = (aspect < 0.8 ? 10.2 : 8.8) + rim * 1.05;
+    const fov = (aspect > 2.1 ? 46 : aspect < 0.8 ? 58 : 50) + rim * 7;
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    const lead = this.settings.reduceMotion ? 0.7 : 1.35;
+    const lookX = p.x + Math.sin(this.player.yaw) * lead;
+    const lookZ = p.z + Math.cos(this.player.yaw) * lead;
     const tx = p.x;
     const tz = p.z + back * 0.72;
     if (this.camera.position.y < 2) {
@@ -1456,7 +1466,7 @@ export class Game {
       this.camera.position.y += (height - this.camera.position.y) * Math.min(1, dt * 6);
       this.camera.position.z += (tz - this.camera.position.z) * Math.min(1, dt * 6);
     }
-    if (this.shake > 0) {
+    if (this.shake > 0 && !this.settings.reduceMotion) {
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
       this.camera.position.z += (Math.random() - 0.5) * this.shake;
     }
@@ -1696,6 +1706,14 @@ export class Game {
       mission: this.missionId,
     };
   }
+}
+
+function turnToward(cur: number, target: number, maxStep: number) {
+  let d = target - cur;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  if (Math.abs(d) <= maxStep) return target;
+  return cur + Math.sign(d) * maxStep;
 }
 
 function mulberry(a: number) {
