@@ -23,7 +23,8 @@
     "Esc, the pause key named in How to Play, did nothing on the first press in a mission started by mouse and then worked only every other press (P always works), and one press of Enter in a menu fires two screens in a row, from the title to the mission list and from the mission list straight into the fight."
   ],
   "fixes": [
-    { "commit": "43238ed273910eb16f2c0881fdd99030338a4f23", "what": "Every soldier and vehicle was drawn turned half way round, so each rifle pointed away from where it aimed and fired." }
+    { "commit": "43238ed273910eb16f2c0881fdd99030338a4f23", "what": "Every soldier and vehicle was drawn turned half way round, so each rifle pointed away from where it aimed and fired." },
+    { "commit": "ada636f5f1758e6a305a71a15ecf7adbffa6d7a0", "what": "A controller could not use the menus, a drag on a phone's stick was cancelled, the command menu was cut off on a phone held sideways, Esc paused only every other press, Enter pressed two screens, the mouse wheel stepped the weapons one way only, and shots turned to enemies with aim assist off." }
   ],
   "untested": "sound by ear, a real controller, a real phone and a real TV (all three were simulated), and the picture after the game's own fullscreen button, since the page went into fullscreen state but this window did not grow and full-screen play was done by making the browser window fullscreen."
 }
