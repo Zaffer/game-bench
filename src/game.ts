@@ -346,6 +346,7 @@ export class Game {
     ground.receiveShadow = this.settings.gfx === "high";
     this.scene.add(ground);
     this.groundMesh = ground;
+    this.scatterGround(biome);
 
     const groundBody = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed());
     this.world.createCollider(this.rapier.ColliderDesc.cuboid(ARENA * 1.3, 0.1, ARENA * 1.3).setTranslation(0, -0.1, 0), groundBody);
@@ -356,6 +357,31 @@ export class Game {
     this.nextWave();
     this.showHud(true);
     this.toast(this.mode === "campaign" ? MISSIONS[this.missionId - 1].name : "SURVIVAL");
+  }
+
+  scatterGround(biome: string) {
+    const rng = mulberry(this.missionId * 53 + (this.mode === "survival" ? 29 : 7) + 3);
+    const pal: Record<string, number[]> = {
+      beach: [0xa8884e, 0xc4aa72, 0x9a7c48],
+      compound: [0x5a584c, 0x767260, 0x4e4c42],
+      road: [0x4c4942, 0x666258, 0x3e3c38],
+      night: [0x33404c, 0x4a5866, 0x2c3844],
+      citadel: [0x524e48, 0x6a665e, 0x45423c],
+    };
+    const colors = pal[biome] ?? pal.compound;
+    for (let i = 0; i < 36; i++) {
+      const r = 0.55 + rng() * 1.5;
+      const patch = new THREE.Mesh(
+        new THREE.CircleGeometry(r, 10),
+        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 1 }),
+      );
+      patch.rotation.x = -Math.PI / 2;
+      patch.rotation.z = rng() * Math.PI;
+      const x = (rng() - 0.5) * PLAY * 1.85;
+      const z = (rng() - 0.5) * PLAY * 1.85;
+      patch.position.set(x, 0.02, z);
+      this.scene.add(patch);
+    }
   }
 
   addStatic(model: string, x: number, z: number, hx: number, hy: number, hz: number, yaw = 0) {
