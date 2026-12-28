@@ -672,8 +672,11 @@ export class Game {
     document.getElementById("touch")!.classList.toggle("hidden", !wantTouch || this.paused || this.upgradeWait);
 
     if (this.input.pressed("pause") && !this.upgradeWait) {
-      this.paused = !this.paused;
-      this.audio.play(this.paused ? "back" : "ui", 0.6);
+      const nestedPauseMenu = this.paused && !document.getElementById("screen-settings")!.classList.contains("hidden");
+      if (!nestedPauseMenu) {
+        this.paused = !this.paused;
+        this.audio.play(this.paused ? "back" : "ui", 0.6);
+      }
     }
 
     if (this.paused || this.upgradeWait) {
@@ -1110,7 +1113,7 @@ export class Game {
         const spd = Math.hypot(vel.x, vel.z);
         if (spd > 0.4) {
           const ray = new this.rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: vel.x / spd, y: 0, z: vel.z / spd });
-          const hit = this.world.castRay(ray, 0.42, true, undefined, undefined, s.collider);
+          const hit = this.world.castRay(ray, Math.max(0.72, spd * dt + 0.36), true, undefined, undefined, s.collider);
           if (hit) {
             const hitTag = this.tags.get(hit.collider.handle);
             if (!hitTag || hitTag.kind === "world" || hitTag.kind === "barrel") boom = true;

@@ -310,7 +310,7 @@ export class UI {
       items[this.focus]?.click();
       this.lastNav = 0.25;
     }
-    const back = this.game.input.menuBack || (!this.game.inMission && this.game.input.keys.has("Escape"));
+    const back = this.game.input.menuBack || ((!this.game.inMission || this.game.paused) && this.game.input.keys.has("Escape"));
     if (back && this.lastNav <= 0) {
       if (this.screen === "pause") this.resume();
       else if (this.screen === "settings" && this.fromPause) { this.fromPause = false; this.show("pause"); }
