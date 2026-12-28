@@ -97,6 +97,7 @@ export class Game {
   toastT = 0;
   attract = true;
   attractT = 0;
+  playerRing: THREE.Mesh | null = null;
   player!: Actor & {
     yaw: number;
     armor: number;
@@ -281,6 +282,7 @@ export class Game {
     this.tags.clear();
     this.staticBodies = [];
     this.mapMarks = [];
+    this.playerRing = null;
   }
 
   startCampaign(missionId: number) {
@@ -471,6 +473,7 @@ export class Game {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
     mesh.add(ring);
+    this.playerRing = ring;
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.7, 0));
     const collider = this.world.createCollider(this.rapier.ColliderDesc.capsule(0.38, 0.32), body);
     this.tags.set(collider.handle, { kind: "player", id: 1 });
@@ -642,6 +645,7 @@ export class Game {
     document.getElementById("hud")!.classList.toggle("hidden", !v);
     const touch = document.body.classList.contains("mobile") || this.input.actions.usingTouch;
     document.getElementById("touch")!.classList.toggle("hidden", !v || !touch);
+    if (this.playerRing) this.playerRing.visible = v;
   }
 
   toast(text: string) {
