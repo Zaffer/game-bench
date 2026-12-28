@@ -23,7 +23,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   shotgun: { id: "shotgun", name: "BREACH SHOTGUN", damage: 9, rpm: 78, mag: 8, reserve: 32, spread: 0.16, pellets: 8, speed: 0, range: 16, recoil: 0.18, sfx: "shotgun", projectile: false, splash: 0, unlockMission: 1 },
   lmg: { id: "lmg", name: "M249 LMG", damage: 11, rpm: 780, mag: 80, reserve: 160, spread: 0.045, pellets: 1, speed: 0, range: 38, recoil: 0.05, sfx: "lmg", projectile: false, splash: 0, unlockMission: 2 },
   dmr: { id: "dmr", name: "MARKSMAN DMR", damage: 48, rpm: 140, mag: 12, reserve: 48, spread: 0.008, pellets: 1, speed: 0, range: 55, recoil: 0.12, sfx: "dmr", projectile: false, splash: 0, unlockMission: 3 },
-  rpg: { id: "rpg", name: "AT ROCKET", damage: 90, rpm: 40, mag: 1, reserve: 6, spread: 0.01, pellets: 1, speed: 28, range: 50, recoil: 0.3, sfx: "rocket", projectile: true, splash: 5.5, unlockMission: 4 },
+  rpg: { id: "rpg", name: "AT ROCKET", damage: 120, rpm: 42, mag: 1, reserve: 12, spread: 0.01, pellets: 1, speed: 32, range: 50, recoil: 0.3, sfx: "rocket", projectile: true, splash: 7.0, unlockMission: 4 },
 };
 
 export type EnemyKind = "rifle" | "rusher" | "heavy" | "sniper" | "shield" | "drone" | "technical" | "tank" | "heli";
@@ -45,13 +45,13 @@ export interface EnemyDef {
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   rifle: { kind: "rifle", hp: 42, speed: 3.4, damage: 8, range: 18, cooldown: 0.85, radius: 0.38, score: 100, flying: false, model: "enemy", scale: 1 },
   rusher: { kind: "rusher", hp: 28, speed: 6.2, damage: 14, range: 1.5, cooldown: 0.7, radius: 0.36, score: 80, flying: false, model: "enemy", scale: 0.95 },
-  heavy: { kind: "heavy", hp: 140, speed: 2.2, damage: 10, range: 16, cooldown: 0.18, radius: 0.48, score: 250, flying: false, model: "heavy", scale: 1.15 },
+  heavy: { kind: "heavy", hp: 140, speed: 2.2, damage: 10, range: 16, cooldown: 0.26, radius: 0.48, score: 250, flying: false, model: "heavy", scale: 1.15 },
   sniper: { kind: "sniper", hp: 36, speed: 2.6, damage: 28, range: 32, cooldown: 2.1, radius: 0.36, score: 180, flying: false, model: "enemy", scale: 1 },
   shield: { kind: "shield", hp: 90, speed: 2.4, damage: 12, range: 2.0, cooldown: 0.9, radius: 0.46, score: 200, flying: false, model: "heavy", scale: 1.05 },
-  drone: { kind: "drone", hp: 32, speed: 5.4, damage: 7, range: 14, cooldown: 0.7, radius: 0.4, score: 140, flying: true, model: "drone", scale: 1.1 },
-  technical: { kind: "technical", hp: 180, speed: 4.0, damage: 9, range: 20, cooldown: 0.16, radius: 1.3, score: 400, flying: false, model: "technical", scale: 1 },
-  tank: { kind: "tank", hp: 420, speed: 2.0, damage: 34, range: 24, cooldown: 2.4, radius: 1.7, score: 800, flying: false, model: "tank", scale: 1 },
-  heli: { kind: "heli", hp: 900, speed: 4.5, damage: 12, range: 22, cooldown: 0.22, radius: 2.2, score: 2500, flying: true, model: "heli", scale: 1.15 },
+  drone: { kind: "drone", hp: 32, speed: 5.4, damage: 6, range: 14, cooldown: 0.95, radius: 0.4, score: 140, flying: true, model: "drone", scale: 1.1 },
+  technical: { kind: "technical", hp: 180, speed: 4.0, damage: 8, range: 20, cooldown: 0.34, radius: 1.3, score: 400, flying: false, model: "technical", scale: 1 },
+  tank: { kind: "tank", hp: 330, speed: 2.0, damage: 24, range: 24, cooldown: 2.8, radius: 1.7, score: 800, flying: false, model: "tank", scale: 1 },
+  heli: { kind: "heli", hp: 480, speed: 4.2, damage: 8, range: 22, cooldown: 0.52, radius: 2.2, score: 2500, flying: true, model: "heli", scale: 1.15 },
 };
 
 export interface MissionDef {
@@ -107,8 +107,8 @@ export const MISSIONS: MissionDef[] = [
     brief: "Break the citadel. Armor and a gunship hold the inner yard. Rockets crack tanks. Finish the heli to end the siege.",
     waves: [
       ["tank", "rifle", "rifle", "heavy"],
-      ["tank", "technical", "drone", "sniper"],
-      ["heli", "drone", "drone", "heavy", "shield"],
+      ["technical", "technical", "drone", "sniper"],
+      ["heli", "drone", "heavy", "shield"],
     ],
   },
 ];

@@ -430,8 +430,8 @@ export class Game {
     const hp = diff === "recruit" ? 130 : diff === "veteran" ? 85 : 100;
     this.player = {
       id: 1, mesh, body, collider, hp, maxHp: hp, yaw: 0,
-      armor: 40, maxArmor: 40, weapon: def.id, mag: def.mag, reserve: def.reserve,
-      grenades: 3, fireCd: 0, reloadT: 0, dashT: 0, dashCd: 0, iFrames: 0, alive: true,
+      armor: 55, maxArmor: 55, weapon: def.id, mag: def.mag, reserve: def.reserve,
+      grenades: 4, fireCd: 0, reloadT: 0, dashT: 0, dashCd: 0, iFrames: 0, alive: true,
       dmgMul: 1, dashMul: 1,
     };
   }
@@ -481,9 +481,18 @@ export class Game {
     if (edge === 3) { x = rim; z = (Math.random() - 0.5) * 22; }
     const mesh = this.assets.clone(def.model);
     mesh.scale.setScalar(def.scale * (def.flying ? 1.25 : 1.4));
+    mesh.traverse((o: THREE.Object3D) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const src = m.material as THREE.MeshStandardMaterial;
+      const mat = src.clone();
+      mat.emissive = new THREE.Color(0x4a140c);
+      mat.emissiveIntensity = 0.42;
+      m.material = mat;
+    });
     const mark = new THREE.Mesh(
-      new THREE.RingGeometry(0.42, 0.58, 16),
-      new THREE.MeshBasicMaterial({ color: 0xc4452d, side: THREE.DoubleSide }),
+      new THREE.RingGeometry(0.48, 0.68, 18),
+      new THREE.MeshBasicMaterial({ color: 0xff5533, side: THREE.DoubleSide }),
     );
     mark.rotation.x = -Math.PI / 2;
     mark.position.y = 0.05;
@@ -492,7 +501,7 @@ export class Game {
     const y = def.flying ? 1.6 : 0.7;
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
     const collider = this.world.createCollider(
-      def.flying ? this.rapier.ColliderDesc.ball(Math.max(0.7, def.radius)) : this.rapier.ColliderDesc.capsule(0.42, def.radius),
+      def.flying ? this.rapier.ColliderDesc.ball(Math.max(0.95, def.radius)) : this.rapier.ColliderDesc.capsule(0.42, def.radius),
       body,
     );
     const id = this.nextId++;
@@ -694,8 +703,7 @@ export class Game {
     const t = p.body.translation();
     p.body.setNextKinematicTranslation({ x: t.x + mv.x, y: Math.max(0.7, t.y + mv.y), z: t.z + mv.z });
 
-    if (this.input.pressed("swap") || (a.swap && this.input.pressed("swap"))) this.swapWeapon();
-    if (a.swap && this.input.actions.usingGamepad && this.input.pressed("swap")) this.swapWeapon();
+    if (this.input.pressed("swap")) this.swapWeapon();
     if (this.input.pressed("reload")) this.startReload();
     if (this.input.pressed("grenade")) this.throwNade();
     if (a.fire && p.reloadT <= 0) this.tryFire();
@@ -754,34 +762,78 @@ export class Game {
     for (let i = 0; i < def.pellets; i++) {
       const spread = (Math.random() - 0.5) * def.spread * 2;
       const yaw = p.yaw + spread;
-      this.hitscan(p.mesh.position.x, 1.28, p.mesh.position.z, yaw, def.range, def.damage * p.dmgMul, true, p.collider);
+      const aim = this.playerAimPoint(p.mesh.position.x, p.mesh.position.z, yaw, def.range);
+      this.hitscan(p.mesh.position.x, 1.28, p.mesh.position.z, aim.x, aim.y, aim.z, def.range, def.damage * p.dmgMul, true, p.collider);
     }
   }
 
-  hitscan(x: number, y: number, z: number, yaw: number, range: number, dmg: number, fromPlayer: boolean, exclude?: RAPIER.Collider) {
-    const dir = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
+  playerAimPoint(x: number, z: number, yaw: number, range: number) {
+    const ax = Math.sin(yaw);
+    const az = Math.cos(yaw);
+    let best: Enemy | null = null;
+    let bestDot = 0.86;
+    for (const e of this.enemies) {
+      const ex = e.mesh.position.x - x;
+      const ez = e.mesh.position.z - z;
+      const el = Math.hypot(ex, ez) || 1;
+      if (el > range) continue;
+      const d = (ex / el) * ax + (ez / el) * az;
+      if (d > bestDot) {
+        bestDot = d;
+        best = e;
+      }
+    }
+    if (best) {
+      const t = best.body.translation();
+      return { x: t.x, y: ENEMIES[best.kind].flying ? t.y : 1.15, z: t.z };
+    }
+    return { x: x + ax * range, y: 1.2, z: z + az * range };
+  }
+
+  enemyShot(x: number, y: number, z: number, range: number, dmg: number, exclude: RAPIER.Collider, spread: number) {
+    const p = this.player.mesh.position;
+    const dist = Math.hypot(p.x - x, p.z - z) || 1;
+    const jx = (Math.random() - 0.5) * spread * dist;
+    const jz = (Math.random() - 0.5) * spread * dist;
+    this.hitscan(x, y, z, p.x + jx, 1.05, p.z + jz, range, dmg, false, exclude);
+  }
+
+  hitscan(x: number, y: number, z: number, tx: number, ty: number, tz: number, range: number, dmg: number, fromPlayer: boolean, exclude?: RAPIER.Collider) {
+    const dx = tx - x, dy = ty - y, dz = tz - z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const dir = { x: dx / len, y: dy / len, z: dz / len };
     const ray = new this.rapier.Ray({ x, y, z }, dir);
     const hit = this.world.castRay(ray, range, true, undefined, undefined, exclude);
     const dist = hit ? hit.timeOfImpact : range;
-    this.spawnTracer(x, y, z, x + dir.x * dist, y, z + dir.z * dist, fromPlayer ? 0xffe08a : 0xff6644);
+    this.spawnTracer(x, y, z, x + dir.x * dist, y + dir.y * dist, z + dir.z * dist, fromPlayer ? 0xffe08a : 0xff6644);
     if (!hit) return;
     const tag = this.tags.get(hit.collider.handle);
     if (!tag) return;
     const hx = x + dir.x * hit.timeOfImpact;
+    const hy = y + dir.y * hit.timeOfImpact;
     const hz = z + dir.z * hit.timeOfImpact;
+    const yaw = Math.atan2(dir.x, dir.z);
     if (fromPlayer) {
       if (tag.kind === "enemy") this.hurtEnemy(tag.id, dmg, yaw);
       if (tag.kind === "barrel") this.hurtBarrel(tag.id, dmg);
     } else if (tag.kind === "player") {
       this.hurtPlayer(dmg);
     }
-    this.burst(hx, 1, hz, fromPlayer ? 0xffcc66 : 0xff5533, 4);
+    this.burst(hx, hy, hz, fromPlayer ? 0xffcc66 : 0xff5533, 4);
   }
 
   spawnRocket(x: number, z: number, yaw: number, dmg: number, splash: number, fromPlayer: boolean) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff6600, emissiveIntensity: 2 }));
     this.scene.add(mesh);
-    const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.dynamic().setTranslation(x + Math.sin(yaw) * 0.8, 1.0, z + Math.cos(yaw) * 0.8).setLinvel(Math.sin(yaw) * 28, 0.4, Math.cos(yaw) * 28).lockRotations());
+    const spd = fromPlayer ? 32 : 22;
+    const body = this.world.createRigidBody(
+      this.rapier.RigidBodyDesc.dynamic()
+        .setTranslation(x + Math.sin(yaw) * 0.9, 1.05, z + Math.cos(yaw) * 0.9)
+        .setLinvel(Math.sin(yaw) * spd, 0, Math.cos(yaw) * spd)
+        .setGravityScale(0)
+        .lockRotations()
+        .enabledTranslations(true, false, true),
+    );
     const collider = this.world.createCollider(this.rapier.ColliderDesc.ball(0.12).setMass(0.4), body);
     const id = this.nextId++;
     this.tags.set(collider.handle, { kind: "rocket", id });
@@ -824,7 +876,7 @@ export class Game {
         if (dist < def.range && e.cd <= 0) {
           e.telegraph += dt;
           if (e.telegraph > 0.7) {
-            this.hitscan(t.x, 1.1, t.z, e.yaw, def.range, def.damage * dmgMul, false, e.collider);
+            this.enemyShot(t.x, 1.1, t.z, def.range, def.damage * dmgMul, e.collider, 0.03);
             e.cd = def.cooldown;
             e.telegraph = 0;
             this.audio.play("dmr", 0.35);
@@ -841,7 +893,7 @@ export class Game {
         mx = dx / dist * (dist > orbit ? 1 : -0.2) + Math.cos(this.timeAlive + e.id) * 0.6;
         mz = dz / dist * (dist > orbit ? 1 : -0.2) + Math.sin(this.timeAlive + e.id) * 0.6;
         if (dist < def.range && e.cd <= 0) {
-          this.hitscan(t.x, t.y, t.z, e.yaw + (Math.random() - 0.5) * 0.1, def.range, def.damage * dmgMul, false, e.collider);
+          this.enemyShot(t.x, t.y, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "heli" ? 0.08 : 0.12);
           e.cd = def.cooldown;
           this.audio.play(e.kind === "heli" ? "lmg" : "rifle", 0.25);
         }
@@ -851,7 +903,7 @@ export class Game {
         if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
           const shots = e.kind === "heavy" || e.kind === "technical" ? 1 : 1;
           for (let i = 0; i < shots; i++) {
-            this.hitscan(t.x, 1.05, t.z, e.yaw + (Math.random() - 0.5) * 0.12, def.range, def.damage * dmgMul, false, e.collider);
+            this.enemyShot(t.x, 1.05, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
           }
           if (e.kind === "tank") this.spawnRocket(t.x, t.z, e.yaw, def.damage * dmgMul, 3.5, false);
           e.cd = def.cooldown;
@@ -888,12 +940,13 @@ export class Game {
       s.mesh.position.set(t.x, t.y, t.z);
       let boom = s.life <= 0;
       if (!boom) {
-        const ray = new this.rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
-        if (t.y < 0.2) boom = true;
+        const tag = this.tags.get(s.collider.handle);
+        if (tag?.kind === "nade" && t.y < 0.2) boom = true;
         for (const e of this.enemies) {
-          if (s.fromPlayer && Math.hypot(e.mesh.position.x - t.x, e.mesh.position.z - t.z) < 0.8) boom = true;
+          const hitR = Math.max(0.9, ENEMIES[e.kind].radius + 0.55);
+          if (s.fromPlayer && Math.hypot(e.mesh.position.x - t.x, e.mesh.position.z - t.z) < hitR) boom = true;
         }
-        if (!s.fromPlayer && Math.hypot(this.player.mesh.position.x - t.x, this.player.mesh.position.z - t.z) < 0.8) boom = true;
+        if (!s.fromPlayer && Math.hypot(this.player.mesh.position.x - t.x, this.player.mesh.position.z - t.z) < 1.05) boom = true;
       }
       if (boom) {
         this.explode(t.x, t.z, s.splash, s.damage, s.fromPlayer);
@@ -916,7 +969,7 @@ export class Game {
       }
     }
     const pd = Math.hypot(this.player.mesh.position.x - x, this.player.mesh.position.z - z);
-    if (pd < radius) this.hurtPlayer(dmg * 0.45 * (1 - pd / radius));
+    if (pd < radius) this.hurtPlayer(dmg * (fromPlayer ? 0.12 : 0.5) * (1 - pd / radius));
     for (const b of [...this.barrels]) {
       const d = Math.hypot(b.mesh.position.x - x, b.mesh.position.z - z);
       if (d < radius + 0.4) this.hurtBarrel(b.id, 99);
@@ -932,7 +985,7 @@ export class Game {
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
       if (diff < 1.0 && yaw !== 0) dmg *= 0.2;
     }
-    if (e.kind === "tank") dmg *= this.player.weapon === "rpg" ? 1 : 0.35;
+    if (e.kind === "tank") dmg *= this.player.weapon === "rpg" ? 1 : 0.55;
     e.hp -= dmg;
     this.hitmark = 1;
     if (e.hp <= 0) this.killEnemy(e);
@@ -945,7 +998,12 @@ export class Game {
     const def = ENEMIES[e.kind];
     this.score += Math.round(def.score * (1 + this.combo * 0.05));
     this.burst(e.mesh.position.x, 0.8, e.mesh.position.z, 0xaa3333, 12);
-    if (Math.random() < 0.38) this.spawnPickup(e.mesh.position.x, e.mesh.position.z, Math.random() < 0.45 ? "med" : "ammo");
+    if (e.kind === "tank" || e.kind === "heli" || e.kind === "heavy" || e.kind === "technical") {
+      this.spawnPickup(e.mesh.position.x + 0.6, e.mesh.position.z, "ammo");
+      this.spawnPickup(e.mesh.position.x - 0.6, e.mesh.position.z, Math.random() < 0.5 ? "med" : "ammo");
+    } else if (Math.random() < 0.5) {
+      this.spawnPickup(e.mesh.position.x, e.mesh.position.z, Math.random() < 0.5 ? "med" : "ammo");
+    }
     this.world.removeRigidBody(e.body);
     this.scene.remove(e.mesh);
     this.enemies = this.enemies.filter((x) => x.id !== e.id);
@@ -975,7 +1033,7 @@ export class Game {
       left -= a;
     }
     p.hp -= left;
-    p.iFrames = 0.18;
+    p.iFrames = 0.24;
     this.hurtFlash = 1;
     this.audio.play("hurt", 0.6);
     this.input.rumble(90, 0.55);
@@ -994,6 +1052,11 @@ export class Game {
     const id = this.nextId++;
     this.tags.set(collider.handle, { kind: "pickup", id });
     this.pickups.push({ id, kind, mesh, body, collider });
+    while (this.pickups.length > 14) {
+      const old = this.pickups.shift()!;
+      this.world.removeRigidBody(old.body);
+      this.scene.remove(old.mesh);
+    }
   }
 
   updatePickups() {
@@ -1103,8 +1166,8 @@ export class Game {
     if (!this.player) return;
     const p = this.player.mesh.position;
     const aspect = this.camera.aspect;
-    const back = aspect > 2 ? 6.4 : 6.9;
-    const height = aspect < 0.8 ? 9.4 : 7.5;
+    const back = aspect > 2 ? 8.2 : 8.6;
+    const height = aspect < 0.8 ? 10.2 : 8.8;
     const lookX = p.x + Math.sin(this.player.yaw) * 2.2;
     const lookZ = p.z + Math.cos(this.player.yaw) * 2.2;
     const tx = p.x;
@@ -1143,7 +1206,7 @@ export class Game {
     document.getElementById("reload-label")!.textContent = p.reloadT > 0 ? "RELOADING" : "";
     const m = this.mode === "campaign" ? MISSIONS[this.missionId - 1] : null;
     document.getElementById("objective")!.textContent = m
-      ? (m.objective === "survive" ? `HOLD ${Math.ceil(this.surviveLeft)}s` : m.objective === "boss" ? "DESTROY THE GUNSHIP" : "CLEAR HOSTILES")
+      ? (m.objective === "survive" ? `HOLD ${Math.ceil(this.surviveLeft)}s` : m.objective === "boss" ? (this.enemies.some((e) => e.kind === "heli") || this.wave >= 3 ? "DESTROY THE GUNSHIP" : "CLEAR THE YARD") : "CLEAR HOSTILES")
       : "SURVIVE";
     document.getElementById("wave-label")!.textContent = `WAVE ${this.wave}  ·  ${this.enemies.length + this.spawnQueue.length} LEFT`;
     document.getElementById("hitmarker")!.style.opacity = String(this.hitmark);
@@ -1163,23 +1226,27 @@ export class Game {
     const c = document.getElementById("minimap") as HTMLCanvasElement;
     const g = c.getContext("2d")!;
     const w = c.width, h = c.height;
-    g.fillStyle = "rgba(8,10,6,0.7)";
+    g.fillStyle = "rgba(18,24,14,0.88)";
     g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(196,161,90,0.55)";
+    g.lineWidth = 2;
+    g.strokeRect(3, 3, w - 6, h - 6);
     const map = (x: number, z: number) => [((x + ARENA) / (ARENA * 2)) * w, ((z + ARENA) / (ARENA * 2)) * h] as const;
-    g.fillStyle = "#c4a15a";
+    g.fillStyle = "#f0d27a";
     if (this.player) {
       const [x, y] = map(this.player.mesh.position.x, this.player.mesh.position.z);
-      g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
     }
-    g.fillStyle = "#c4452d";
     for (const e of this.enemies) {
       const [x, y] = map(e.mesh.position.x, e.mesh.position.z);
-      g.fillRect(x - 2, y - 2, 4, 4);
+      const big = e.kind === "tank" || e.kind === "heli" || e.kind === "technical";
+      g.fillStyle = big ? "#ff8844" : "#ff5533";
+      g.beginPath(); g.arc(x, y, big ? 5 : 3.5, 0, Math.PI * 2); g.fill();
     }
-    g.fillStyle = "#7ea35a";
+    g.fillStyle = "#8fd46a";
     for (const u of this.pickups) {
       const [x, y] = map(u.mesh.position.x, u.mesh.position.z);
-      g.fillRect(x - 1, y - 1, 3, 3);
+      g.fillRect(x - 2, y - 2, 5, 5);
     }
   }
 

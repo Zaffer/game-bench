@@ -18,7 +18,7 @@ export function installAgent(game: Game, ui: UI) {
   const api = {
     id: "ironhail",
     ready: true,
-    complete: false,
+    complete: game.progress.campaignComplete,
     getObservation: () => game.observation(),
     setAction: (a: AgentAction) => {
       game.input.agent = { ...a, aimActive: true };
