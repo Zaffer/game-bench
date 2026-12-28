@@ -485,10 +485,11 @@ export class Game {
       this.spawnQueue = [...m.waves[this.wave - 1]];
       if (m.objective === "survive" && this.surviveLeft <= 0) this.surviveLeft = m.surviveTime ?? 75;
     } else {
-      const n = Math.min(16, 3 + this.wave * 2);
+      const n = Math.min(12, 3 + this.wave);
       for (let i = 0; i < n; i++) {
         const pool = SURVIVAL_POOL.filter((k) => {
           if (this.wave < 2 && (k === "tank" || k === "technical" || k === "sniper" || k === "heli")) return false;
+          if (this.wave < 3 && (k === "technical" || k === "tank" || k === "heli")) return false;
           if (this.wave < 4 && (k === "tank" || k === "heli")) return false;
           if (this.wave < 6 && k === "heli") return false;
           return true;
