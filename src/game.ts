@@ -1208,7 +1208,10 @@ export class Game {
     document.getElementById("objective")!.textContent = m
       ? (m.objective === "survive" ? `HOLD ${Math.ceil(this.surviveLeft)}s` : m.objective === "boss" ? (this.enemies.some((e) => e.kind === "heli") || this.wave >= 3 ? "DESTROY THE GUNSHIP" : "CLEAR THE YARD") : "CLEAR HOSTILES")
       : "SURVIVE";
-    document.getElementById("wave-label")!.textContent = `WAVE ${this.wave}  ·  ${this.enemies.length + this.spawnQueue.length} LEFT`;
+    const left = `${this.enemies.length + this.spawnQueue.length} LEFT`;
+    document.getElementById("wave-label")!.textContent = document.body.classList.contains("mobile")
+      ? `WAVE ${this.wave}  ·  ${left}  ·  ${p.mag}/${p.reserve}`
+      : `WAVE ${this.wave}  ·  ${left}`;
     document.getElementById("hitmarker")!.style.opacity = String(this.hitmark);
     (document.getElementById("damage-vignette") as HTMLElement).style.boxShadow = `inset 0 0 90px rgba(160,20,10,${this.hurtFlash * 0.7})`;
     document.getElementById("toast")!.style.opacity = this.toastT > 0 ? "1" : "0";
@@ -1226,7 +1229,7 @@ export class Game {
     const c = document.getElementById("minimap") as HTMLCanvasElement;
     const g = c.getContext("2d")!;
     const w = c.width, h = c.height;
-    g.fillStyle = "rgba(18,24,14,0.88)";
+    g.fillStyle = "rgba(28,38,22,0.96)";
     g.fillRect(0, 0, w, h);
     g.strokeStyle = "rgba(196,161,90,0.55)";
     g.lineWidth = 2;

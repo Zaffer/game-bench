@@ -87,15 +87,19 @@ body.ultrawide .panel.wide { width: min(860px, 55vw); }
 body.ultrawide .hud-block { min-width: 180px; padding: 12px 14px; }
 body.ultrawide #score, body.ultrawide #ammo { font-size: 28px; }
 body.ultrawide #objective { font-size: 22px; }
-body.mobile #hud .hud-block { min-width: 96px; }
-body.mobile #hud { padding-bottom: calc(176px + var(--safe-b)); }
-body.mobile .hud-bottom { margin-top: 8px; margin-bottom: 0; }
-body.mobile #minimap { top: calc(168px + var(--safe-t)); bottom: auto; right: calc(12px + var(--safe-r)); width: 88px; height: 88px; }
-body.mobile #btn-pause-touch { top: calc(86px + var(--safe-t)); }
-body.mobile #objective { font-size: 13px; }
-body.mobile .hud-center { max-width: 38vw; }
-body.mobile .tbtn.fire { right: calc(14px + var(--safe-r)); bottom: calc(214px + var(--safe-b)); }
-body.mobile #btn-nade { left: calc(18px + var(--safe-l)); right: auto; bottom: calc(196px + var(--safe-b)); }
+body.mobile #hud .hud-block { min-width: 88px; padding: 6px 8px; }
+body.mobile #hud { padding-bottom: calc(168px + var(--safe-b)); }
+body.mobile .hud-bottom { display: none; }
+body.mobile #minimap { top: calc(96px + var(--safe-t)); bottom: auto; left: calc(12px + var(--safe-l)); right: auto; width: 84px; height: 84px; }
+body.mobile #btn-pause-touch { top: calc(78px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
+body.mobile #objective { font-size: 12px; }
+body.mobile .hud-center { max-width: 42vw; }
+body.mobile #ammo { font-size: 16px; }
+body.mobile .tbtn.fire { right: calc(28px + var(--safe-r)); bottom: calc(158px + var(--safe-b)); }
+body.mobile #btn-nade { left: calc(18px + var(--safe-l)); right: auto; bottom: calc(158px + var(--safe-b)); }
+body.mobile #btn-swap { left: calc(92px + var(--safe-l)); bottom: calc(158px + var(--safe-b)); }
+body.mobile #btn-reload { left: calc(148px + var(--safe-l)); bottom: calc(86px + var(--safe-b)); }
+body.mobile #btn-dash { left: calc(148px + var(--safe-l)); bottom: calc(36px + var(--safe-b)); }
 
 @media (max-width: 800px) {
   #minimap { width: 96px; height: 96px; }
