@@ -218,7 +218,8 @@ export class Game {
     const h = window.innerHeight;
     const aspect = w / h;
     document.body.classList.toggle("ultrawide", aspect > 2.0);
-    document.body.classList.toggle("mobile", matchMedia("(pointer: coarse)").matches || this.input.actions.usingTouch);
+    const mobile = matchMedia("(pointer: coarse)").matches || this.input.actions.usingTouch || w < 820 || aspect < 0.85;
+    document.body.classList.toggle("mobile", mobile);
     const prCap = this.settings.gfx === "low" ? 1 : this.settings.gfx === "medium" ? 1 : Math.min(devicePixelRatio, 1.15);
     this.renderer.setPixelRatio(prCap);
     this.renderer.setSize(w, h, false);
