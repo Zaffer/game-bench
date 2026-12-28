@@ -84,7 +84,7 @@ export class Input {
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     this.bindTouch();
     window.addEventListener("gamepadconnected", (e) => {
-      this.gpIndex = e.gamepad.index;
+      if (e.gamepad) this.gpIndex = e.gamepad.index;
     });
   }
 
