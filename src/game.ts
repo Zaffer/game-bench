@@ -1035,9 +1035,13 @@ export class Game {
       e.cd -= dt;
       let mx = 0, mz = 0;
       if (e.kind === "sniper") {
-        if (dist < 10) { mx = -dx / dist; mz = -dz / dist; }
+        const los = this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider);
+        if (!los) {
+          mx = dx / dist - dz / dist * 0.55;
+          mz = dz / dist + dx / dist * 0.55;
+        } else if (dist < 10) { mx = -dx / dist; mz = -dz / dist; }
         else if (dist > 22) { mx = dx / dist; mz = dz / dist; }
-        if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
+        if (dist < def.range && e.cd <= 0 && los) {
           e.telegraph += dt;
           this.aimSniperLaser(e, true);
           if (e.telegraph > 0.95) {
@@ -1078,9 +1082,13 @@ export class Game {
           this.aimSniperLaser(e, false);
         }
       } else {
-        if (dist > def.range * 0.7) { mx = dx / dist; mz = dz / dist; }
+        const los = this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider);
+        if (!los) {
+          mx = dx / dist - dz / dist * 0.5;
+          mz = dz / dist + dx / dist * 0.5;
+        } else if (dist > def.range * 0.7) { mx = dx / dist; mz = dz / dist; }
         else if (dist < 5) { mx = -dx / dist; mz = -dz / dist; }
-        if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
+        if (dist < def.range && e.cd <= 0 && los) {
           if (e.kind !== "tank") {
             this.enemyShot(t.x, 1.02, t.z, def.range, def.damage * dmgMul, e.collider, e.kind === "technical" || e.kind === "heavy" ? 0.1 : 0.08);
           }
