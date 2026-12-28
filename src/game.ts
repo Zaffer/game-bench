@@ -976,7 +976,10 @@ export class Game {
   }
 
   spawnRocket(x: number, z: number, yaw: number, dmg: number, splash: number, fromPlayer: boolean) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff6600, emissiveIntensity: 2 }));
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xff7700, emissiveIntensity: 2.4 }),
+    );
     this.scene.add(mesh);
     const spd = fromPlayer ? 32 : 22;
     const body = this.world.createRigidBody(
