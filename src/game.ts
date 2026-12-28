@@ -1490,9 +1490,9 @@ export class Game {
     const p = this.player.mesh.position;
     const aspect = this.camera.aspect;
     const rim = Math.min(1, Math.hypot(p.x, p.z) / PLAY);
-    const back = (aspect > 2 ? 8.2 : 8.6) + rim * 1.15;
-    const height = (aspect < 0.8 ? 10.2 : 8.8) + rim * 1.05;
-    const fov = (aspect > 2.1 ? 46 : aspect < 0.8 ? 58 : 50) + rim * 7;
+    const back = (aspect > 2 ? 8.2 : 8.6) + rim * 2.05;
+    const height = (aspect < 0.8 ? 10.2 : 8.8) + rim * 1.85;
+    const fov = (aspect > 2.1 ? 46 : aspect < 0.8 ? 58 : 50) + rim * 11;
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
