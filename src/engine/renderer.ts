@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
+  abs,
   color,
   float,
   length,
@@ -71,6 +72,8 @@ export class TacticalRenderer {
   public readonly scene: THREE.Scene;
   public backend: RenderBackend = 'webgpu';
   public isSoftwareGpu = false;
+  public lastDrawCalls = 0;
+  public lastTriangles = 0;
   private quality: GraphicsQuality = 'high';
   private host: HTMLElement;
 
@@ -88,8 +91,9 @@ export class TacticalRenderer {
     });
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.18;
-    r.shadowMap.enabled = this.quality !== 'low';
-    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = this.isSoftwareGpu ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    r.info.autoReset = false;
     return r;
   }
 
@@ -132,14 +136,15 @@ export class TacticalRenderer {
     this.quality = quality;
     if (!this.renderer) return;
     const maxDpr = this.isSoftwareGpu
-      ? 0.85
+      ? 0.72
       : quality === 'high'
         ? 2
         : quality === 'medium'
           ? 1.5
           : 1;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.shadowMap.enabled = quality !== 'low';
+    // Keep directional shadows active on medium/high (and even software GPU with BasicShadowMap!)
+    this.renderer.shadowMap.enabled = quality !== 'low' || this.isSoftwareGpu;
   }
 
   public resize(width: number, height: number): void {
@@ -154,7 +159,11 @@ export class TacticalRenderer {
 
   public render(camera: THREE.Camera): void {
     if (!this.renderer) return;
+    this.renderer.info.reset();
     this.renderer.render(this.scene, camera);
+    const info = this.renderer.info.render;
+    this.lastDrawCalls = info.drawCalls || info.frameCalls || info.calls || 0;
+    this.lastTriangles = info.triangles || 0;
   }
 
   public dispose(): void {
@@ -169,7 +178,6 @@ export class TacticalRenderer {
 /**
  * TSL World-Space Terrain Material:
  * Blends the procedural PBR tile map with world-space macro tonal variation & battle-wear darkening.
- * Compiles natively to WGSL (WebGPU) or GLSL (WebGL2).
  */
 export function createTerrainNodeMaterial(params: {
   map: THREE.CanvasTexture;
@@ -179,10 +187,11 @@ export function createTerrainNodeMaterial(params: {
   tintLightHex: number;
   baseRoughness: number;
   metalness: number;
+  useBump?: boolean;
 }): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
     roughnessMap: params.roughnessMap,
-    bumpMap: params.bumpMap,
+    bumpMap: params.useBump === false ? null : params.bumpMap,
     bumpScale: 0.16,
     roughness: params.baseRoughness,
     metalness: params.metalness,
@@ -204,7 +213,8 @@ export function createTerrainNodeMaterial(params: {
 }
 
 /**
- * TSL animated molten magma (with dark basalt crust veins) or shimmering ocean wave surface shader.
+ * TSL animated molten magma (sharp jagged glowing cracks between dark cooled basalt crust plates)
+ * OR crisp multi-octave directional ocean waves (NO blurry polka-dots!).
  */
 export function createAnimatedSurfaceMaterial(
   colorAHex: number,
@@ -217,19 +227,27 @@ export function createAnimatedSurfaceMaterial(
   });
   const wx = positionWorld.x;
   const wz = positionWorld.z;
-  const w1 = sin(wx.mul(0.55).add(time.mul(speed))).mul(0.5).add(0.5);
-  const w2 = sin(wz.mul(0.62).sub(time.mul(speed * 0.78)).add(wx.mul(0.22))).mul(0.5).add(0.5);
-  const combined = w1.mul(0.55).add(w2.mul(0.45));
 
   if (mode === 'lava') {
-    // Cooled dark slag veins floating over incandescent magma!
-    const crustMask = smoothstep(float(0.32), float(0.68), combined);
-    const hotCore = mix(color(colorAHex), color(colorBHex), smoothstep(float(0.55), float(0.95), combined));
-    mat.colorNode = mix(color(0x28130a), hotCore, crustMask);
+    // High-frequency ridge cracks between dark volcanic basalt plates!
+    const warpX = wx.add(sin(wz.mul(1.7).add(time.mul(speed * 0.6))).mul(0.65));
+    const warpZ = wz.add(sin(wx.mul(1.5).sub(time.mul(speed * 0.5))).mul(0.65));
+    const crack1 = float(1.0).sub(abs(sin(warpX.mul(1.9).add(warpZ.mul(1.1)))));
+    const crack2 = float(1.0).sub(abs(sin(warpX.mul(1.2).sub(warpZ.mul(2.3)).add(time.mul(speed * 0.4)))));
+    const fissure = smoothstep(float(0.64), float(0.95), crack1.mul(0.6).add(crack2.mul(0.55)));
+    const hotCore = smoothstep(float(0.84), float(0.99), crack1.mul(crack2).mul(1.35));
+    const crust = color(0x1f1410);
+    const magma = mix(color(colorAHex), color(colorBHex), hotCore);
+    mat.colorNode = mix(crust, magma, fissure);
   } else {
-    // Shimmering dark naval water with crisp wave crest highlights
-    const crest = smoothstep(float(0.76), float(0.96), combined).mul(0.32);
-    mat.colorNode = mix(color(colorAHex), color(colorBHex), combined).add(color(0x6ec8ff).mul(crest));
+    // Crisp directional choppy naval waves with thin specular crests (no round blobs!)
+    const w1 = sin(wx.mul(0.65).add(wz.mul(2.2)).add(time.mul(speed * 1.4))).mul(0.5).add(0.5);
+    const w2 = sin(wx.mul(1.35).sub(wz.mul(2.9)).add(time.mul(speed * 1.9))).mul(0.5).add(0.5);
+    const w3 = sin(wz.mul(4.8).add(wx.mul(0.8)).sub(time.mul(speed * 2.5))).mul(0.5).add(0.5);
+    const chop = w1.mul(0.45).add(w2.mul(0.35)).add(w3.mul(0.2));
+    const ridge = smoothstep(float(0.74), float(0.94), chop);
+    const baseOcean = mix(color(colorAHex), color(colorBHex), chop.mul(0.65));
+    mat.colorNode = baseOcean.add(color(0x52a8dc).mul(ridge.mul(0.38)));
   }
   return mat;
 }

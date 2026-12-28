@@ -92,6 +92,7 @@ body,
 /* Ultrawide ergonomic clamp: 3D battlefield fills 32:9 edge-to-edge while HUD stays crisp in central field of view */
 .hud-frame {
   position: relative;
+  z-index: 10;
   width: 100%;
   height: 100%;
   max-width: 1840px;
@@ -149,13 +150,13 @@ body,
   width: 28px;
 }
 
-/* Floating Callouts */
+/* Floating Callouts — strictly BELOW HUD panels so damage numbers NEVER cover Fire Support / Vitals! */
 .callouts-layer {
   position: fixed;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  z-index: 9;
+  z-index: 4;
 }
 .callout-item {
   position: absolute;

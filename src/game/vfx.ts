@@ -151,11 +151,12 @@ export class VfxSystem {
   private shockwaves: ShockwaveRing[] = [];
   private shockGeo = new THREE.PlaneGeometry(2, 2);
 
-  // 6. Lightweight Weather InstancedMesh
-  private readonly weatherCount = 150;
+  // 6. Lightweight Weather InstancedMesh (throttled matrix upload for crisp GPU pacing)
+  private readonly weatherCount = 120;
   private weatherMesh: THREE.InstancedMesh;
   private weatherItems: WeatherParticle[] = [];
   private weatherType: WeatherType = 'dust';
+  private weatherFrameSkip = 0;
 
   // Reusable scratch transforms (zero GC!)
   private dummy = new THREE.Object3D();
@@ -632,47 +633,51 @@ export class VfxSystem {
       }
     }
 
-    // 5. Weather particles
-    for (let i = 0; i < this.weatherCount; i++) {
-      const w = this.weatherItems[i];
-      if (this.weatherType === 'rain') {
-        w.x += -5.5 * dt;
-        w.y += -28 * dt;
-        w.z += 2.2 * dt;
-        this.dummy.scale.set(0.6, 2.2, 0.6);
-        this.dummy.rotation.set(0.1, 0, -0.22);
-      } else if (this.weatherType === 'snow') {
-        w.x += (Math.sin(w.y + i) * 1.5 - 1.8) * dt;
-        w.y += -3.8 * dt;
-        w.z += 0.9 * dt;
-        this.dummy.scale.set(1.5, 0.14, 1.5);
-        this.dummy.rotation.set(0, 0, 0);
-      } else if (this.weatherType === 'embers') {
-        w.x += Math.sin(w.y * 0.8 + i) * 2.0 * dt;
-        w.y += 3.5 * dt;
-        w.z += Math.cos(w.y * 0.6 + i) * 1.5 * dt;
-        this.dummy.scale.set(1.3, 0.16, 1.3);
-        this.dummy.rotation.set(0, 0, 0);
-      } else {
-        w.x += 5.0 * dt;
-        w.y += (this.weatherType === 'ash' ? -1.6 : -0.7) * dt;
-        w.z += 1.2 * dt;
-        this.dummy.scale.set(1.4, 0.12, 1.4);
-        this.dummy.rotation.set(0, 0, 0);
+    // 5. Weather particles (update every 2nd frame to cut GPU bufferSubData churn in half!)
+    this.weatherFrameSkip = (this.weatherFrameSkip + 1) & 1;
+    if (this.weatherFrameSkip === 0) {
+      const wdt = dt * 2;
+      for (let i = 0; i < this.weatherCount; i++) {
+        const w = this.weatherItems[i];
+        if (this.weatherType === 'rain') {
+          w.x += -5.5 * wdt;
+          w.y += -28 * wdt;
+          w.z += 2.2 * wdt;
+          this.dummy.scale.set(0.6, 2.2, 0.6);
+          this.dummy.rotation.set(0.1, 0, -0.22);
+        } else if (this.weatherType === 'snow') {
+          w.x += (Math.sin(w.y + i) * 1.5 - 1.8) * wdt;
+          w.y += -3.8 * wdt;
+          w.z += 0.9 * wdt;
+          this.dummy.scale.set(1.5, 0.14, 1.5);
+          this.dummy.rotation.set(0, 0, 0);
+        } else if (this.weatherType === 'embers') {
+          w.x += Math.sin(w.y * 0.8 + i) * 2.0 * wdt;
+          w.y += 3.5 * wdt;
+          w.z += Math.cos(w.y * 0.6 + i) * 1.5 * wdt;
+          this.dummy.scale.set(1.3, 0.16, 1.3);
+          this.dummy.rotation.set(0, 0, 0);
+        } else {
+          w.x += 5.0 * wdt;
+          w.y += (this.weatherType === 'ash' ? -1.6 : -0.7) * wdt;
+          w.z += 1.2 * wdt;
+          this.dummy.scale.set(1.4, 0.12, 1.4);
+          this.dummy.rotation.set(0, 0, 0);
+        }
+
+        if (w.y < 0.2) w.y = 18.0;
+        if (w.y > 18.5) w.y = 0.4;
+        if (w.x < focusX - 32) w.x += 64;
+        if (w.x > focusX + 32) w.x -= 64;
+        if (w.z < focusZ - 26) w.z += 52;
+        if (w.z > focusZ + 26) w.z -= 52;
+
+        this.dummy.position.set(w.x, w.y, w.z);
+        this.dummy.updateMatrix();
+        this.weatherMesh.setMatrixAt(i, this.dummy.matrix);
       }
-
-      if (w.y < 0.2) w.y = 18.0;
-      if (w.y > 18.5) w.y = 0.4;
-      if (w.x < focusX - 32) w.x += 64;
-      if (w.x > focusX + 32) w.x -= 64;
-      if (w.z < focusZ - 26) w.z += 52;
-      if (w.z > focusZ + 26) w.z -= 52;
-
-      this.dummy.position.set(w.x, w.y, w.z);
-      this.dummy.updateMatrix();
-      this.weatherMesh.setMatrixAt(i, this.dummy.matrix);
+      this.weatherMesh.instanceMatrix.needsUpdate = true;
     }
-    this.weatherMesh.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {

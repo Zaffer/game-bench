@@ -546,18 +546,19 @@ export class GameEngine {
       this.physics,
       this.textures,
       this.currentOp,
-      this.renderer.getShadowMapSize()
+      this.renderer.getShadowMapSize(),
+      this.renderer.isSoftwareGpu
     );
     this.vfx.clearTransient();
     this.vfx.setWeather(this.currentOp.theme.weather);
 
-    // Spawn player at center pad
+    // Spawn player at center pad (wider 0.68 radius prevents visual clipping into Jersey barriers)
     this.playerX = 0;
     this.playerZ = 0;
     this.playerAimAngle = 0;
     this.playerAimDirX = 0;
     this.playerAimDirZ = -1;
-    this.playerBody = this.physics.createCharacterBody(0, 0, 0.56, 0.72, true, 1.2);
+    this.playerBody = this.physics.createCharacterBody(0, 0, 0.68, 0.72, true, 1.2);
     this.playerRig.root.position.set(0, 0, 0);
     setPlayerWeaponVisual(this.playerRig, this.getActiveWeaponDef().id);
     this.tacticalCamera.snapTo(0, 0);
@@ -739,19 +740,20 @@ export class GameEngine {
     this.tmpVec3.set(worldX, worldY, worldZ);
     this.tmpVec3.project(this.tacticalCamera.camera);
     if (this.tmpVec3.z > 1) return;
-    const sx = (this.tmpVec3.x * 0.5 + 0.5) * 100;
-    const sy = (-this.tmpVec3.y * 0.5 + 0.5) * 100;
+    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 3.8));
+    // Keep world callouts strictly out of top/bottom HUD panel zones!
+    const sy = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 2.4));
     this.callouts.push({
       id: this.nextCalloutId++,
       text,
       color,
-      screenX: sx + (Math.random() - 0.5) * 3.8,
-      screenY: sy + (Math.random() - 0.5) * 2.4,
+      screenX: sx,
+      screenY: sy,
       age: 0,
       duration: big ? 1.25 : 0.78,
       big,
     });
-    if (this.callouts.length > 18) {
+    if (this.callouts.length > 16) {
       this.callouts.shift();
     }
   }
@@ -776,13 +778,12 @@ export class GameEngine {
       this.fpsFrameCount = 0;
       this.fpsWindowMs = 0;
 
-      // Auto-adaptive quality stepdown if sustained FPS < 18 during gameplay
-      if (this.phase === 'playing' && this.currentFps < 18 && this.save.settings.graphicsQuality !== 'low') {
+      // Adaptive DPR stepdown on sustained low FPS (never disable shadows!)
+      if (this.phase === 'playing' && this.currentFps < 18 && !this.renderer.isSoftwareGpu && this.save.settings.graphicsQuality === 'high') {
         this.lowFpsDuration += 0.45;
-        if (this.lowFpsDuration >= 2.2) {
+        if (this.lowFpsDuration >= 2.5) {
           this.lowFpsDuration = 0;
-          const nextQ = this.save.settings.graphicsQuality === 'high' ? 'medium' : 'low';
-          this.renderer.applyQuality(nextQ);
+          this.renderer.applyQuality('medium');
         }
       } else {
         this.lowFpsDuration = 0;
@@ -799,6 +800,7 @@ export class GameEngine {
       if (this.phase === 'menu') {
         this.menuOrbitTime += dt;
         this.arena.updateAmbient(dt);
+    this.arena.updateSunTarget(this.playerX, this.playerZ);
         this.aimReticleMesh.visible = false;
         this.tacticalCamera.update(dt, 0, 0, 0, -1, this.currentOp.halfWidth, this.currentOp.halfDepth, this.menuOrbitTime);
         this.vfx.update(dt, 0, 0);
@@ -1034,6 +1036,7 @@ export class GameEngine {
     const retMat = (this.aimReticleMesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
     retMat.color.setHex(this.activeReloadBuffTimer > 0 ? 0x4be37a : 0x38e2ff);
     this.arena.updateAmbient(dt);
+    this.arena.updateSunTarget(this.playerX, this.playerZ);
     // Hit flash tint
     const pFlash = this.hitFlashTimer > 0 ? 0.65 : 0;
     for (const m of this.playerRig.flashMaterials) {
@@ -2578,8 +2581,8 @@ export class GameEngine {
         fps: this.currentFps,
         p50FrameMs: this.p50FrameMs,
         p95FrameMs: this.p95FrameMs,
-        drawCalls: this.renderer.renderer?.info?.render?.drawCalls ?? 0,
-        triangles: this.renderer.renderer?.info?.render?.triangles ?? 0,
+        drawCalls: this.renderer.lastDrawCalls,
+        triangles: this.renderer.lastTriangles,
         jsHeapMB: Number(
           (((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) /
             (1024 * 1024)).toFixed(1)

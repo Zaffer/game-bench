@@ -67,9 +67,11 @@ export class ArenaBuilder {
   public barrels: ExplosiveBarrel[] = [];
   public spawnPoints: Array<{ x: number; z: number }> = [];
   public sunLight: THREE.DirectionalLight | null = null;
+  public sunOffset: [number, number, number] = [26, 44, 18];
   public hemiLight: THREE.HemisphereLight | null = null;
   public radarDishes: THREE.Object3D[] = [];
   public playableMinZ = -28;
+  private contactAoMat: THREE.MeshBasicMaterial | null = null;
   private nextCoverId = 1;
   private nextBarrelId = 1;
 
@@ -78,41 +80,50 @@ export class ArenaBuilder {
     physics: PhysicsWorld,
     textures: TextureBank,
     op: OperationDef,
-    shadowMapSize = 1024
+    shadowMapSize = 1024,
+    isSoftwareGpu = false
   ): void {
     this.clear(scene, physics);
     this.group = new THREE.Group();
     scene.add(this.group);
 
+    this.contactAoMat = new THREE.MeshBasicMaterial({
+      map: textures.getContactShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+    });
+
     const { theme, halfWidth: hw, halfDepth: hd } = op;
     this.playableMinZ = theme.groundKind === 'dock' ? -hd + 18.2 : -hd + 1.0;
 
-    // Sky & atmospheric fog — crisp depth without crushing dark units
+    // Sky & atmospheric fog
     scene.background = new THREE.Color(theme.skyColor);
     scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear + 8, theme.fogFar + 18);
 
-    // High-contrast 2-light military rig
+    // High-contrast 2-light military rig with tight camera-following shadow frustum
     const isDarkMap = theme.groundKind === 'dock' || theme.groundKind === 'foundry' || theme.groundKind === 'urban';
     this.hemiLight = new THREE.HemisphereLight(
       isDarkMap ? 0x94c0e4 : theme.hemiSky,
       isDarkMap ? 0x424a56 : theme.hemiGround,
-      isDarkMap ? 1.72 : theme.hemiIntensity + 0.15
+      isDarkMap ? 1.55 : theme.hemiIntensity + 0.08
     );
     this.group.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.6 : theme.sunIntensity);
-    this.sunLight.position.set(...theme.sunPosition);
+    this.sunOffset = [...theme.sunPosition];
+    this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.65 : theme.sunIntensity);
+    this.sunLight.position.set(...this.sunOffset);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 135;
-    const sc = Math.max(hw, hd) + 12;
+    this.sunLight.shadow.camera.near = 6;
+    this.sunLight.shadow.camera.far = 110;
+    const sc = 25;
     this.sunLight.shadow.camera.left = -sc;
     this.sunLight.shadow.camera.right = sc;
     this.sunLight.shadow.camera.top = sc;
     this.sunLight.shadow.camera.bottom = -sc;
-    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.bias = -0.0012;
     this.group.add(this.sunLight);
+    this.group.add(this.sunLight.target);
 
     // TSL Procedural World-Space Ground Material
     const groundTex = textures.getGroundTextures(theme.groundKind);
@@ -136,6 +147,7 @@ export class ArenaBuilder {
       tintLightHex,
       baseRoughness: theme.groundKind === 'dock' ? 0.34 : 0.82,
       metalness: theme.groundKind === 'foundry' ? 0.32 : 0.08,
+      useBump: !isSoftwareGpu,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
@@ -270,7 +282,7 @@ export class ArenaBuilder {
     const occupied: Array<{ x: number; z: number; r: number }> = [
       { x: 0, z: 0, r: 7.2 },
       // Exclude Arctic Radar Dome footprint
-      ...(theme.groundKind === 'arctic' ? [{ x: 0, z: -11.5, r: 5.5 }] : []),
+      ...(theme.groundKind === 'arctic' ? [{ x: 0, z: -12.8, r: 5.5 }] : []),
       // Exclude Blackharbor Gantry Crane legs
       ...(theme.groundKind === 'dock'
         ? [
@@ -351,6 +363,7 @@ export class ArenaBuilder {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         this.group.add(mesh);
+        this.addContactShadow(x, z, w * 1.24, d * 1.24);
 
         const body = physics.createStaticBox(x, h / 2, z, w / 2, h / 2, d / 2, COLLISION_GROUPS.COVER);
         this.covers.push({
@@ -412,10 +425,14 @@ export class ArenaBuilder {
 
         if (mergedBarrier) {
           const bMesh = new THREE.Mesh(mergedBarrier, barrierMatBase);
-          bMesh.castShadow = shadowMapSize >= 1024;
+          bMesh.castShadow = true;
           bMesh.receiveShadow = true;
           grp.add(bMesh);
         }
+        const ao = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.28, d * 1.35), this.contactAoMat!);
+        ao.rotation.x = -Math.PI / 2;
+        ao.position.y = 0.025;
+        grp.add(ao);
 
         const stripe = new THREE.Mesh(
           new THREE.BoxGeometry(horiz ? w * 0.97 : w * 0.62, 0.16, horiz ? d * 0.62 : d * 0.97),
@@ -461,11 +478,17 @@ export class ArenaBuilder {
         const size = 1.45 + rand() * 0.35;
         if (!canPlace(x, z, 1.35)) continue;
 
+        const grp = new THREE.Group();
+        grp.position.set(x, 0, z);
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), sharedCrateMat);
-        mesh.position.set(x, size / 2, z);
-        mesh.castShadow = shadowMapSize >= 1024;
+        mesh.position.y = size / 2;
+        mesh.castShadow = true;
         mesh.receiveShadow = true;
-        this.group.add(mesh);
+        const ao = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.45, size * 1.45), this.contactAoMat!);
+        ao.rotation.x = -Math.PI / 2;
+        ao.position.y = 0.024;
+        grp.add(mesh, ao);
+        this.group.add(grp);
 
         const body = physics.createStaticBox(
           x,
@@ -488,7 +511,7 @@ export class ArenaBuilder {
           hz: size / 2,
           hp: 65,
           maxHp: 65,
-          mesh,
+          mesh: grp,
           body,
           colorHex: 0x7a6949,
           alive: true,
@@ -509,9 +532,9 @@ export class ArenaBuilder {
       emissiveIntensity: 0.55,
     });
     const barrelRingMat = new THREE.MeshBasicMaterial({
-      color: 0xff5522,
+      color: theme.groundKind === 'arctic' ? 0xc86a18 : 0xff5522,
       transparent: true,
-      opacity: 0.48,
+      opacity: theme.groundKind === 'arctic' ? 0.36 : 0.48,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -525,11 +548,14 @@ export class ArenaBuilder {
         grp.position.set(x, 0, z);
         const mesh = new THREE.Mesh(barrelGeo, barrelMat);
         mesh.position.y = 0.74;
-        mesh.castShadow = shadowMapSize >= 1024;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 16), barrelRingMat);
+        mesh.castShadow = true;
+        const ao = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), this.contactAoMat!);
+        ao.rotation.x = -Math.PI / 2;
+        ao.position.y = 0.025;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 16), barrelRingMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.04;
-        grp.add(mesh, ring);
+        grp.add(mesh, ao, ring);
         this.group.add(grp);
 
         const body = physics.createStaticBox(x, 0.74, z, 0.58, 0.74, 0.58, COLLISION_GROUPS.BARREL);
@@ -582,20 +608,21 @@ export class ArenaBuilder {
       }
       addMergedBatch(this.group, dashGeos, stripeMat);
 
-      // Soft feathered radial-alpha sand drifts (ZERO sharp polygonal circles!)
+      // Subtle warm wind-streaked elliptical desert dune ripples (NO bright white spotlight blobs!)
       const sandDriftMat = new THREE.MeshBasicMaterial({
-        map: textures.getSoftDriftTexture('226, 188, 130'),
+        map: textures.getSoftDriftTexture('172, 128, 72', 0.34),
         transparent: true,
         depthWrite: false,
       });
       for (const [px, pz, pr] of [
-        [-12, -9, 13],
+        [-13, -9, 13],
         [14, -7, 11],
         [-9, 9, 12],
-        [11, 10, 14],
+        [12, 10, 14],
       ]) {
-        const patch = new THREE.Mesh(new THREE.PlaneGeometry(pr, pr), sandDriftMat);
+        const patch = new THREE.Mesh(new THREE.PlaneGeometry(pr * 1.45, pr * 0.58), sandDriftMat);
         patch.rotation.x = -Math.PI / 2;
+        patch.rotation.z = 0.32;
         patch.position.set(px, 0.022, pz);
         this.group.add(patch);
       }
@@ -661,38 +688,69 @@ export class ArenaBuilder {
       );
       addMergedBatch(this.group, buoyLampGeos, new THREE.MeshBasicMaterial({ color: 0xffd84a }));
 
-      // Merged Towering Yellow Industrial Gantry Crane A-Frame
+      // Merged Towering Yellow Industrial Gantry Crane with Cross-Truss Bracing & Bolted Steel Footings
       const craneYellow = new THREE.MeshStandardMaterial({ color: 0xd99b1e, roughness: 0.42, metalness: 0.55 });
       const craneGeos: THREE.BufferGeometry[] = [];
+      const braceGeos: THREE.BufferGeometry[] = [];
       for (const cx of [-10.5, 10.5]) {
-        const leg = new THREE.BoxGeometry(1.15, 9.6, 1.15);
-        leg.translate(cx, 4.8, -7.5);
-        craneGeos.push(leg);
-        const foot = new THREE.BoxGeometry(1.6, 0.75, 3.6);
-        foot.translate(cx, 0.4, -7.5);
-        craneGeos.push(foot);
+        const legA = new THREE.BoxGeometry(0.65, 9.8, 0.65);
+        legA.translate(cx - 0.55, 4.9, -7.5);
+        craneGeos.push(legA);
+        const legB = new THREE.BoxGeometry(0.65, 9.8, 0.65);
+        legB.translate(cx + 0.55, 4.9, -7.5);
+        craneGeos.push(legB);
+
+        // Diagonal truss X-bracing up the gantry legs
+        for (let h = 1.6; h <= 8.0; h += 2.1) {
+          const cross = new THREE.BoxGeometry(1.4, 0.22, 0.5);
+          cross.rotateZ(0.55);
+          cross.translate(cx, h, -7.5);
+          braceGeos.push(cross);
+          const cross2 = new THREE.BoxGeometry(1.4, 0.22, 0.5);
+          cross2.rotateZ(-0.55);
+          cross2.translate(cx, h, -7.5);
+          braceGeos.push(cross2);
+        }
+
+        const foot = new THREE.BoxGeometry(2.1, 0.68, 3.8);
+        foot.translate(cx, 0.34, -7.5);
+        braceGeos.push(foot);
+        this.addContactShadow(cx, -7.5, 3.6, 5.0);
       }
       const beam = new THREE.BoxGeometry(24, 1.15, 1.45);
       beam.translate(0, 9.6, -7.5);
       craneGeos.push(beam);
       addMergedBatch(this.group, craneGeos, craneYellow, true, false);
+      addMergedBatch(this.group, braceGeos, steelMat, true, false);
 
+      // Subtle painted dock cargo bay circle (muted so it doesn't overpower the scene)
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(4.2, 4.8, 32),
-        new THREE.MeshBasicMaterial({ color: 0x38d9ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.RingGeometry(4.2, 4.55, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38b8e0, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.04;
       this.group.add(ring);
     } else if (kind === 'foundry') {
-      // OP-03 IRON FOUNDRY: Twin Glowing TSL Molten Magma Channels with Dark Basalt Crust Veins + Steel Grate Bridges!
-      const lavaMat = createAnimatedSurfaceMaterial(0xd93600, 0xffd038, 2.2, 'lava');
+      // OP-03 IRON FOUNDRY: Twin Glowing TSL Molten Magma Channels with Sharp Basalt Crust Cracks + Rim Heat Glow!
+      const lavaMat = createAnimatedSurfaceMaterial(0xff4200, 0xffe266, 2.0, 'lava');
       const trenchN = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 4, 3.2), lavaMat);
       trenchN.rotation.x = -Math.PI / 2;
       trenchN.position.set(0, 0.025, -9.8);
       const trenchS = trenchN.clone();
       trenchS.position.z = 9.8;
       this.group.add(trenchN, trenchS);
+
+      // Warm rim heat strips flanking concrete trench edges
+      const rimMat = new THREE.MeshBasicMaterial({ color: 0xff6e1a, transparent: true, opacity: 0.5, depthWrite: false });
+      const rimGeos: THREE.BufferGeometry[] = [];
+      for (const rz of [-11.55, -8.05, 8.05, 11.55]) {
+        const rg = new THREE.PlaneGeometry(hw * 2 - 4, 0.32);
+        rg.rotateX(-Math.PI / 2);
+        rg.translate(0, 0.032, rz);
+        rimGeos.push(rg);
+      }
+      addMergedBatch(this.group, rimGeos, rimMat);
 
       const bridgeGeos: THREE.BufferGeometry[] = [];
       for (const bx of [-13, 0, 13]) {
@@ -715,10 +773,11 @@ export class ArenaBuilder {
       hazardRing.position.y = 0.1;
       this.group.add(plate, hazardRing);
     } else if (kind === 'arctic') {
-      // OP-04 FROSTLINE: True Geodesic Radar Dome (With Triangular Wireframe Struts + Rotating Antenna + Rapier Collider!) + Soft Feathered Snowdrifts!
+      // OP-04 FROSTLINE: True Geodesic Radar Dome (Positioned cleanly below top banner!) + Soft Feathered Snowdrifts!
       const domeMat = new THREE.MeshStandardMaterial({ color: 0xeaf4fc, roughness: 0.42, metalness: 0.18 });
       const domeGroup = new THREE.Group();
-      domeGroup.position.set(0, 0, -11.5);
+      domeGroup.position.set(0, 0, -12.8);
+      this.addContactShadow(0, -12.8, 9.2, 9.2);
 
       const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.85, 1.85, 16), steelMat);
       domeBase.position.y = 0.92;
@@ -753,7 +812,7 @@ export class ArenaBuilder {
 
       domeGroup.add(domeBase, cyanBand, dome, wire, dishRig);
       this.group.add(domeGroup);
-      physics.createStaticBox(0, 2.2, -11.5, 3.6, 2.2, 3.6, COLLISION_GROUPS.COVER);
+      physics.createStaticBox(0, 2.2, -12.8, 3.6, 2.2, 3.6, COLLISION_GROUPS.COVER);
 
       // Soft feathered snowdrift decals (ZERO harsh polygons!)
       const snowDriftMat = new THREE.MeshBasicMaterial({
@@ -894,70 +953,119 @@ export class ArenaBuilder {
     addMergedBatch(this.group, [hL, hR, hC], hMat);
   }
 
+  private addContactShadow(x: number, z: number, w: number, d: number): void {
+    if (!this.contactAoMat) return;
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.contactAoMat);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.set(x, 0.024, z);
+    this.group.add(ao);
+  }
+
   private buildArmoredHumvee(x: number, z: number, rotY: number, baseColor: number): void {
     const grp = new THREE.Group();
     grp.position.set(x, 0, z);
     grp.rotation.y = rotY;
+    this.addContactShadow(x, z, 4.4, 6.4);
 
-    const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.58, metalness: 0.36 });
-    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.5, metalness: 0.68 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x233e54, roughness: 0.15, metalness: 0.85 });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
+    const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.56, metalness: 0.36 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.48, metalness: 0.68 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x7b8692, roughness: 0.35, metalness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x16344a, roughness: 0.12, metalness: 0.88, emissive: 0x0b1f30, emissiveIntensity: 0.4 });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff2c2 });
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa022 });
 
-    // Merged hull + sloped armored hood + cab + cargo bed + turret ring
+    // Merged hull + sloped armored hood + cab + flared wheel fenders + turret ring + gun shield
     const hullGeos: THREE.BufferGeometry[] = [];
-    const body = new THREE.BoxGeometry(2.4, 0.88, 4.9);
+    const body = new THREE.BoxGeometry(2.45, 0.86, 4.95);
     body.translate(0, 0.96, 0);
     hullGeos.push(body);
-    const hood = new THREE.BoxGeometry(2.05, 0.4, 1.55);
+    const hood = new THREE.BoxGeometry(2.08, 0.42, 1.55);
     hood.rotateX(0.14);
-    hood.translate(0, 1.48, -1.5);
+    hood.translate(0, 1.48, -1.52);
     hullGeos.push(hood);
-    const cab = new THREE.BoxGeometry(2.15, 0.82, 2.2);
+    const cab = new THREE.BoxGeometry(2.18, 0.84, 2.25);
     cab.translate(0, 1.8, 0.25);
     hullGeos.push(cab);
-    const turretRing = new THREE.CylinderGeometry(0.52, 0.58, 0.32, 10);
+    const turretRing = new THREE.CylinderGeometry(0.54, 0.6, 0.34, 10);
     turretRing.translate(0, 2.34, 0.2);
     hullGeos.push(turretRing);
+    const gunShield = new THREE.BoxGeometry(0.85, 0.55, 0.12);
+    gunShield.translate(0, 2.6, -0.25);
+    hullGeos.push(gunShield);
     addMergedBatch(grp, hullGeos, hullMat, true, false);
 
-    // Merged tires + front bullbar + roof .50 cal M2 machine gun + spare tire
+    // Merged tires + front bullbar + slotted radiator grille + roof .50 cal M2 + ammo box + spare tire
     const darkGeos: THREE.BufferGeometry[] = [];
+    const rimGeos: THREE.BufferGeometry[] = [];
     for (const [wx, wz] of [
-      [-1.24, -1.5],
-      [1.24, -1.5],
-      [-1.24, 1.48],
-      [1.24, 1.48],
+      [-1.26, -1.52],
+      [1.26, -1.52],
+      [-1.26, 1.48],
+      [1.26, 1.48],
     ]) {
-      const w = new THREE.CylinderGeometry(0.54, 0.54, 0.44, 10);
+      const w = new THREE.CylinderGeometry(0.55, 0.55, 0.46, 10);
       w.rotateZ(Math.PI / 2);
-      w.translate(wx, 0.54, wz);
+      w.translate(wx, 0.55, wz);
       darkGeos.push(w);
+      const rim = new THREE.CylinderGeometry(0.28, 0.28, 0.5, 8);
+      rim.rotateZ(Math.PI / 2);
+      rim.translate(wx, 0.55, wz);
+      rimGeos.push(rim);
     }
-    const bullbar = new THREE.BoxGeometry(2.1, 0.42, 0.22);
-    bullbar.translate(0, 0.92, -2.52);
+    const bullbar = new THREE.BoxGeometry(2.2, 0.44, 0.22);
+    bullbar.translate(0, 0.92, -2.56);
     darkGeos.push(bullbar);
-    const gunBarrel = new THREE.CylinderGeometry(0.06, 0.08, 1.75, 6);
+    const grille = new THREE.BoxGeometry(1.3, 0.42, 0.14);
+    grille.translate(0, 1.15, -2.46);
+    darkGeos.push(grille);
+    const gunBarrel = new THREE.CylinderGeometry(0.06, 0.08, 1.85, 6);
     gunBarrel.rotateX(Math.PI / 2);
-    gunBarrel.translate(0, 2.55, -0.75);
+    gunBarrel.translate(0, 2.6, -0.82);
     darkGeos.push(gunBarrel);
-    const spare = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 10);
+    const ammoBox = new THREE.BoxGeometry(0.32, 0.26, 0.42);
+    ammoBox.translate(0.28, 2.52, -0.02);
+    darkGeos.push(ammoBox);
+    const spare = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 10);
     spare.rotateX(Math.PI / 2);
-    spare.translate(0, 1.15, 2.55);
+    spare.translate(0, 1.15, 2.58);
     darkGeos.push(spare);
     addMergedBatch(grp, darkGeos, darkSteel, false, false);
+    addMergedBatch(grp, rimGeos, rimMat, false, false);
 
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.52, 0.14), glassMat);
-    windshield.position.set(0, 1.84, -0.88);
-    grp.add(windshield);
+    // Armored front windshield + left/right side windows
+    const glassGeos: THREE.BufferGeometry[] = [];
+    const ws = new THREE.BoxGeometry(1.92, 0.52, 0.14);
+    ws.translate(0, 1.86, -0.88);
+    glassGeos.push(ws);
+    const winL = new THREE.BoxGeometry(0.14, 0.46, 1.65);
+    winL.translate(-1.08, 1.86, 0.22);
+    glassGeos.push(winL);
+    const winR = new THREE.BoxGeometry(0.14, 0.46, 1.65);
+    winR.translate(1.08, 1.86, 0.22);
+    glassGeos.push(winR);
+    addMergedBatch(grp, glassGeos, glassMat);
 
-    const hlL = new THREE.BoxGeometry(0.34, 0.2, 0.1);
-    hlL.translate(-0.76, 1.05, -2.48);
-    const hlR = new THREE.BoxGeometry(0.34, 0.2, 0.1);
-    hlR.translate(0.76, 1.05, -2.48);
+    // Headlights & amber marker signals
+    const hlL = new THREE.BoxGeometry(0.36, 0.22, 0.12);
+    hlL.translate(-0.78, 1.12, -2.5);
+    const hlR = new THREE.BoxGeometry(0.36, 0.22, 0.12);
+    hlR.translate(0.78, 1.12, -2.5);
     addMergedBatch(grp, [hlL, hlR], lightMat);
 
+    const sigL = new THREE.BoxGeometry(0.22, 0.14, 0.12);
+    sigL.translate(-1.05, 1.12, -2.48);
+    const sigR = new THREE.BoxGeometry(0.22, 0.14, 0.12);
+    sigR.translate(1.05, 1.12, -2.48);
+    addMergedBatch(grp, [sigL, sigR], amberMat);
+
     this.group.add(grp);
+  }
+
+  public updateSunTarget(x: number, z: number): void {
+    if (!this.sunLight) return;
+    this.sunLight.target.position.set(x, 0, z);
+    this.sunLight.position.set(x + this.sunOffset[0], this.sunOffset[1], z + this.sunOffset[2]);
+    this.sunLight.target.updateMatrixWorld();
   }
 
   public updateAmbient(dt: number): void {

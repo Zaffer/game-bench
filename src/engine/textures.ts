@@ -336,8 +336,8 @@ export class TextureBank {
     return tex;
   }
 
-  public getSoftDriftTexture(rgbCss: string): THREE.CanvasTexture {
-    const key = `drift_${rgbCss}`;
+  public getContactShadowTexture(): THREE.CanvasTexture {
+    const key = 'contact_ao';
     const existing = this.propCache.get(key);
     if (existing) return existing;
 
@@ -345,9 +345,30 @@ export class TextureBank {
     c.width = 128;
     c.height = 128;
     const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
-    g.addColorStop(0.0, `rgba(${rgbCss}, 0.62)`);
-    g.addColorStop(0.55, `rgba(${rgbCss}, 0.34)`);
+    const g = ctx.createRadialGradient(64, 64, 16, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(0, 0, 0, 0.56)');
+    g.addColorStop(0.65, 'rgba(0, 0, 0, 0.32)');
+    g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getSoftDriftTexture(rgbCss: string, peakAlpha = 0.58): THREE.CanvasTexture {
+    const key = `drift_${rgbCss}_${peakAlpha}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+    g.addColorStop(0.0, `rgba(${rgbCss}, ${peakAlpha})`);
+    g.addColorStop(0.5, `rgba(${rgbCss}, ${(peakAlpha * 0.48).toFixed(2)})`);
     g.addColorStop(1.0, `rgba(${rgbCss}, 0.0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
