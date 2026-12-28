@@ -1513,7 +1513,8 @@ export class Game {
       const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / vv));
       const dx = c.x + vx * t - mesh.position.x;
       const dz = c.z + vz * t - mesh.position.z;
-      const fade = t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < 2.9;
+      const near = Math.hypot(mesh.position.x - p.x, mesh.position.z - p.z) < 4.8;
+      const fade = near || (t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < 3.6);
       mesh.traverse((o: THREE.Object3D) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
