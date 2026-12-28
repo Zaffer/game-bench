@@ -27,7 +27,7 @@ export interface Progress {
 
 const defaultSettings: Settings = {
   difficulty: "regular",
-  gfx: "high",
+  gfx: "medium",
   volume: 0.8,
   music: 0.45,
   aimAssist: true,
@@ -64,7 +64,9 @@ function write(key: string, value: unknown) {
 }
 
 export function loadSettings(): Settings {
-  return read("settings", defaultSettings);
+  const s = read("settings", defaultSettings);
+  if (!localStorage.getItem(SAVE_PREFIX + "settings")) saveSettings(s);
+  return s;
 }
 
 export function saveSettings(s: Settings) {

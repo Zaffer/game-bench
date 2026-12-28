@@ -42,7 +42,7 @@ export class Assets {
   }
 }
 
-export function makeGroundTexture(biome: string): THREE.CanvasTexture {
+export function makeGroundTexture(biome: string): THREE.DataTexture {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 512;
@@ -70,10 +70,15 @@ export function makeGroundTexture(biome: string): THREE.CanvasTexture {
     g.lineTo(Math.random() * 512, Math.random() * 512);
     g.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
+  const img = g.getImageData(0, 0, 512, 512);
+  const tex = new THREE.DataTexture(new Uint8Array(img.data), 512, 512, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(18, 18);
-  tex.anisotropy = 4;
+  tex.repeat.set(8, 8);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = true;
+  tex.needsUpdate = true;
   return tex;
 }

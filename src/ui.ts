@@ -73,7 +73,12 @@ export class UI {
     if (name === "survival") {
       document.getElementById("surv-best")!.textContent = `Best wave: ${this.game.progress.bestSurvival}`;
     }
-    if (name === "settings") this.refreshSettingsForm();
+    if (name === "settings") {
+      this.refreshSettingsForm();
+      const back = document.getElementById("btn-settings-back")!;
+      back.dataset.go = this.fromPause ? "pause" : "main";
+    }
+    if (name !== "settings" && name !== "pause") this.fromPause = false;
     this.focus = 0;
     this.highlight();
     const playing = this.game.inMission || this.game.paused;
