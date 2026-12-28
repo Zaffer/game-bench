@@ -124,6 +124,7 @@ export class Game {
   tags = new Map<number, ColTag>();
   staticBodies: RAPIER.RigidBody[] = [];
   mapMarks: { x: number; z: number; hx: number; hz: number; yaw: number }[] = [];
+  occluders: THREE.Object3D[] = [];
   kits: Partial<Record<WeaponId, { mag: number; reserve: number }>> = {};
   groundMesh: THREE.Mesh | null = null;
   sun: THREE.DirectionalLight;
@@ -284,6 +285,7 @@ export class Game {
     this.tags.clear();
     this.staticBodies = [];
     this.mapMarks = [];
+    this.occluders = [];
     this.playerRing = null;
   }
 
@@ -391,6 +393,18 @@ export class Game {
     const mesh = this.assets.clone(model);
     mesh.position.set(x, 0, z);
     mesh.rotation.y = yaw;
+    if (model === "building" || model === "tower" || model === "tree") {
+      mesh.traverse((o: THREE.Object3D) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const src = m.material as THREE.MeshStandardMaterial;
+        const mat = src.clone();
+        mat.transparent = true;
+        mat.opacity = 1;
+        m.material = mat;
+      });
+      this.occluders.push(mesh);
+    }
     this.scene.add(mesh);
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed().setTranslation(x, hy, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }));
     const col = this.world.createCollider(this.rapier.ColliderDesc.cuboid(hx, hy, hz), body);
@@ -715,6 +729,7 @@ export class Game {
 
     if (this.paused || this.upgradeWait) {
       this.updateCamera(dt);
+      this.updateOcclusion();
       this.render();
       if (this.paused) {
         this.drawHud();
@@ -770,6 +785,7 @@ export class Game {
     if (!this.player.alive) this.finish(false);
 
     this.updateCamera(dt);
+    this.updateOcclusion();
     this.render();
     this.drawHud();
     this.drawMinimap();
@@ -1445,6 +1461,28 @@ export class Game {
       this.camera.position.z += (Math.random() - 0.5) * this.shake;
     }
     this.camera.lookAt(lookX, 0.8, lookZ);
+  }
+
+  updateOcclusion() {
+    if (!this.player || !this.occluders.length) return;
+    const p = this.player.mesh.position;
+    const c = this.camera.position;
+    const vx = p.x - c.x, vz = p.z - c.z;
+    const vv = vx * vx + vz * vz || 1;
+    for (const mesh of this.occluders) {
+      const wx = mesh.position.x - c.x, wz = mesh.position.z - c.z;
+      const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / vv));
+      const dx = c.x + vx * t - mesh.position.x;
+      const dz = c.z + vz * t - mesh.position.z;
+      const fade = t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < 2.9;
+      mesh.traverse((o: THREE.Object3D) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const mat = m.material as THREE.MeshStandardMaterial;
+        mat.opacity = fade ? 0.28 : 1;
+        mat.depthWrite = !fade;
+      });
+    }
   }
 
   render() {
