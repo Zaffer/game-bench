@@ -158,9 +158,9 @@ export class UiManager {
 
         <div class="mobile-top-strip">
           <div class="mob-vitals">
-            <div class="mob-bar"><div class="bar-fill hp" id="mob-hp-fill" style="width:100%"></div></div>
-            <div class="mob-bar"><div class="bar-fill armor" id="mob-armor-fill" style="width:100%"></div></div>
-            <div class="mob-bar"><div class="bar-fill stamina" id="mob-stam-fill" style="width:100%"></div></div>
+            <div class="mob-bar-row"><span class="mob-bar-lbl">HP</span><div class="mob-bar"><div class="bar-fill hp" id="mob-hp-fill" style="width:100%"></div></div></div>
+            <div class="mob-bar-row"><span class="mob-bar-lbl">AR</span><div class="mob-bar"><div class="bar-fill armor" id="mob-armor-fill" style="width:100%"></div></div></div>
+            <div class="mob-bar-row"><span class="mob-bar-lbl">ST</span><div class="mob-bar"><div class="bar-fill stamina" id="mob-stam-fill" style="width:100%"></div></div></div>
           </div>
           <div class="mob-ammo">
             <span class="mob-weap" id="mob-weap">M41A</span>
@@ -377,19 +377,23 @@ export class UiManager {
     if (phase === 'playing') {
       this.currentScreen = null;
       this.hudWrap.style.display = 'flex';
+      this.hudWrap.classList.remove('paused-dim');
       this.menuWrap.innerHTML = '';
       this.updateTouchVisibility();
     } else if (phase === 'paused') {
       this.hudWrap.style.display = 'flex';
+      this.hudWrap.classList.add('paused-dim');
       this.touchLayer.classList.remove('visible');
       this.openScreen('pause');
     } else if (phase === 'victory' || phase === 'gameover') {
       this.hudWrap.style.display = 'none';
+      this.hudWrap.classList.remove('paused-dim');
       this.touchLayer.classList.remove('visible');
       this.calloutsLayerEl.innerHTML = '';
       this.openScreen('debrief');
     } else if (phase === 'menu') {
       this.hudWrap.style.display = 'none';
+      this.hudWrap.classList.remove('paused-dim');
       this.touchLayer.classList.remove('visible');
       this.calloutsLayerEl.innerHTML = '';
       this.openScreen('main');
@@ -482,10 +486,10 @@ export class UiManager {
           <div class="brand-sub">${GAME_TAGLINE}</div>
 
           <div class="status-pills">
-            <span class="status-pill">RENDER: ${this.engine.backend.toUpperCase()}</span>
-            <span class="status-pill">PHYSICS: RAPIER3D SIMD</span>
             <span class="status-pill">REQ: ${p.credits} CR</span>
-            <span class="status-pill">KILLS: ${p.totalKills}</span>
+            <span class="status-pill">OPS CLEARED: ${p.totalOperationsCleared}</span>
+            <span class="status-pill">HOSTILES KIA: ${p.totalKills}</span>
+            <span class="status-pill">ARSENAL: ${p.unlockedWeapons.length}/6</span>
           </div>
 
           <div class="menu-stack">
@@ -660,13 +664,13 @@ export class UiManager {
                   <div class="weapon-actions">
                     ${
                       !unlocked
-                        ? `<button class="btn small primary menu-focusable" data-unlock="${id}" ${p.credits < base.unlockCost ? 'disabled' : ''}>UNLOCK (${base.unlockCost} CR)</button>`
+                        ? `<button class="btn small primary menu-focusable" data-unlock="${id}" ${p.credits < base.unlockCost ? 'disabled' : ''}>${p.credits < base.unlockCost ? '🔒 ' : ''}UNLOCK (${base.unlockCost} CR)</button>`
                         : `
                           <button class="btn small menu-focusable ${slot1 ? 'primary' : ''}" data-equip1="${id}">${slot1 ? 'SLOT 1 ✓' : 'EQUIP 1'}</button>
                           <button class="btn small menu-focusable ${slot2 ? 'primary' : ''}" data-equip2="${id}">${slot2 ? 'SLOT 2 ✓' : 'EQUIP 2'}</button>
                           ${
                             nextCost !== null
-                              ? `<button class="btn small menu-focusable" data-upgrade="${id}" ${p.credits < nextCost ? 'disabled' : ''}>UPGRADE (${nextCost})</button>`
+                              ? `<button class="btn small menu-focusable" data-upgrade="${id}" ${p.credits < nextCost ? 'disabled' : ''}>${p.credits < nextCost ? '🔒 ' : ''}UPGRADE (${nextCost})</button>`
                               : `<span class="status-pill">MAX TIER</span>`
                           }
                         `
@@ -808,6 +812,9 @@ export class UiManager {
             <button class="btn small danger menu-focusable" data-action="reset">
               ${this.confirmReset ? 'CLICK AGAIN TO CONFIRM RESET' : `RESET SAVE (${kbUsed} kB / 500 kB)`}
             </button>
+          </div>
+          <div style="margin-top:10px;text-align:center;font-size:0.72em;color:var(--text-dim);letter-spacing:0.08em;">
+            ENGINE: THREE.JS ${this.engine.backend.toUpperCase()} • PHYSICS: ${this.engine.physics.mode.toUpperCase()}
           </div>
         </div>
       </div>
@@ -1203,6 +1210,37 @@ export class UiManager {
 
     const toX = (wx: number) => ((wx + r.halfW) / (r.halfW * 2)) * (w - 12) + 6;
     const toY = (wz: number) => ((wz + r.halfD) / (r.halfD * 2)) * (h - 12) + 6;
+    const scaleX = (w - 12) / (r.halfW * 2);
+    const scaleY = (h - 12) / (r.halfD * 2);
+
+    // Static shipping containers & vehicles as tactical slate cover blocks
+    ctx.fillStyle = 'rgba(130, 165, 195, 0.34)';
+    for (const c of r.covers) {
+      const cw = Math.max(3, c.hx * 2 * scaleX);
+      const ch = Math.max(3, c.hz * 2 * scaleY);
+      ctx.fillRect(toX(c.x) - cw / 2, toY(c.z) - ch / 2, cw, ch);
+    }
+
+    // Explosive red fuel barrels as subtle orange micro-markers
+    ctx.fillStyle = 'rgba(255, 128, 48, 0.65)';
+    for (const b of r.barrels) {
+      ctx.fillRect(toX(b.x) - 1.5, toY(b.z) - 1.5, 3, 3);
+    }
+
+    // Tactical Field Objective Uplink Beacon (pulsing cyan-gold ring)
+    if (r.objective) {
+      const ox = toX(r.objective.x);
+      const oy = toY(r.objective.z);
+      ctx.strokeStyle = '#38e2ff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#f5a623';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     for (const hz of r.hazards) {
       ctx.strokeStyle = hz.kind === 'emp' ? '#b088ff' : '#ff5232';
@@ -1218,10 +1256,24 @@ export class UiManager {
     }
 
     for (const e of r.enemies) {
-      ctx.fillStyle = e.isBoss ? '#ff2a55' : '#ff6838';
-      ctx.beginPath();
-      ctx.arc(toX(e.x), toY(e.z), e.isBoss ? 4.8 : 2.6, 0, Math.PI * 2);
-      ctx.fill();
+      const ex = toX(e.x);
+      const ey = toY(e.z);
+      if (e.isBoss) {
+        ctx.strokeStyle = '#ff2a55';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ff2a55';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ff6838';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     const px = toX(r.playerX);

@@ -27,10 +27,10 @@ export class TacticalCamera {
     this.camera.aspect = safeAspect;
 
     if (safeAspect < 0.85) {
-      // Mobile Portrait: elevated slightly for strong situational awareness in narrow viewport
-      this.camera.fov = 50;
-      this.baseHeight = 25.5;
-      this.baseBack = 19.5;
+      // Mobile Portrait: wider 54° FoV for crisp flank awareness in narrow viewport
+      this.camera.fov = 54;
+      this.baseHeight = 26.5;
+      this.baseBack = 19.8;
     } else if (safeAspect > 2.15) {
       // Ultrawide 21:9 / 32:9: cinematic panoramic warzone framing
       this.camera.fov = 37;

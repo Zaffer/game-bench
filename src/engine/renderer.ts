@@ -85,6 +85,7 @@ export class TacticalRenderer {
 
   private createRenderer(forceWebGL: boolean): THREE.WebGPURenderer {
     const r = new THREE.WebGPURenderer({
+      // Real GPUs run full hardware MSAA; CPU SwiftShader avoids 4x software MSAA stall while running native 1.0 DPR!
       antialias: this.quality !== 'low' && !this.isSoftwareGpu,
       powerPreference: 'high-performance',
       forceWebGL,
@@ -127,23 +128,24 @@ export class TacticalRenderer {
   }
 
   public getShadowMapSize(): number {
-    if (this.quality === 'low') return 1024;
-    if (this.isSoftwareGpu || this.quality === 'medium' || this.backend === 'webgl2') return 1024;
+    if (this.quality === 'low') return 768;
+    if (this.isSoftwareGpu) return 768;
+    if (this.quality === 'medium' || this.backend === 'webgl2') return 1024;
     return 2048;
   }
 
   public applyQuality(quality: GraphicsQuality): void {
     this.quality = quality;
     if (!this.renderer) return;
+    // Real GPUs run up to 2.0 DPR + hardware MSAA; software CPU SwiftShader runs crisp 0.85 DPR for 2x smoother frame pacing!
     const maxDpr = this.isSoftwareGpu
-      ? 0.72
+      ? 0.85
       : quality === 'high'
         ? 2
         : quality === 'medium'
           ? 1.5
           : 1;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    // Keep directional shadows active on medium/high (and even software GPU with BasicShadowMap!)
     this.renderer.shadowMap.enabled = quality !== 'low' || this.isSoftwareGpu;
   }
 
@@ -229,25 +231,31 @@ export function createAnimatedSurfaceMaterial(
   const wz = positionWorld.z;
 
   if (mode === 'lava') {
-    // Glowing molten orange/gold magma rivers flowing between dark volcanic basalt crust islands!
-    const warpX = wx.add(sin(wz.mul(1.2).add(time.mul(speed * 0.55))).mul(0.85));
-    const warpZ = wz.add(sin(wx.mul(1.1).sub(time.mul(speed * 0.45))).mul(0.85));
-    const vein1 = float(1.0).sub(abs(sin(warpX.mul(1.35).add(warpZ.mul(0.85)))));
-    const vein2 = float(1.0).sub(abs(sin(warpX.mul(0.85).sub(warpZ.mul(1.65)).add(time.mul(speed * 0.35)))));
-    const magmaMask = smoothstep(float(0.36), float(0.76), vein1.mul(0.58).add(vein2.mul(0.54)));
-    const hotCore = smoothstep(float(0.62), float(0.95), vein1.mul(0.5).add(vein2.mul(0.5)));
-    const crust = color(0x281711);
+    // Organic domain-warped molten magma rivers with incandescent yellow-white fissures & dark volcanic basalt plates
+    const warpX = wx.add(sin(wz.mul(0.95).add(wx.mul(0.32)).add(time.mul(speed * 0.45))).mul(1.15));
+    const warpZ = wz.add(sin(wx.mul(0.85).sub(wz.mul(0.42)).sub(time.mul(speed * 0.38))).mul(1.05));
+    const vein1 = float(1.0).sub(abs(sin(warpX.mul(1.15).add(warpZ.mul(0.75)))));
+    const vein2 = float(1.0).sub(abs(sin(warpX.mul(0.72).sub(warpZ.mul(1.42)).add(time.mul(speed * 0.3)))));
+    const vein3 = sin(warpX.mul(2.1).add(warpZ.mul(1.8)).sub(time.mul(speed * 0.65))).mul(0.18).add(0.18);
+    const rawHeat = vein1.mul(0.5).add(vein2.mul(0.48)).add(vein3);
+    const magmaMask = smoothstep(float(0.42), float(0.82), rawHeat);
+    const hotCore = smoothstep(float(0.72), float(1.05), rawHeat);
+    const crust = color(0x211410);
     const magma = mix(color(colorAHex), color(colorBHex), hotCore);
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Crisp directional choppy naval waves with thin specular crests (no round blobs!)
-    const w1 = sin(wx.mul(0.65).add(wz.mul(2.2)).add(time.mul(speed * 1.4))).mul(0.5).add(0.5);
-    const w2 = sin(wx.mul(1.35).sub(wz.mul(2.9)).add(time.mul(speed * 1.9))).mul(0.5).add(0.5);
-    const w3 = sin(wz.mul(4.8).add(wx.mul(0.8)).sub(time.mul(speed * 2.5))).mul(0.5).add(0.5);
-    const chop = w1.mul(0.45).add(w2.mul(0.35)).add(w3.mul(0.2));
-    const ridge = smoothstep(float(0.74), float(0.94), chop);
-    const baseOcean = mix(color(colorAHex), color(colorBHex), chop.mul(0.65));
-    mat.colorNode = baseOcean.add(color(0x52a8dc).mul(ridge.mul(0.38)));
+    // Multi-angle choppy dark naval swells with specular moon-glints & quay shoreline surf (ZERO polka-dot grid!)
+    const w1 = sin(wx.mul(0.34).add(wz.mul(1.45)).add(time.mul(speed * 1.1))).mul(0.5).add(0.5);
+    const w2 = sin(wx.mul(-0.82).add(wz.mul(1.18)).add(time.mul(speed * 1.45))).mul(0.5).add(0.5);
+    const w3 = sin(wx.mul(1.38).add(wz.mul(0.62)).sub(time.mul(speed * 1.85))).mul(0.5).add(0.5);
+    const w4 = sin(wz.mul(3.6).sub(wx.mul(0.55)).add(time.mul(speed * 2.2))).mul(0.5).add(0.5);
+    const swell = w1.mul(0.36).add(w2.mul(0.3)).add(w3.mul(0.2)).add(w4.mul(0.14));
+    const glint = smoothstep(float(0.72), float(0.95), swell);
+    // Frothy surf right near the seawall (uv().y near 0 on the rotated bay plane)
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.09), uv().y));
+    const foamMask = edgeSurf.mul(w3.mul(0.65).add(0.35));
+    const deepWater = mix(color(colorAHex), color(colorBHex), swell.mul(0.68));
+    mat.colorNode = deepWater.add(color(0x7cc8f0).mul(glint.mul(0.34))).add(color(0xd4ecff).mul(foamMask.mul(0.45)));
   }
   return mat;
 }

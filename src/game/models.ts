@@ -155,15 +155,15 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   muzzleLight.visible = false;
   weaponGroup.add(muzzleLight);
 
-  // Continuous elevated glowing tactical laser sight beam (never clips into floor pads or breaks into dashes!)
+  // Crisp continuous glowing tactical laser sight beam (thickened + MSAA-ready so zero breaks on mobile!)
   const laserMat = new THREE.MeshBasicMaterial({
-    color: 0x42ff96,
+    color: 0x5effa8,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const laserGeo = new THREE.BoxGeometry(0.065, 0.04, 1);
+  const laserGeo = new THREE.BoxGeometry(0.095, 0.045, 1);
   laserGeo.translate(0, 0, -0.5);
   const laserLine = new THREE.Mesh(laserGeo, laserMat);
   laserLine.position.set(0, 0.08, -0.85);
@@ -347,16 +347,148 @@ export function buildEnemyRig(
     upperBody.add(weaponGroup);
     muzzlePoint.position.set(0, 0, -0.5);
     weaponGroup.add(muzzlePoint, muzzleFlash);
+  } else if (type === 'boss_sandviper') {
+    // BESPOKE ARMORED HALFTRACK: Front armored cab + bullbar + real front rubber tires + rear track bogies + road wheels + rear twin-autocannon turret + rocket pod!
+    leftLeg.visible = false;
+    rightLeg.visible = false;
+    const metalRimMat = makeMat(0x8a95a0, 0.35, 0.78);
+    const glassMat = makeMat(0x16384c, 0.14, 0.85, 0x0e2a3c, 0.6);
+
+    // 1. Armored Halftrack Hull + Front Engine Hood + Front Cab + Rear Bed + Side Skirts (1 merged draw call!)
+    const hoodG = new THREE.BoxGeometry(2.35, 0.95, 2.0);
+    hoodG.translate(0, 1.08, -2.05);
+    const cabG = new THREE.BoxGeometry(2.65, 1.15, 1.65);
+    cabG.translate(0, 1.55, -0.45);
+    const bedG = new THREE.BoxGeometry(2.85, 1.05, 2.75);
+    bedG.translate(0, 1.02, 1.55);
+    const fenderL = new THREE.BoxGeometry(0.45, 0.35, 1.7);
+    fenderL.translate(-1.45, 1.25, -1.95);
+    const fenderR = new THREE.BoxGeometry(0.45, 0.35, 1.7);
+    fenderR.translate(1.45, 1.25, -1.95);
+    const skirtL = new THREE.BoxGeometry(0.24, 0.65, 2.85);
+    skirtL.translate(-1.58, 0.92, 1.45);
+    const skirtR = new THREE.BoxGeometry(0.24, 0.65, 2.85);
+    skirtR.translate(1.58, 0.92, 1.45);
+    const hullMesh = new THREE.Mesh(mergeParts([hoodG, cabG, bedG, fenderL, fenderR, skirtL, skirtR]), bodyMat);
+    hullMesh.castShadow = true;
+    hullMesh.receiveShadow = true;
+    root.add(hullMesh);
+
+    // 2. Dark Steel Chassis: Front Bullbar, Front Rubber Tires, Rear Halftrack Treads, Exhaust Stacks, Radiator Grille!
+    const darkGeos: THREE.BufferGeometry[] = [];
+    const bullbar = new THREE.BoxGeometry(2.85, 0.58, 0.32);
+    bullbar.translate(0, 0.88, -3.18);
+    darkGeos.push(bullbar);
+    const grille = new THREE.BoxGeometry(1.65, 0.62, 0.16);
+    grille.translate(0, 1.12, -3.08);
+    darkGeos.push(grille);
+    // Real Front Cylindrical Tires!
+    for (const wx of [-1.42, 1.42]) {
+      const tire = new THREE.CylinderGeometry(0.72, 0.72, 0.56, 12);
+      tire.rotateZ(Math.PI / 2);
+      tire.translate(wx, 0.72, -1.95);
+      darkGeos.push(tire);
+    }
+    // Rear Halftrack Bogie Tracks!
+    for (const tx of [-1.44, 1.44]) {
+      const track = new THREE.BoxGeometry(0.68, 0.88, 2.95);
+      track.translate(tx, 0.48, 1.45);
+      darkGeos.push(track);
+    }
+    // Dual Rear Armored Exhaust Pipes + Whip Antenna
+    for (const ex of [-1.15, 1.15]) {
+      const pipe = new THREE.CylinderGeometry(0.11, 0.13, 1.55, 6);
+      pipe.translate(ex, 1.95, 0.32);
+      darkGeos.push(pipe);
+    }
+    const ant = new THREE.CylinderGeometry(0.03, 0.04, 2.4, 5);
+    ant.translate(-1.25, 2.8, 2.55);
+    darkGeos.push(ant);
+    const darkMesh = new THREE.Mesh(mergeParts(darkGeos), darkMat);
+    darkMesh.castShadow = true;
+    root.add(darkMesh);
+
+    // 3. Metallic Hubcaps + Halftrack Bogie Road-Wheel Rollers (1 merged draw call!)
+    const rimGeos: THREE.BufferGeometry[] = [];
+    for (const wx of [-1.44, 1.44]) {
+      const hub = new THREE.CylinderGeometry(0.36, 0.36, 0.62, 10);
+      hub.rotateZ(Math.PI / 2);
+      hub.translate(wx, 0.72, -1.95);
+      rimGeos.push(hub);
+      for (const rz of [0.45, 1.45, 2.45]) {
+        const roller = new THREE.CylinderGeometry(0.32, 0.32, 0.74, 8);
+        roller.rotateZ(Math.PI / 2);
+        roller.translate(wx, 0.42, rz);
+        rimGeos.push(roller);
+      }
+    }
+    root.add(new THREE.Mesh(mergeParts(rimGeos), metalRimMat));
+
+    // 4. Armored Slotted Cab Windshield
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.46, 0.18), glassMat);
+    ws.rotation.x = 0.2;
+    ws.position.set(0, 1.78, -1.26);
+    root.add(ws);
+
+    // 5. Glowing Front Headlights + Rear Engine Cooling Vents
+    const hlL = new THREE.BoxGeometry(0.42, 0.24, 0.14);
+    hlL.translate(-0.92, 1.15, -3.12);
+    const hlR = new THREE.BoxGeometry(0.42, 0.24, 0.14);
+    hlR.translate(0.92, 1.15, -3.12);
+    const vent = new THREE.BoxGeometry(1.55, 0.28, 0.24);
+    vent.translate(0, 1.25, 2.94);
+    root.add(new THREE.Mesh(mergeParts([hlL, hlR, vent]), accentMat));
+
+    // 6. Rotating Rear Combat Turret + Twin Heavy Autocannons + 4-Tube Side Rocket Pod
+    turret = new THREE.Group();
+    turret.position.set(0, 1.88, 1.35);
+    root.add(turret);
+    upperBody.position.set(0, 0, 0);
+    turret.add(upperBody);
+
+    const tRing = new THREE.CylinderGeometry(1.12, 1.22, 0.32, 12);
+    tRing.translate(0, -0.18, 0);
+    const tHousing = new THREE.BoxGeometry(1.85, 0.85, 2.05);
+    tHousing.translate(0, 0.32, 0.12);
+    const tMesh = new THREE.Mesh(mergeParts([tRing, tHousing]), bodyMat);
+    tMesh.castShadow = true;
+    upperBody.add(tMesh);
+
+    const gunGeos: THREE.BufferGeometry[] = [];
+    for (const bx of [-0.36, 0.36]) {
+      const barrel = new THREE.CylinderGeometry(0.11, 0.14, 2.9, 8);
+      barrel.rotateX(Math.PI / 2);
+      barrel.translate(bx, 0.35, -1.95);
+      gunGeos.push(barrel);
+      const brake = new THREE.BoxGeometry(0.26, 0.24, 0.34);
+      brake.translate(bx, 0.35, -3.38);
+      gunGeos.push(brake);
+    }
+    const pod = new THREE.BoxGeometry(0.56, 0.62, 1.15);
+    pod.translate(1.22, 0.45, 0.15);
+    gunGeos.push(pod);
+    const gMesh = new THREE.Mesh(mergeParts(gunGeos), darkMat);
+    gMesh.castShadow = true;
+    upperBody.add(gMesh);
+
+    const podGlow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.14), accentMat);
+    podGlow.position.set(1.22, 0.45, -0.45);
+    upperBody.add(podGlow);
+
+    upperBody.add(weaponGroup);
+    muzzlePoint.position.set(0, 0.35, -3.55);
+    muzzleFlash.position.copy(muzzlePoint.position);
+    muzzleFlash.scale.setScalar(2.1);
+    weaponGroup.add(muzzlePoint, muzzleFlash);
   } else if (
     type === 'tank' ||
-    type === 'boss_sandviper' ||
     type === 'boss_kraken' ||
     type === 'boss_goliath'
   ) {
     leftLeg.visible = false;
     rightLeg.visible = false;
     const scale =
-      type === 'boss_goliath' ? 1.85 : type === 'boss_kraken' ? 1.55 : type === 'boss_sandviper' ? 1.45 : 1.0;
+      type === 'boss_goliath' ? 1.85 : type === 'boss_kraken' ? 1.55 : 1.0;
 
     // Merged Armored chassis + side reactive skirts -> 1 draw call!
     const hullG = new THREE.BoxGeometry(2.1 * scale, 0.92 * scale, 3.0 * scale);
@@ -410,7 +542,7 @@ export function buildEnemyRig(
       upperBody.add(pod, podCore);
     }
 
-    const barrelCount = type === 'boss_goliath' ? 3 : type === 'boss_sandviper' ? 2 : 1;
+    const barrelCount = type === 'boss_goliath' ? 3 : 1;
     for (let b = 0; b < barrelCount; b++) {
       const offset = (b - (barrelCount - 1) / 2) * 0.42 * scale;
       const barrel = new THREE.Mesh(
@@ -520,10 +652,8 @@ export function buildEnemyRig(
 
     leftLeg.position.set(-0.2 * scale, 0.33 * scale, 0);
     leftLeg.scale.setScalar(scale);
-    leftLeg.castShadow = true;
     rightLeg.position.set(0.2 * scale, 0.33 * scale, 0);
     rightLeg.scale.setScalar(scale);
-    rightLeg.castShadow = true;
     root.add(leftLeg, rightLeg);
 
     upperBody.position.set(0, 0.66 * scale, 0);
@@ -546,24 +676,42 @@ export function buildEnemyRig(
     visor.position.set(0, 0.9 * scale, -0.22 * scale);
     upperBody.add(visor);
 
-    // Archetype signature silhouettes
+    // Archetype signature silhouettes so every enemy class reads instantly at 3/4 view!
     if (type === 'heavy') {
-      // Ballistic riot shield on left front
+      // Massive ballistic riot shield with glowing amber visor slit + armored shoulder domes
       shieldMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 1.55, 0.16),
+        new THREE.BoxGeometry(1.22, 1.62, 0.18),
         makeMat(0x283038, 0.4, 0.75)
       );
-      shieldMesh.position.set(-0.32, 0.46, -0.68);
+      shieldMesh.position.set(-0.34, 0.46, -0.68);
       shieldMesh.castShadow = true;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.2, 0.18), accentMat);
-      stripe.position.set(0, 0.35, 0);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.22, 0.2), accentMat);
+      stripe.position.set(0, 0.38, 0);
       shieldMesh.add(stripe);
       upperBody.add(shieldMesh);
     } else if (type === 'mortar') {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.35, 8), darkMat);
-      tube.rotation.x = 0.55;
-      tube.position.set(0.32, 0.72, 0.18);
-      upperBody.add(tube);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.48, 8), darkMat);
+      tube.rotation.x = 0.52;
+      tube.position.set(0.32, 0.78, 0.22);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.56, 0.34), bodyMat);
+      pack.position.set(-0.08, 0.44, 0.34);
+      upperBody.add(tube, pack);
+    } else if (type === 'sniper') {
+      // Recon mantle/cape + long glowing optic scope
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.14), darkMat);
+      cape.rotation.x = 0.28;
+      cape.position.set(0, 0.36, 0.34);
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.52, 6), accentMat);
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0.34, 0.56, -0.58);
+      upperBody.add(cape, scope);
+    } else if (type === 'breacher') {
+      // Aggressive crimson-striped assault shoulder pauldrons
+      const pL = new THREE.BoxGeometry(0.32, 0.28, 0.46);
+      pL.translate(-0.5, 0.58, 0);
+      const pR = new THREE.BoxGeometry(0.32, 0.28, 0.46);
+      pR.translate(0.5, 0.58, 0);
+      upperBody.add(new THREE.Mesh(mergeParts([pL, pR]), accentMat));
     }
 
     weaponGroup.position.set(0.34 * scale, 0.4 * scale, -0.35 * scale);

@@ -227,8 +227,22 @@ export interface HudSnapshot {
     enemies: Array<{ x: number; z: number; isBoss: boolean }>;
     pickups: Array<{ x: number; z: number; kind: string }>;
     hazards: Array<{ x: number; z: number; radius: number; kind: string }>;
+    covers: Array<{ x: number; z: number; hx: number; hz: number }>;
+    barrels: Array<{ x: number; z: number }>;
+    objective: { x: number; z: number; progress: number; title: string } | null;
   };
   callouts: FloatingCallout[];
+}
+
+interface FieldObjective {
+  x: number;
+  z: number;
+  radius: number;
+  progress: number;
+  duration: number;
+  title: string;
+  mesh: THREE.Group;
+  ringMesh: THREE.Mesh;
 }
 
 export class GameEngine {
@@ -316,6 +330,8 @@ export class GameEngine {
   public sentries: SentryEntity[] = [];
   public jets: JetFlybyEntity[] = [];
   public debris: DebrisEntity[] = [];
+  private fieldObjective: FieldObjective | null = null;
+  private warmupFrames = 6;
 
   // Pooled projectiles InstancedMesh
   private readonly maxProjectiles = 320;
@@ -391,9 +407,15 @@ export class GameEngine {
   }
 
   private initInstancedPools(): void {
-    // Projectiles InstancedMesh (elongated glowing tracer bolts)
-    const pGeo = new THREE.BoxGeometry(0.22, 0.14, 1.45);
-    const pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // Projectiles InstancedMesh (sleek additive glowing ballistic tracer bolts — zero boxy wood planks!)
+    const pGeo = new THREE.BoxGeometry(0.11, 0.08, 1.85);
+    const pMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     this.projMesh = new THREE.InstancedMesh(pGeo, pMat, this.maxProjectiles);
     this.projMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.projMesh.frustumCulled = false;
@@ -495,11 +517,13 @@ export class GameEngine {
 
     this.loadOperationArena('dustbreak');
 
-    // Warm up GPU pipelines once during boot so first live frame never hitches
+    // Warm up GPU pipelines twice during boot so first live frame never hitches
     if (this.playerRig.laserLine) this.playerRig.laserLine.visible = false;
+    this.renderer.render(this.tacticalCamera.camera);
     this.renderer.render(this.tacticalCamera.camera);
 
     this.setPhase('menu');
+    this.warmupFrames = 6;
     this.lastFrameMs = performance.now();
     this.loop(this.lastFrameMs);
   }
@@ -531,8 +555,13 @@ export class GameEngine {
       this.aimReticleMesh.visible = next === 'playing';
     }
     if (next === 'menu') this.audio.setIntensity(0.08);
-    else if (next === 'paused') this.audio.setIntensity(0.05);
-    else if (next === 'victory' || next === 'gameover') this.audio.setIntensity(0.12);
+    else if (next === 'paused') {
+      this.audio.setIntensity(0.05);
+      this.renderer.render(this.tacticalCamera.camera);
+    } else if (next === 'victory' || next === 'gameover') {
+      this.audio.setIntensity(0.12);
+      this.renderer.render(this.tacticalCamera.camera);
+    }
     this.onPhaseChange?.(next);
   }
 
@@ -685,6 +714,11 @@ export class GameEngine {
     }
     this.debris = [];
 
+    if (this.fieldObjective) {
+      this.renderer.scene.remove(this.fieldObjective.mesh);
+      this.fieldObjective = null;
+    }
+
     for (let i = 0; i < this.maxProjectiles; i++) {
       this.projectiles[i].active = false;
       this.dummy.position.set(0, -50, 0);
@@ -742,6 +776,72 @@ export class GameEngine {
 
     this.spawnTimer = 0.4;
     this.interWaveTimer = 0;
+
+    // Deploy a Tactical Uplink Bonus Objective on Waves 2 and 3 (gives mid-mission map control & Fire Support boost!)
+    if ((waveNum === 2 || waveNum === 3) && !this.fieldObjective) {
+      this.spawnFieldObjective(waveNum === 2 ? 'SECURE SAT-COM UPLINK' : 'HOLD ORDNANCE BEACON');
+    }
+  }
+
+  private spawnFieldObjective(title: string): void {
+    const ox = (Math.random() > 0.5 ? 1 : -1) * (this.currentOp.halfWidth * 0.42);
+    const oz = Math.max(this.arena.playableMinZ + 5.5, (Math.random() > 0.5 ? 1 : -1) * (this.currentOp.halfDepth * 0.34));
+    const radius = 4.2;
+    const grp = new THREE.Group();
+    grp.position.set(ox, 0, oz);
+
+    const ringMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(radius * 2, radius * 2),
+      createTacticalRingMaterial(0x38e2ff, 4.5)
+    );
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.y = 0.07;
+
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.65, 0.5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.45, metalness: 0.65 })
+    );
+    base.position.y = 0.25;
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.09, 2.2, 6),
+      new THREE.MeshStandardMaterial({ color: 0x7b8ea0, roughness: 0.4, metalness: 0.7 })
+    );
+    mast.position.y = 1.35;
+    const beacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38e2ff })
+    );
+    beacon.position.y = 2.65;
+    grp.add(ringMesh, base, mast, beacon);
+    this.renderer.scene.add(grp);
+
+    this.fieldObjective = { x: ox, z: oz, radius, progress: 0, duration: 4.0, title, mesh: grp, ringMesh };
+    this.showRadio(`BONUS OBJECTIVE: ${title} (+100% SUPPORT & +180 REQ)`);
+  }
+
+  private updateFieldObjective(dt: number): void {
+    const obj = this.fieldObjective;
+    if (!obj) return;
+    const beacon = obj.mesh.children[3];
+    if (beacon) {
+      beacon.rotation.y += dt * 2.8;
+      beacon.position.y = 2.6 + Math.sin(this.timeElapsed * 4.5) * 0.16;
+    }
+    const dist = Math.hypot(this.playerX - obj.x, this.playerZ - obj.z);
+    if (dist <= obj.radius + 0.5) {
+      obj.progress = Math.min(1, obj.progress + dt / obj.duration);
+      if (obj.progress >= 1) {
+        this.renderer.scene.remove(obj.mesh);
+        this.fieldObjective = null;
+        this.supportCharge = 100;
+        this.creditsEarned += 180;
+        this.score += 850;
+        this.vfx.spawnExplosion(obj.x, 0.5, obj.z, 3.2, 0x38e2ff, true);
+        this.audio.playRadioBeep(true);
+        this.addCallout(obj.x, 2.8, obj.z, 'UPLINK SECURED! +100% SUPPORT', '#38e2ff', true);
+        this.showRadio('OVERLORD: UPLINK SECURED — FULL FIRE SUPPORT AUTHORIZED!');
+      }
+    }
   }
 
   private showRadio(msg: string): void {
@@ -813,29 +913,33 @@ export class GameEngine {
     this.lastFrameMs = nowMs;
     const rawDt = rawMs / 1000;
 
-    // Accurate rolling 0.45s FPS + p50/p95 frame-time telemetry
-    this.fpsFrameCount += 1;
-    this.fpsWindowMs += rawMs;
-    this.frameTimesMs.push(rawMs);
-    if (this.frameTimesMs.length > 60) this.frameTimesMs.shift();
-    if (this.fpsWindowMs >= 450) {
-      const measured = Math.round((this.fpsFrameCount * 1000) / this.fpsWindowMs);
-      this.currentFps = Math.max(1, Math.min(240, measured));
-      const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
-      this.p50FrameMs = Number((sorted[Math.floor(sorted.length * 0.5)] ?? 16.6).toFixed(1));
-      this.p95FrameMs = Number((sorted[Math.floor(sorted.length * 0.95)] ?? 16.6).toFixed(1));
-      this.fpsFrameCount = 0;
-      this.fpsWindowMs = 0;
+    // Accurate rolling 0.45s FPS + p50/p95 frame-time telemetry (skip first 6 page-load warmup frames!)
+    if (this.warmupFrames > 0) {
+      this.warmupFrames -= 1;
+    } else {
+      this.fpsFrameCount += 1;
+      this.fpsWindowMs += rawMs;
+      this.frameTimesMs.push(rawMs);
+      if (this.frameTimesMs.length > 60) this.frameTimesMs.shift();
+      if (this.fpsWindowMs >= 450) {
+        const measured = Math.round((this.fpsFrameCount * 1000) / this.fpsWindowMs);
+        this.currentFps = Math.max(1, Math.min(240, measured));
+        const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
+        this.p50FrameMs = Number((sorted[Math.floor(sorted.length * 0.5)] ?? 16.6).toFixed(1));
+        this.p95FrameMs = Number((sorted[Math.floor(sorted.length * 0.95)] ?? 16.6).toFixed(1));
+        this.fpsFrameCount = 0;
+        this.fpsWindowMs = 0;
 
-      // Adaptive DPR stepdown on sustained low FPS (never disable shadows!)
-      if (this.phase === 'playing' && this.currentFps < 18 && !this.renderer.isSoftwareGpu && this.save.settings.graphicsQuality === 'high') {
-        this.lowFpsDuration += 0.45;
-        if (this.lowFpsDuration >= 2.5) {
+        // Adaptive DPR stepdown on sustained low FPS (never disable shadows!)
+        if (this.phase === 'playing' && this.currentFps < 18 && !this.renderer.isSoftwareGpu && this.save.settings.graphicsQuality === 'high') {
+          this.lowFpsDuration += 0.45;
+          if (this.lowFpsDuration >= 2.5) {
+            this.lowFpsDuration = 0;
+            this.renderer.applyQuality('medium');
+          }
+        } else {
           this.lowFpsDuration = 0;
-          this.renderer.applyQuality('medium');
         }
-      } else {
-        this.lowFpsDuration = 0;
       }
     }
 
@@ -853,10 +957,11 @@ export class GameEngine {
         this.aimReticleMesh.visible = false;
         this.tacticalCamera.update(dt, 0, 0, 0, -1, this.currentOp.halfWidth, this.currentOp.halfDepth, this.menuOrbitTime);
         this.vfx.update(dt, 0, 0, this.tacticalCamera.camera.quaternion);
+        this.renderer.render(this.tacticalCamera.camera);
       }
-      this.renderer.render(this.tacticalCamera.camera);
+      // Pause/Debrief freeze the live 3D frame cleanly (zero wasted GPU cycles while paused!)
       this.hudEmitAccum += dt;
-      if (this.hudEmitAccum >= 0.08) {
+      if (this.hudEmitAccum >= 0.12) {
         this.hudEmitAccum = 0;
         this.emitHud();
       }
@@ -1093,8 +1198,9 @@ export class GameEngine {
       m.emissiveIntensity = pFlash;
     }
 
-    // Update Wave Spawner, Enemies, Projectiles, Hazards, Sentries, Jets, Pickups, Debris, VFX
+    // Update Wave Spawner, Field Objective, Enemies, Projectiles, Hazards, Sentries, Jets, Pickups, Debris, VFX
     this.updateWaves(dt);
+    this.updateFieldObjective(dt);
     this.updateEnemies(dt);
     this.updateSentries(dt);
     this.updateProjectiles(dt);
@@ -1204,6 +1310,9 @@ export class GameEngine {
       const rightZ = this.playerAimDirX;
       this.vfx.spawnShellCasing(this.playerX + rightX * 0.35, 1.15, this.playerZ + rightZ * 0.35, rightX, rightZ);
     }
+
+    // Dynamic muzzle flash ground illumination pool!
+    this.vfx.spawnGroundFlash(mx, mz, weapon.cameraKick >= 0.35 ? 3.8 : 2.5, weapon.muzzleColor, 0.09);
 
     this.tacticalCamera.addRecoilKick(this.playerAimDirX, this.playerAimDirZ, weapon.cameraKick);
     this.tacticalCamera.addShake(weapon.cameraKick * 0.35);
@@ -1341,7 +1450,7 @@ export class GameEngine {
       const visual = buildSentryTurretMesh();
       visual.root.position.set(sx, 0, sz);
       this.renderer.scene.add(visual.root);
-      this.vfx.spawnExplosion(sx, 0.3, sz, 2.5, 0x38d9ff);
+      this.vfx.spawnExplosion(sx, 0.3, sz, 2.2, 0x38d9ff, true);
       this.audio.playExplosion(0.5);
       this.sentries.push({
         x: sx,
@@ -1361,7 +1470,7 @@ export class GameEngine {
       const w1 = this.getSecondaryWeaponDef();
       this.weaponAmmo = [w0.magSize, w1.magSize];
       this.reloading = false;
-      this.vfx.spawnExplosion(this.playerX, 0.4, this.playerZ, 3.2, 0x4be37a);
+      this.vfx.spawnExplosion(this.playerX, 0.4, this.playerZ, 2.8, 0x4be37a, true);
       this.addCallout(this.playerX, 2.6, this.playerZ, '+HP +ARMOR +AMMO', '#5cff9d', true);
     } else if (id === 'emp') {
       this.showRadio('EW-COMMAND: EMP MORTAR SALVO IMPACTING!');
@@ -1586,7 +1695,7 @@ export class GameEngine {
         e.rig.upperBody.rotation.y = e.facing;
       }
 
-      // Boss phase transitions
+      // Boss phase transitions + visible Phase 2/3 engine damage smoke & sparks!
       if (e.def.isBoss) {
         const hpRatio = e.hp / e.maxHp;
         const targetPhase = hpRatio < 0.32 ? 3 : hpRatio < 0.65 ? 2 : 1;
@@ -1601,6 +1710,9 @@ export class GameEngine {
             this.spawnEnemy('drone');
             this.spawnEnemy('drone');
           }
+        }
+        if (e.phase >= 2 && Math.random() < dt * (e.phase === 3 ? 6.5 : 3.2)) {
+          this.vfx.spawnDamageSmoke(e.x, 1.7, e.z);
         }
       }
 
@@ -2023,7 +2135,15 @@ export class GameEngine {
     this.arena.hideBarrel(b);
     this.physics.removeBody(b.body);
     this.spawnCoverDebris(b.x, 0.8, b.z, 0xb9261c, 5);
-    this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#ffe666', true);
+    const existingBlast = this.callouts.find((c) => c.big && c.text.includes('DETONATION') && c.age < 0.55);
+    if (existingBlast) {
+      existingBlast.age = 0;
+      const m = existingBlast.text.match(/×(\d+)/);
+      const count = m ? Number(m[1]) + 1 : 2;
+      existingBlast.text = `CHAIN DETONATION! ×${count}`;
+    } else {
+      this.addCallout(b.x, 2.5, b.z, 'FUEL DETONATION!', '#ffe666', true);
+    }
     this.triggerExplosion(b.x, b.z, 6.4, 210, true, 0xff5a1f);
   }
 
@@ -2067,11 +2187,16 @@ export class GameEngine {
       }
     }
 
-    // Destroy cover & chain-detonate barrels!
+    // Destroy destructible cover, battle-scorch steel containers, & chain-detonate barrels!
     for (const c of this.arena.covers) {
-      if (!c.alive || !c.destructible) continue;
-      if (Math.hypot(c.x - x, c.z - z) <= radius + 1.2) {
-        this.damageCover(c, damage * 0.9);
+      if (!c.alive) continue;
+      if (Math.hypot(c.x - x, c.z - z) <= radius + Math.max(c.hx, c.hz) + 0.6) {
+        if (c.destructible) {
+          this.damageCover(c, damage * 0.9);
+        } else {
+          this.vfx.stampScorch(c.x + (x - c.x) * 0.45, c.z + (z - c.z) * 0.45, 2.2);
+          this.vfx.spawnImpactSparks(c.x + (x - c.x) * 0.4, 1.4, c.z + (z - c.z) * 0.4, 0xffaa44, 5);
+        }
       }
     }
     for (const b of this.arena.barrels) {
@@ -2334,9 +2459,11 @@ export class GameEngine {
       }
       const a = Math.random() * Math.PI * 2;
       const spd = 3.5 + Math.random() * 8.5;
-      const sx = 0.22 + Math.random() * 0.28;
-      const sy = 0.18 + Math.random() * 0.24;
-      const sz = 0.22 + Math.random() * 0.28;
+      // Varied splintered wood planks, flat metal armor plates, and twisted shards (never uniform cubes!)
+      const shape = i % 3;
+      const sx = shape === 0 ? 0.58 + Math.random() * 0.28 : shape === 1 ? 0.42 + Math.random() * 0.22 : 0.24 + Math.random() * 0.16;
+      const sy = shape === 0 ? 0.08 + Math.random() * 0.04 : shape === 1 ? 0.06 + Math.random() * 0.04 : 0.22 + Math.random() * 0.14;
+      const sz = shape === 0 ? 0.16 + Math.random() * 0.08 : shape === 1 ? 0.36 + Math.random() * 0.2 : 0.28 + Math.random() * 0.16;
       const handle = this.physics.createDebrisBox(
         x + (Math.random() - 0.5) * 0.8,
         y + 0.3 + Math.random() * 0.6,
@@ -2517,6 +2644,18 @@ export class GameEngine {
         enemies: this.enemies.map((e) => ({ x: e.x, z: e.z, isBoss: e.def.isBoss })),
         pickups: this.pickups.map((p) => ({ x: p.x, z: p.z, kind: p.kind })),
         hazards: this.hazards.map((h) => ({ x: h.x, z: h.z, radius: h.radius, kind: h.kind })),
+        covers: this.arena.covers
+          .filter((c) => c.alive && (c.kind === 'container' || c.kind === 'vehicle'))
+          .map((c) => ({ x: c.x, z: c.z, hx: c.hx, hz: c.hz })),
+        barrels: this.arena.barrels.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z })),
+        objective: this.fieldObjective
+          ? {
+              x: this.fieldObjective.x,
+              z: this.fieldObjective.z,
+              progress: this.fieldObjective.progress,
+              title: this.fieldObjective.title,
+            }
+          : null,
       },
       callouts: this.callouts,
     });
@@ -2537,8 +2676,17 @@ export class GameEngine {
       wave: this.waveIndex,
       totalWaves: this.currentOp.isEndless ? null : this.currentOp.waves.length,
       objective: {
-        title: this.currentWaveDef?.title ?? 'READY FOR DEPLOYMENT',
+        title: this.fieldObjective
+          ? `${this.currentWaveDef?.title ?? ''} • ${this.fieldObjective.title}`
+          : (this.currentWaveDef?.title ?? 'READY FOR DEPLOYMENT'),
         enemiesRemaining: this.enemies.length + this.waveSpawnQueue.length,
+        fieldBeacon: this.fieldObjective
+          ? {
+              x: Number(this.fieldObjective.x.toFixed(2)),
+              z: Number(this.fieldObjective.z.toFixed(2)),
+              progress: Number(this.fieldObjective.progress.toFixed(2)),
+            }
+          : null,
       },
       player: {
         x: Number(this.playerX.toFixed(2)),

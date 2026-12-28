@@ -728,6 +728,20 @@ export class ArenaBuilder {
       runway.receiveShadow = true;
       this.group.add(runway);
 
+      // Weathered compacted-gravel runway shoulders soften transition into desert sand!
+      const shoulderGeos: THREE.BufferGeometry[] = [];
+      for (const sz of [-4.55, 4.55]) {
+        const sg = new THREE.PlaneGeometry(hw * 2 - 4, 1.3);
+        sg.rotateX(-Math.PI / 2);
+        sg.translate(0, 0.012, sz);
+        shoulderGeos.push(sg);
+      }
+      addMergedBatch(
+        this.group,
+        shoulderGeos,
+        new THREE.MeshBasicMaterial({ color: 0x5c4a34, transparent: true, opacity: 0.42, depthWrite: false })
+      );
+
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf0b238, transparent: true, opacity: 0.55, depthWrite: false });
       const dashGeos: THREE.BufferGeometry[] = [];
       for (let x = -hw + 6; x <= hw - 6; x += 6.5) {
@@ -873,15 +887,31 @@ export class ArenaBuilder {
       }
       addMergedBatch(this.group, trenchGeos, lavaMat);
 
-      const rimMat = new THREE.MeshBasicMaterial({ color: 0xff6e1a, transparent: true, opacity: 0.5, depthWrite: false });
-      const rimGeos: THREE.BufferGeometry[] = [];
-      for (const rz of [-11.55, -8.05, 8.05, 11.55]) {
-        const rg = new THREE.PlaneGeometry(hw * 2 - 4, 0.32);
-        rg.rotateX(-Math.PI / 2);
-        rg.translate(0, 0.032, rz);
-        rimGeos.push(rg);
+      // 3D beveled industrial steel trench curbs + soft additive orange heat-glow halo (NO razor-sharp flat rectangles!)
+      const curbGeos: THREE.BufferGeometry[] = [];
+      const glowGeos: THREE.BufferGeometry[] = [];
+      for (const rz of [-11.58, -8.02, 8.02, 11.58]) {
+        const cg = new THREE.BoxGeometry(hw * 2 - 4, 0.24, 0.48);
+        cg.translate(0, 0.12, rz);
+        curbGeos.push(cg);
+
+        const gg = new THREE.PlaneGeometry(hw * 2 - 4, 1.35);
+        gg.rotateX(-Math.PI / 2);
+        gg.translate(0, 0.036, rz);
+        glowGeos.push(gg);
       }
-      addMergedBatch(this.group, rimGeos, rimMat);
+      addMergedBatch(this.group, curbGeos, steelMat, true, true);
+      addMergedBatch(
+        this.group,
+        glowGeos,
+        new THREE.MeshBasicMaterial({
+          color: 0xff6218,
+          transparent: true,
+          opacity: 0.26,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
 
       const bridgeGeos: THREE.BufferGeometry[] = [];
       for (const bx of [-13, 0, 13]) {

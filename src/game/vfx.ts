@@ -64,6 +64,16 @@ interface WeatherParticle {
   z: number;
 }
 
+interface FlashSlot {
+  active: boolean;
+  x: number;
+  z: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  colorHex: number;
+}
+
 function createSoftCloudTexture(): THREE.CanvasTexture {
   const size = 128;
   const c = document.createElement('canvas');
@@ -131,6 +141,12 @@ export class VfxSystem {
   private scorchCursor = 0;
   private scorchTex: THREE.CanvasTexture;
 
+  // 4b. Pooled Additive Dynamic Ground Illumination Flashes (muzzle flashes & explosions cast warm light on terrain!)
+  private readonly maxFlashes = 16;
+  private flashes: FlashSlot[] = [];
+  private flashCursor = 0;
+  private flashMesh: THREE.InstancedMesh;
+
   // 5. TSL Shockwave Rings
   private shockwaves: ShockwaveRing[] = [];
   private shockGeo = new THREE.PlaneGeometry(2, 2);
@@ -172,15 +188,15 @@ export class VfxSystem {
       map: this.cloudTex,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.72,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const smokeMat = new THREE.MeshBasicMaterial({
       map: this.cloudTex,
-      color: 0x3b3835,
+      color: 0x262422,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.32,
       depthWrite: false,
     });
     this.firePuffMesh = new THREE.InstancedMesh(quadGeo, fireMat, this.maxPuffs);
@@ -227,6 +243,26 @@ export class VfxSystem {
     this.scorchMesh.frustumCulled = false;
     this.scorchMesh.count = 0;
     this.scene.add(this.scorchMesh);
+
+    // 4b. Additive Dynamic Ground Flash Pools (lights up nearby sand/containers on blasts & muzzle flashes!)
+    const flashGeo = new THREE.PlaneGeometry(2, 2);
+    flashGeo.rotateX(-Math.PI / 2);
+    const flashMat = new THREE.MeshBasicMaterial({
+      map: this.cloudTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.flashMesh = new THREE.InstancedMesh(flashGeo, flashMat, this.maxFlashes);
+    this.flashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.flashMesh.frustumCulled = false;
+    this.flashMesh.count = 0;
+    for (let i = 0; i < this.maxFlashes; i++) {
+      this.flashes.push({ active: false, x: 0, z: 0, radius: 2, life: 0, maxLife: 0.2, colorHex: 0xffaa44 });
+    }
+    this.scene.add(this.flashMesh);
 
     // 5. Weather
     const wGeo = new THREE.BoxGeometry(0.03, 0.42, 0.03);
@@ -281,6 +317,8 @@ export class VfxSystem {
     this.scorchCount = 0;
     this.scorchCursor = 0;
     this.scorchMesh.count = 0;
+    for (const f of this.flashes) f.active = false;
+    this.flashMesh.count = 0;
     for (const r of this.shockwaves) {
       this.scene.remove(r.mesh);
       r.material.dispose();
@@ -343,27 +381,81 @@ export class VfxSystem {
     }
   }
 
-  public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22): void {
-    const fireCount = Math.min(7, Math.max(4, Math.round(radius * 1.3)));
+  public spawnGroundFlash(x: number, z: number, radius = 3.2, colorHex = 0xffb855, duration = 0.14): void {
+    const slot = this.flashes[this.flashCursor];
+    this.flashCursor = (this.flashCursor + 1) % this.maxFlashes;
+    slot.active = true;
+    slot.x = x;
+    slot.z = z;
+    slot.radius = radius;
+    slot.life = duration;
+    slot.maxLife = duration;
+    slot.colorHex = colorHex;
+  }
+
+  public spawnDamageSmoke(x: number, y: number, z: number): void {
+    this.spawnSoftPuff(
+      x + (Math.random() - 0.5) * 0.9,
+      y,
+      z + (Math.random() - 0.5) * 0.9,
+      (Math.random() - 0.5) * 1.2,
+      2.6 + Math.random() * 1.4,
+      (Math.random() - 0.5) * 1.2,
+      0.85,
+      2.6,
+      0.95,
+      false,
+      0x1e1c1a
+    );
+    if (Math.random() < 0.5) {
+      this.spawnParticle(
+        x, y + 0.2, z,
+        (Math.random() - 0.5) * 4, 3.5 + Math.random() * 3, (Math.random() - 0.5) * 4,
+        0xff8c28, 0.55, 0.3, 14
+      );
+    }
+  }
+
+  public stampScorch(x: number, z: number, radius: number): void {
+    const idx = this.scorchCursor;
+    this.scorchCursor = (this.scorchCursor + 1) % this.maxScorches;
+    this.scorchCount = Math.min(this.maxScorches, this.scorchCount + 1);
+    this.dummy.position.set(x, 0.032 + (idx % 5) * 0.002, z);
+    this.dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+    this.dummy.scale.setScalar(radius * 0.68);
+    this.dummy.updateMatrix();
+    this.scorchMesh.setMatrixAt(idx, this.dummy.matrix);
+    this.scorchMesh.count = this.scorchCount;
+    this.scorchMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22, isDeploy = false): void {
+    // Dynamic ground flash illuminates surrounding sand, props & walls!
+    this.spawnGroundFlash(x, z, radius * 1.45, colorHex, isDeploy ? 0.16 : 0.24);
+
+    const fireCount = isDeploy ? 3 : Math.min(7, Math.max(4, Math.round(radius * 1.3)));
     for (let i = 0; i < fireCount; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = Math.random() * radius * 0.85;
       this.spawnSoftPuff(
         x + (Math.random() - 0.5) * radius * 0.35, y + 0.65, z + (Math.random() - 0.5) * radius * 0.35,
         Math.cos(a) * spd, 2.2 + Math.random() * 2.4, Math.sin(a) * spd,
-        radius * 0.55, radius * 1.4, 0.36 + Math.random() * 0.16, true, colorHex
+        radius * 0.48, radius * 1.25, 0.32 + Math.random() * 0.14, true, colorHex
       );
     }
 
-    const smokeCount = Math.min(6, Math.max(3, Math.round(radius * 1.0)));
-    for (let i = 0; i < smokeCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = (0.3 + Math.random() * 0.65) * radius * 0.8;
-      this.spawnSoftPuff(
-        x + (Math.random() - 0.5) * radius * 0.55, y + 0.9, z + (Math.random() - 0.5) * radius * 0.55,
-        Math.cos(a) * spd, 2.4 + Math.random() * 2.0, Math.sin(a) * spd,
-        radius * 0.65, radius * 1.85, 0.85 + Math.random() * 0.35, false, 0x3a3734
-      );
+    if (!isDeploy) {
+      const smokeCount = Math.min(5, Math.max(3, Math.round(radius * 0.85)));
+      for (let i = 0; i < smokeCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (0.3 + Math.random() * 0.65) * radius * 0.8;
+        this.spawnSoftPuff(
+          x + (Math.random() - 0.5) * radius * 0.55, y + 0.9, z + (Math.random() - 0.5) * radius * 0.55,
+          Math.cos(a) * spd, 2.4 + Math.random() * 2.0, Math.sin(a) * spd,
+          radius * 0.55, radius * 1.6, 0.78 + Math.random() * 0.3, false, 0x262422
+        );
+      }
+      this.stampScorch(x, z, radius);
     }
 
     const sparkCount = Math.min(16, Math.round(8 + radius * 2));
@@ -384,18 +476,6 @@ export class VfxSystem {
     ring.scale.setScalar(0.5);
     this.scene.add(ring);
     this.shockwaves.push({ mesh: ring, material, uOpacity, age: 0, duration: 0.42, maxRadius: radius * 1.38 });
-
-    // Instanced Scorch Decal
-    const idx = this.scorchCursor;
-    this.scorchCursor = (this.scorchCursor + 1) % this.maxScorches;
-    this.scorchCount = Math.min(this.maxScorches, this.scorchCount + 1);
-    this.dummy.position.set(x, 0.032 + (idx % 5) * 0.002, z);
-    this.dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-    this.dummy.scale.setScalar(radius * 0.68);
-    this.dummy.updateMatrix();
-    this.scorchMesh.setMatrixAt(idx, this.dummy.matrix);
-    this.scorchMesh.count = this.scorchCount;
-    this.scorchMesh.instanceMatrix.needsUpdate = true;
   }
 
   public update(dt: number, focusX: number, focusZ: number, cameraQuat?: THREE.Quaternion): void {
@@ -524,6 +604,34 @@ export class VfxSystem {
       }
     }
 
+    // 4b. Dynamic Ground Illumination Flashes
+    let activeFlashes = 0;
+    for (let i = 0; i < this.maxFlashes; i++) {
+      const f = this.flashes[i];
+      if (!f.active) continue;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.active = false;
+        continue;
+      }
+      const k = f.life / f.maxLife;
+      this.dummy.position.set(f.x, 0.07 + i * 0.001, f.z);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.setScalar(f.radius * (0.75 + 0.35 * (1 - k)));
+      this.dummy.updateMatrix();
+      this.flashMesh.setMatrixAt(activeFlashes, this.dummy.matrix);
+      this.tmpColor.setHex(f.colorHex).multiplyScalar(k * k);
+      this.flashMesh.setColorAt(activeFlashes, this.tmpColor);
+      activeFlashes++;
+    }
+    if (activeFlashes > 0 || this.flashMesh.count !== 0) {
+      this.flashMesh.count = activeFlashes;
+      if (activeFlashes > 0) {
+        this.flashMesh.instanceMatrix.needsUpdate = true;
+        if (this.flashMesh.instanceColor) this.flashMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
     // 5. Weather particles (updated every 2nd frame)
     this.weatherFrameSkip = (this.weatherFrameSkip + 1) & 1;
     if (this.weatherFrameSkip === 0) {
@@ -565,7 +673,7 @@ export class VfxSystem {
 
   public dispose(): void {
     this.clearTransient();
-    this.scene.remove(this.sparkMesh, this.firePuffMesh, this.smokePuffMesh, this.shellMesh, this.scorchMesh, this.weatherMesh);
+    this.scene.remove(this.sparkMesh, this.firePuffMesh, this.smokePuffMesh, this.shellMesh, this.scorchMesh, this.flashMesh, this.weatherMesh);
     this.cloudTex.dispose();
     this.scorchTex.dispose();
     this.shockGeo.dispose();
