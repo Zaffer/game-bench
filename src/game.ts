@@ -1343,6 +1343,13 @@ export class Game {
     document.getElementById("wave-label")!.textContent = document.body.classList.contains("mobile")
       ? `${waveText}  ·  ${p.mag}/${p.reserve}`
       : waveText;
+    const boss = this.enemies.find((e) => e.kind === "heli") ?? this.enemies.find((e) => e.kind === "tank");
+    const bossbar = document.getElementById("bossbar")!;
+    if (boss) {
+      bossbar.classList.remove("hidden");
+      document.getElementById("boss-name")!.textContent = boss.kind === "heli" ? "GUNSHIP" : "ARMOR";
+      (document.getElementById("boss-hp") as HTMLElement).style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+    } else bossbar.classList.add("hidden");
     document.getElementById("hitmarker")!.style.opacity = String(this.hitmark);
     (document.getElementById("damage-vignette") as HTMLElement).style.boxShadow = `inset 0 0 90px rgba(160,20,10,${this.hurtFlash * 0.7})`;
     document.getElementById("toast")!.style.opacity = this.toastT > 0 ? "1" : "0";
@@ -1433,6 +1440,7 @@ export class Game {
     this.inMission = false;
     this.clearCombatFx();
     this.showHud(false);
+    document.getElementById("bossbar")?.classList.add("hidden");
     this.audio.playMusic("menu");
     if (victory) {
       this.progress.bestScore = Math.max(this.progress.bestScore, this.score);
