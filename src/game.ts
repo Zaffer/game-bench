@@ -924,19 +924,19 @@ export class Game {
     const t = p.body.translation();
     p.body.setNextKinematicTranslation({ x: t.x + mv.x, y: Math.max(0.7, t.y + mv.y), z: t.z + mv.z });
 
-    if (this.input.pressed("swap")) this.swapWeapon();
+    if (this.input.pressed("swap")) this.swapWeapon(this.input.swapDir);
     if (this.input.pressed("reload")) this.startReload();
     if (this.input.pressed("grenade")) this.throwNade();
     if (a.fire && p.reloadT <= 0) this.tryFire();
     if (p.mag <= 0 && p.reserve > 0 && p.reloadT <= 0) this.startReload();
   }
 
-  swapWeapon() {
+  swapWeapon(dir = 1) {
     const owned = this.progress.unlockedWeapons as WeaponId[];
     if (owned.length < 2) return;
     this.stashKit();
     const i = owned.indexOf(this.player.weapon);
-    const next = owned[(i + 1) % owned.length];
+    const next = owned[(i + dir + owned.length) % owned.length];
     const def = WEAPONS[next];
     const kit = this.kits[next] ?? { mag: def.mag, reserve: def.reserve };
     this.player.weapon = next;
@@ -994,6 +994,23 @@ export class Game {
   playerAimPoint(x: number, z: number, yaw: number, range: number) {
     const ax = Math.sin(yaw);
     const az = Math.cos(yaw);
+    if (!this.settings.aimAssist) {
+      // With aim assist off the shot keeps the player's own direction. Only its height follows the
+      // nearest enemy that the line of fire crosses, so that a drone or a gunship can still be hit.
+      let hit: Enemy | null = null;
+      let along = range;
+      for (const e of this.enemies) {
+        const ex = e.mesh.position.x - x;
+        const ez = e.mesh.position.z - z;
+        const d = ex * ax + ez * az;
+        if (d <= 0 || d > along) continue;
+        if (Math.abs(ex * az - ez * ax) > ENEMIES[e.kind].radius + 0.3) continue;
+        hit = e;
+        along = d;
+      }
+      if (!hit) return { x: x + ax * range, y: 1.2, z: z + az * range };
+      return { x: x + ax * along, y: ENEMIES[hit.kind].flying ? hit.body.translation().y : 1.08, z: z + az * along };
+    }
     let best: Enemy | null = null;
     let bestDot = 0.86;
     for (const e of this.enemies) {
