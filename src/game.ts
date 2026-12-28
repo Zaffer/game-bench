@@ -315,6 +315,7 @@ export class Game {
     this.playerCtrl.enableAutostep(0.3, 0.2, true);
     this.playerCtrl.enableSnapToGround(0.3);
     this.enemyCtrl = this.world.createCharacterController(0.02);
+    this.enemyCtrl.enableAutostep(0.28, 0.18, true);
     this.enemyCtrl.enableSnapToGround(0.25);
 
     const biome = this.mode === "campaign" ? MISSIONS[this.missionId - 1].biome : "compound";
@@ -368,16 +369,32 @@ export class Game {
 
   buildArena(biome: string) {
     const rng = mulberry(this.missionId * 97 + (this.mode === "survival" ? 13 : 0) + 11);
+    const placed: Array<{ x: number; z: number }> = [];
+    const farEnough = (x: number, z: number, minD: number) => placed.every((p) => Math.hypot(p.x - x, p.z - z) >= minD);
     for (let i = 0; i < 10; i++) {
-      const x = (rng() - 0.5) * 40;
-      const z = (rng() - 0.5) * 40;
-      if (Math.hypot(x, z) < 6) continue;
-      this.addStatic("crate", x, z, 0.46, 0.45, 0.46, rng() * 3);
+      let x = 0, z = 0, ok = false;
+      for (let tries = 0; tries < 12; tries++) {
+        x = (rng() - 0.5) * 40;
+        z = (rng() - 0.5) * 40;
+        if (Math.hypot(x, z) < 6 || !farEnough(x, z, 2.4)) continue;
+        ok = true;
+        break;
+      }
+      if (!ok) continue;
+      placed.push({ x, z });
+      this.addStatic("crate", x, z, 0.4, 0.45, 0.4, rng() * 3);
     }
     for (let i = 0; i < 8; i++) {
-      const x = (rng() - 0.5) * 36;
-      const z = (rng() - 0.5) * 36;
-      if (Math.hypot(x, z) < 5) continue;
+      let x = 0, z = 0, ok = false;
+      for (let tries = 0; tries < 12; tries++) {
+        x = (rng() - 0.5) * 36;
+        z = (rng() - 0.5) * 36;
+        if (Math.hypot(x, z) < 5 || !farEnough(x, z, 2.1)) continue;
+        ok = true;
+        break;
+      }
+      if (!ok) continue;
+      placed.push({ x, z });
       this.addStatic("sandbag", x, z, 0.55, 0.4, 0.22, rng() * 3);
     }
     const walls = biome === "compound" || biome === "citadel" ? 8 : 5;
@@ -489,8 +506,8 @@ export class Game {
       for (let i = 0; i < n; i++) {
         const pool = SURVIVAL_POOL.filter((k) => {
           if (this.wave < 2 && (k === "tank" || k === "technical" || k === "sniper" || k === "heli")) return false;
-          if (this.wave < 3 && (k === "technical" || k === "tank" || k === "heli")) return false;
-          if (this.wave < 4 && (k === "tank" || k === "heli")) return false;
+          if (this.wave < 4 && (k === "technical" || k === "tank" || k === "heli")) return false;
+          if (this.wave < 5 && (k === "tank" || k === "heli")) return false;
           if (this.wave < 6 && k === "heli") return false;
           return true;
         });
@@ -1193,7 +1210,18 @@ export class Game {
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const u = this.pickups[i];
       u.mesh.rotation.y += 0.03;
-      if (Math.hypot(u.mesh.position.x - p.mesh.position.x, u.mesh.position.z - p.mesh.position.z) < 2.25) {
+      const dx = p.mesh.position.x - u.mesh.position.x;
+      const dz = p.mesh.position.z - u.mesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 4.2 && dist > 0.05) {
+        const pull = Math.min(dist, 0.18);
+        const nx = u.mesh.position.x + (dx / dist) * pull;
+        const nz = u.mesh.position.z + (dz / dist) * pull;
+        u.body.setNextKinematicTranslation({ x: nx, y: 0.3, z: nz });
+        u.mesh.position.x = nx;
+        u.mesh.position.z = nz;
+      }
+      if (Math.hypot(u.mesh.position.x - p.mesh.position.x, u.mesh.position.z - p.mesh.position.z) < 2.4) {
         if (u.kind === "med") p.hp = Math.min(p.maxHp, p.hp + 35);
         else {
           this.stashKit();
