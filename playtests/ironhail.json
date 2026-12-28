@@ -1,0 +1,29 @@
+{
+  "commit": "7f56f67b9123e45f294697c3bf916bfdb1d01ed6",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-28",
+  "progress": "It finished the five-mission campaign on Regular in 163 seconds of fighting with no death, played with the real keyboard and mouse, and then again on Veteran in 262 seconds with 2 deaths, in missions 4 and 5. It has no levels: each cleared mission unlocks a weapon, and all five were unlocked. In Survival, the endgame, it reached wave 11 after 144 seconds with ten upgrades taken and died there to two tanks and a gunship; two other runs ended on waves 3 and 6. It read AGENTS.md first and used window.ironhail: getObservation to see the fight in every run, and setAction to play the Survival runs, with menus and upgrade picks by mouse clicks. The ultrawide size was a real 3440x1440 screen; the phone, the TV sizes and the controller were simulated in the same window.",
+  "summary": "IRONHAIL is a top-down twin-stick shooter on Three.js, Rapier and WebGPU (the WebGPU backend really ran): five short wave missions, an endless Survival mode with upgrade picks, five weapons and nine kinds of enemy. Its strong part is how it runs and reads with a mouse and keyboard: it was ready in under a second here, held 56 to 58 frames a second in a window and 83 to 100 at 3440x1440, and the menus, HUD, minimap and threat arrows are clean. What holds it back is depth: on Regular the campaign is over in under three minutes without a need to move or aim with care, every arena is the same flat square in another colour, and the story is five briefings and a two-line ending. The input support the memo asks for is half there: a controller can't use the menus, a phone's sticks cancel when dragged, a phone held sideways cuts the command menu, and every rifle points backwards. Saves, the exit to the site root, relative paths, game.json and the agent interface with its completion event all work; there is no install or offline play, which the memo did not ask for.",
+  "scores": [
+    ["Pick up and play", 6],
+    ["Combat", 5],
+    ["Calm activities", 2],
+    ["Progression", 4],
+    ["World and story", 3],
+    ["Look", 4],
+    ["Required functions", 6],
+    ["Extras", 5],
+    ["Faults and performance", 4]
+  ],
+  "faults": [
+    "With a controller (simulated), the title, command menu, mission list, briefing and result screens ignore every button and stick, so a pad-only player can't start a mission or retry after a death; the pad works only inside a mission and its pause menu.",
+    "On a phone (simulated touch), dragging either stick is cancelled by the browser after about 18 px and the stick snaps back: a 1 second drag moved the soldier 0.14 units, where a finger held still on the stick's edge moved him 4.6.",
+    "On Regular the whole campaign took 163 seconds of fighting with no death, the gunship boss died in about 6 seconds, and the last mission was won in 26 seconds while standing still with fire held, since shots hit anything within about 30 degrees of the aim, even with aim assist off.",
+    "Every soldier, yours and the enemy's, holds the rifle pointing the opposite way from where he aims and shoots: aim right and the barrel points left.",
+    "Esc, the pause key named in How to Play, did nothing on the first press in a mission started by mouse and then worked only every other press (P always works), and one press of Enter in a menu fires two screens in a row, from the title to the mission list and from the mission list straight into the fight."
+  ],
+  "fixes": [
+    { "commit": "43238ed273910eb16f2c0881fdd99030338a4f23", "what": "Every soldier and vehicle was drawn turned half way round, so each rifle pointed away from where it aimed and fired." }
+  ],
+  "untested": "sound by ear, a real controller, a real phone and a real TV (all three were simulated), and the picture after the game's own fullscreen button, since the page went into fullscreen state but this window did not grow and full-screen play was done by making the browser window fullscreen."
+}
