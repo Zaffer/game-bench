@@ -106,7 +106,9 @@ body.tv #bossbar { min-width: 260px; }
 body.tv #wave-label, body.tv #combo, body.tv #nades, body.tv #dash-label, body.tv #reload-label { font-size: 20px; }
 body.tv #minimap { width: 240px; height: 240px; bottom: calc(118px + var(--safe-b)); }
 body.tv #toast { font-size: 28px; }
+body.tv .howto p { font-size: 22px; }
 body.ultrawide { font-size: 18px; }
+body.ultrawide .howto p { font-size: 20px; }
 body.ultrawide .panel { width: min(520px, 40vw); }
 body.ultrawide .panel.wide { width: min(860px, 55vw); }
 body.ultrawide .hud-block { min-width: 180px; padding: 12px 14px; }

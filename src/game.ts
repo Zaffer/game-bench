@@ -726,6 +726,7 @@ export class Game {
         this.progress.bestScore = Math.max(this.progress.bestScore, this.score);
         saveProgress(this.progress);
         this.upgradeWait = true;
+        this.clearCombatFx();
         this.onMissionEnd?.(true);
       } else {
         this.nextWave();
