@@ -113,7 +113,7 @@ export const MISSIONS: MissionDef[] = [
   },
 ];
 
-export const SURVIVAL_POOL: EnemyKind[] = ["rifle", "rusher", "heavy", "sniper", "shield", "drone", "technical", "tank"];
+export const SURVIVAL_POOL: EnemyKind[] = ["rifle", "rusher", "heavy", "sniper", "shield", "drone", "technical", "tank", "heli"];
 
 export interface UpgradeDef {
   id: string;

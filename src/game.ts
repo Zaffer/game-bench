@@ -119,6 +119,7 @@ export class Game {
   tags = new Map<number, ColTag>();
   staticBodies: RAPIER.RigidBody[] = [];
   mapMarks: { x: number; z: number; hx: number; hz: number; yaw: number }[] = [];
+  kits: Partial<Record<WeaponId, { mag: number; reserve: number }>> = {};
   groundMesh: THREE.Mesh | null = null;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
@@ -432,12 +433,23 @@ export class Game {
     const def = WEAPONS[wpn] ?? WEAPONS.carbine;
     const diff = this.settings.difficulty;
     const hp = diff === "recruit" ? 130 : diff === "veteran" ? 85 : 100;
+    this.kits = {};
+    for (const id of this.progress.unlockedWeapons as WeaponId[]) {
+      const w = WEAPONS[id] ?? WEAPONS.carbine;
+      this.kits[id] = { mag: w.mag, reserve: w.reserve };
+    }
+    if (!this.kits[def.id]) this.kits[def.id] = { mag: def.mag, reserve: def.reserve };
+    const kit = this.kits[def.id]!;
     this.player = {
       id: 1, mesh, body, collider, hp, maxHp: hp, yaw: 0,
-      armor: 55, maxArmor: 55, weapon: def.id, mag: def.mag, reserve: def.reserve,
+      armor: 55, maxArmor: 55, weapon: def.id, mag: kit.mag, reserve: kit.reserve,
       grenades: 4, fireCd: 0, reloadT: 0, dashT: 0, dashCd: 0, iFrames: 0, alive: true,
       dmgMul: 1, dashMul: 1,
     };
+  }
+
+  stashKit() {
+    this.kits[this.player.weapon] = { mag: this.player.mag, reserve: this.player.reserve };
   }
 
   nextWave() {
@@ -459,15 +471,17 @@ export class Game {
       }
       if (m.objective === "survive" && this.surviveLeft <= 0) this.surviveLeft = m.surviveTime ?? 75;
     } else {
-      const n = 3 + this.wave * 2;
+      const n = Math.min(16, 3 + this.wave * 2);
       for (let i = 0; i < n; i++) {
         const pool = SURVIVAL_POOL.filter((k) => {
-          if (this.wave < 2 && (k === "tank" || k === "technical" || k === "sniper")) return false;
-          if (this.wave < 4 && k === "tank") return false;
+          if (this.wave < 2 && (k === "tank" || k === "technical" || k === "sniper" || k === "heli")) return false;
+          if (this.wave < 4 && (k === "tank" || k === "heli")) return false;
+          if (this.wave < 6 && k === "heli") return false;
           return true;
         });
         this.spawnQueue.push(pool[Math.floor(Math.random() * pool.length)]);
       }
+      if (this.wave >= 6 && this.wave % 3 === 0) this.spawnQueue.push("heli");
     }
     this.spawnT = 0.2;
     this.toast(`WAVE ${this.wave}`);
@@ -731,12 +745,15 @@ export class Game {
   swapWeapon() {
     const owned = this.progress.unlockedWeapons as WeaponId[];
     if (owned.length < 2) return;
+    this.stashKit();
     const i = owned.indexOf(this.player.weapon);
     const next = owned[(i + 1) % owned.length];
-    this.player.weapon = next;
     const def = WEAPONS[next];
-    this.player.mag = Math.min(def.mag, this.player.mag || def.mag);
-    this.player.reserve = Math.max(this.player.reserve, Math.floor(def.reserve * 0.5));
+    const kit = this.kits[next] ?? { mag: def.mag, reserve: def.reserve };
+    this.player.weapon = next;
+    this.player.mag = kit.mag;
+    this.player.reserve = kit.reserve;
+    this.player.reloadT = 0;
     this.audio.play("click", 0.5);
   }
 
@@ -1227,9 +1244,11 @@ export class Game {
       ? (m.objective === "survive" ? `HOLD ${Math.ceil(this.surviveLeft)}s` : m.objective === "boss" ? (this.enemies.some((e) => e.kind === "heli") || this.wave >= 3 ? "DESTROY THE GUNSHIP" : "CLEAR THE YARD") : "CLEAR HOSTILES")
       : "SURVIVE";
     const left = `${this.enemies.length + this.spawnQueue.length} LEFT`;
+    const hold = this.mode === "campaign" && MISSIONS[this.missionId - 1]?.objective === "survive";
+    const waveText = hold ? `${Math.ceil(this.surviveLeft)}s  ·  ${left}` : `WAVE ${this.wave}  ·  ${left}`;
     document.getElementById("wave-label")!.textContent = document.body.classList.contains("mobile")
-      ? `WAVE ${this.wave}  ·  ${left}  ·  ${p.mag}/${p.reserve}`
-      : `WAVE ${this.wave}  ·  ${left}`;
+      ? `${waveText}  ·  ${p.mag}/${p.reserve}`
+      : waveText;
     document.getElementById("hitmarker")!.style.opacity = String(this.hitmark);
     (document.getElementById("damage-vignette") as HTMLElement).style.boxShadow = `inset 0 0 90px rgba(160,20,10,${this.hurtFlash * 0.7})`;
     document.getElementById("toast")!.style.opacity = this.toastT > 0 ? "1" : "0";
@@ -1346,7 +1365,15 @@ export class Game {
     const p = this.player;
     if (id === "hp") { p.maxHp += 25; p.hp += 25; }
     if (id === "armor") { p.maxArmor += 30; p.armor += 30; }
-    if (id === "ammo") p.reserve = Math.floor(p.reserve * 1.4 + 20);
+    if (id === "ammo") {
+      this.stashKit();
+      for (const idW of Object.keys(this.kits) as WeaponId[]) {
+        const kit = this.kits[idW];
+        if (kit) kit.reserve = Math.floor(kit.reserve * 1.4 + 20);
+      }
+      const kit = this.kits[p.weapon];
+      if (kit) p.reserve = kit.reserve;
+    }
     if (id === "nade") p.grenades += 2;
     if (id === "dash") p.dashMul *= 0.75;
     if (id === "dmg") p.dmgMul *= 1.15;
