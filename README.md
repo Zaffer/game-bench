@@ -10,6 +10,13 @@ There is no build step. Serve the folder with anything static and open it in a b
 
 All paths are relative, so it works from any sub-path. "Exit to site" on the title and pause screens goes to `/`.
 
+## What the site serves
+`dist/` is the game as the site serves it: a copy of `index.html`, `style.css`, `src/`, `vendor/` and `game.json`. After a change to any of them, make it again and commit both:
+
+    bun run build
+
+Saves are in local storage, under keys that start with `danger-close:`. Fullscreen is the first row of Settings.
+
 ## Controls
 | | Keyboard and mouse | Gamepad |
 |---|---|---|

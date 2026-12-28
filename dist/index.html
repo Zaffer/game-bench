@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DANGER CLOSE</title>
+<meta name="description" content="A twin-stick military shooter. Seven operations, one endless night, and fire support that pays best when it lands too near.">
+<meta name="theme-color" content="#1c1a15">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231c1a15'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23ffd23f' stroke-width='3' stroke-dasharray='8 3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e2472f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.webgpu.js","three/webgpu":"./vendor/three/three.webgpu.js","three/tsl":"./vendor/three/three.tsl.js"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<canvas id="ink"></canvas>
+<div id="hud" hidden></div>
+<div id="ui"></div>
+<div id="boot"><div class="boot-in"><b>DANGER CLOSE</b><i id="boot-bar"><s></s></i><span id="boot-txt">Warming up</span></div></div>
+<noscript><p style="padding:2rem">DANGER CLOSE needs JavaScript and WebGPU. <a href="/">Back to site</a></p></noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
