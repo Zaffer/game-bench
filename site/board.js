@@ -426,7 +426,7 @@ function table() {
     return h('tr', { className: i < set.length - 1 ? 'joined' : '' },
       ranked ? h('td', { className: 'place' }, places(s)) : null,
       h('th', { scope: 'row', className: again.trim() }, h('span', {}, g.model)),
-      cell(h('a', { href: `https://github.com/${repo}/blob/${g.memo || g.commit}/MEMO.md` }, g.prompt), false),
+      cell(h('a', { href: `https://github.com/${repo}/blob/${g.served}/MEMO.md` }, g.prompt), false),
       h('td', { className: `model${visible(g.slug) ? ' known' : ''}` }, visible(g.slug) ? h('a', { href: `#${g.slug}` }, g.title) : 'hidden',
         g.slug === reference ? [' ', h('span', { className: 'tag' }, 'reference')] : null),
       h('td', { className: again.trim() }, h('span', {}, released(g) ? day(released(g)) : '')),

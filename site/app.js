@@ -333,7 +333,7 @@ function maker(g) {
       h('li', {}, count(g.lines, 'line'), ' of code'),
       h('li', {}, size(g.bytes)),
       h('li', {}, h('a', { href: `${at}/tree/${g.commit}` }, 'Source')),
-      h('li', {}, h('a', { href: `${at}/blob/${g.memo || g.commit}/MEMO.md` }, `Prompt ${g.prompt}`))));
+      h('li', {}, h('a', { href: `${at}/blob/${g.served}/MEMO.md` }, `Prompt ${g.prompt}`))));
 }
 
 // The pictures at the top of the details: the first one large, the others small in a row below it.

@@ -448,9 +448,6 @@ for (const g of games) {
     genre: genreId(g.genre),
     prompt: g.prompt,
     commit: g.commit,
-    // Where the link to the game's prompt goes: the commit that has its MEMO.md. That is the entry's
-    // commit, or the commit that is served, for a game whose memo was put on its branch afterwards.
-    memo: [g.commit, served].find((c) => gitOk('cat-file', '-e', `${c}:MEMO.md`)) || g.commit,
     date: git('log', '-1', '--format=%cs', g.commit),
     ...work(g.commit, g.started, g.pauses),
     files: all.length,
