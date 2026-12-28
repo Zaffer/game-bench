@@ -997,7 +997,10 @@ export class Game {
     const p = this.player;
     if (p.grenades <= 0) return;
     p.grenades--;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0x334422 }));
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xc6d36a, emissive: 0x6a7a22, emissiveIntensity: 0.85 }),
+    );
     this.scene.add(mesh);
     const body = this.world.createRigidBody(
       this.rapier.RigidBodyDesc.dynamic()
