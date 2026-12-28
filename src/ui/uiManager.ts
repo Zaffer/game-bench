@@ -381,8 +381,9 @@ export class UiManager {
       this.menuWrap.innerHTML = '';
       this.updateTouchVisibility();
     } else if (phase === 'paused') {
-      this.hudWrap.style.display = 'flex';
-      this.hudWrap.classList.add('paused-dim');
+      // Hide gameplay HUD completely while Pause modal is open — zero ghosted text!
+      this.hudWrap.style.display = 'none';
+      this.hudWrap.classList.remove('paused-dim');
       this.touchLayer.classList.remove('visible');
       this.openScreen('pause');
     } else if (phase === 'victory' || phase === 'gameover') {
@@ -1060,18 +1061,20 @@ export class UiManager {
       this.elBossWrap.style.display = 'none';
     }
 
-    // Radio banner
-    if (s.radioBannerTimer > 0 && s.radioBanner) {
+    // Radio banner (hide redundant radio banner while Boss HP bar commands top center so they NEVER crowd!)
+    if (s.radioBannerTimer > 0 && s.radioBanner && !s.boss) {
       this.elRadio.style.display = 'block';
       this.elRadio.textContent = s.radioBanner;
     } else {
       this.elRadio.style.display = 'none';
     }
 
-    // FPS badge
+    // Color-coded FPS badge (green >=45, amber 25-44, red <25)
     if (this.engine.save.settings.showFps) {
       this.elFps.style.display = 'inline-block';
       this.elFps.textContent = `${s.fps} FPS • ${s.backend.toUpperCase()}`;
+      this.elFps.classList.toggle('warn', s.fps >= 25 && s.fps < 45);
+      this.elFps.classList.toggle('low', s.fps < 25);
     } else {
       this.elFps.style.display = 'none';
     }

@@ -332,6 +332,17 @@ export class GameEngine {
   public debris: DebrisEntity[] = [];
   private fieldObjective: FieldObjective | null = null;
   private warmupFrames = 6;
+  private ringMatCache = new Map<string, THREE.MeshBasicNodeMaterial>();
+
+  private getTacticalRingMat(hexColor: number, speed: number): THREE.MeshBasicNodeMaterial {
+    const key = `${hexColor}_${speed}`;
+    let mat = this.ringMatCache.get(key);
+    if (!mat) {
+      mat = createTacticalRingMaterial(hexColor, speed);
+      this.ringMatCache.set(key, mat);
+    }
+    return mat;
+  }
 
   // Pooled projectiles InstancedMesh
   private readonly maxProjectiles = 320;
@@ -407,12 +418,13 @@ export class GameEngine {
   }
 
   private initInstancedPools(): void {
-    // Projectiles InstancedMesh (sleek additive glowing ballistic tracer bolts — zero boxy wood planks!)
-    const pGeo = new THREE.BoxGeometry(0.11, 0.08, 1.85);
+    // Projectiles InstancedMesh (sleek tapered supersonic tracer bolts — zero rigid rods!)
+    const pGeo = new THREE.ConeGeometry(0.085, 1.95, 5);
+    pGeo.rotateX(Math.PI / 2);
     const pMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -479,6 +491,7 @@ export class GameEngine {
 
   public async boot(): Promise<void> {
     this.backend = await this.renderer.init();
+    this.vfx.enableDynamicLights = !this.renderer.isSoftwareGpu;
     await this.physics.init();
     this.input.attach(this.renderer.renderer.domElement);
 
@@ -514,6 +527,13 @@ export class GameEngine {
     this.aimReticleMesh.position.set(0, 0.14, -8);
     this.aimReticleMesh.visible = false;
     this.renderer.scene.add(this.aimReticleMesh);
+
+    // Pre-warm all 4 cached tactical ring materials so ZERO mid-combat shader compiles ever happen!
+    this.getTacticalRingMat(0xff6b22, 6.0);
+    this.getTacticalRingMat(0xff3e22, 8.5);
+    this.getTacticalRingMat(0xa77bff, 7.0);
+    this.getTacticalRingMat(0xff3322, 7.5);
+    this.getTacticalRingMat(0x38e2ff, 4.5);
 
     this.loadOperationArena('dustbreak');
 
@@ -682,30 +702,41 @@ export class GameEngine {
   private clearDynamicEntities(): void {
     for (const e of this.enemies) {
       this.renderer.scene.remove(e.rig.root);
-      if (e.telegraphLine) this.renderer.scene.remove(e.telegraphLine);
+      this.disposeObject3D(e.rig.root);
+      if (e.telegraphLine) {
+        this.renderer.scene.remove(e.telegraphLine);
+        this.disposeObject3D(e.telegraphLine);
+      }
       this.physics.removeBody(e.body);
     }
     this.enemies = [];
 
     for (const h of this.hazards) {
       this.renderer.scene.remove(h.mesh);
-      if (h.grenadeMesh) this.renderer.scene.remove(h.grenadeMesh);
+      h.mesh.geometry.dispose();
+      if (h.grenadeMesh) {
+        this.renderer.scene.remove(h.grenadeMesh);
+        this.disposeObject3D(h.grenadeMesh);
+      }
       if (h.grenadePhysics) this.physics.removeBody(h.grenadePhysics.body);
     }
     this.hazards = [];
 
     for (const p of this.pickups) {
       this.renderer.scene.remove(p.mesh);
+      this.disposeObject3D(p.mesh);
     }
     this.pickups = [];
 
     for (const s of this.sentries) {
       this.renderer.scene.remove(s.visual.root);
+      this.disposeObject3D(s.visual.root);
     }
     this.sentries = [];
 
     for (const j of this.jets) {
       this.renderer.scene.remove(j.mesh);
+      this.disposeObject3D(j.mesh);
     }
     this.jets = [];
 
@@ -792,7 +823,7 @@ export class GameEngine {
 
     const ringMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(radius * 2, radius * 2),
-      createTacticalRingMaterial(0x38e2ff, 4.5)
+      this.getTacticalRingMat(0x38e2ff, 4.5)
     );
     ringMesh.rotation.x = -Math.PI / 2;
     ringMesh.position.y = 0.07;
@@ -1170,20 +1201,24 @@ export class GameEngine {
     if (this.muzzleFlashTimer > 0) {
       this.playerRig.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     }
-    // Raycast-terminate the player's green tactical laser sight against solid cover, barrels, and enemies!
+    // Raycast-terminate the player's green tactical laser sight AND clamp 3D ground reticle to actual hit point!
+    const maxLaser = this.computeLaserDistance(
+      this.playerX,
+      this.playerZ,
+      this.playerAimDirX,
+      this.playerAimDirZ,
+      24
+    );
     if (this.playerRig.laserLine) {
-      const maxLaser = this.computeLaserDistance(
-        this.playerX,
-        this.playerZ,
-        this.playerAimDirX,
-        this.playerAimDirZ,
-        24
-      );
       this.playerRig.laserLine.scale.set(1, 1, Math.max(0.5, maxLaser));
     }
-    // Position 3D ground tactical reticle
-    const retX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
-    const retZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
+    // Position 3D ground tactical reticle (clamped so it NEVER floats behind solid containers!)
+    const rawRetX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
+    const rawRetZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
+    const rawDist = Math.hypot(rawRetX - this.playerX, rawRetZ - this.playerZ);
+    const clampedDist = Math.min(rawDist, maxLaser + 0.7);
+    const retX = this.playerX + this.playerAimDirX * clampedDist;
+    const retZ = this.playerZ + this.playerAimDirZ * clampedDist;
     this.aimReticleMesh.visible = true;
     this.aimReticleMesh.position.set(retX, 0.14, retZ);
     this.aimReticleMesh.rotation.y += dt * 2.2;
@@ -1311,9 +1346,7 @@ export class GameEngine {
       this.vfx.spawnShellCasing(this.playerX + rightX * 0.35, 1.15, this.playerZ + rightZ * 0.35, rightX, rightZ);
     }
 
-    // Dynamic muzzle flash ground illumination pool!
-    this.vfx.spawnGroundFlash(mx, mz, weapon.cameraKick >= 0.35 ? 3.8 : 2.5, weapon.muzzleColor, 0.09);
-
+    // Authentic 3D muzzle flash via playerRig.muzzleLight (no chalky ground white blob!)
     this.tacticalCamera.addRecoilKick(this.playerAimDirX, this.playerAimDirZ, weapon.cameraKick);
     this.tacticalCamera.addShake(weapon.cameraKick * 0.35);
     this.audio.playWeaponFire(weapon.id);
@@ -1348,7 +1381,7 @@ export class GameEngine {
     this.renderer.scene.add(gMesh);
 
     const radius = 5.6;
-    const ringMat = createTacticalRingMaterial(0xff6b22, 6.0);
+    const ringMat = this.getTacticalRingMat(0xff6b22, 6.0);
     const ring = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(this.playerX + this.playerAimDirX * dist, 0.08, this.playerZ + this.playerAimDirZ * dist);
@@ -1425,7 +1458,7 @@ export class GameEngine {
         const rad = 5.4;
         const ring = new THREE.Mesh(
           new THREE.PlaneGeometry(rad * 2, rad * 2),
-          createTacticalRingMaterial(0xff3e22, 8.5)
+          this.getTacticalRingMat(0xff3e22, 8.5)
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(bx, 0.08, bz);
@@ -1481,7 +1514,7 @@ export class GameEngine {
         const rad = 6.5;
         const ring = new THREE.Mesh(
           new THREE.PlaneGeometry(rad * 2, rad * 2),
-          createTacticalRingMaterial(0xa77bff, 7.0)
+          this.getTacticalRingMat(0xa77bff, 7.0)
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(bx, 0.08, bz);
@@ -1661,14 +1694,14 @@ export class GameEngine {
         }
       }
 
-      // Hit flash visual (subtle amber flash on bosses so armor silhouettes stay razor-sharp!)
+      // Subtle metallic hit-flash on bosses (0.14) so detailed armor plates NEVER wash out into flat peach!
       e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
       e.muzzleFlashTimer = Math.max(0, e.muzzleFlashTimer - dt);
       e.rig.muzzleFlash.visible = e.muzzleFlashTimer > 0;
-      const flash = e.hitFlashTimer > 0 ? (e.def.isBoss ? 0.36 : 0.72) : e.stunTimer > 0 ? 0.45 : 0;
+      const flash = e.hitFlashTimer > 0 ? (e.def.isBoss ? 0.14 : 0.45) : e.stunTimer > 0 ? 0.38 : 0;
       for (const m of e.rig.flashMaterials) {
         m.emissive.setHex(
-          e.hitFlashTimer > 0 ? (e.def.isBoss ? 0xff7a2e : 0xffd8b0) : e.stunTimer > 0 ? 0x8855ff : 0x000000
+          e.hitFlashTimer > 0 ? (e.def.isBoss ? 0xffb866 : 0xffd8b0) : e.stunTimer > 0 ? 0x8855ff : 0x000000
         );
         m.emissiveIntensity = flash;
       }
@@ -1747,6 +1780,38 @@ export class GameEngine {
         } else {
           moveX = -nz * 0.72 * e.strafeSign * speed;
           moveZ = nx * 0.72 * e.strafeSign * speed;
+        }
+      }
+
+      // Boss Obstacle Crushing + Smooth Static Cover Avoidance (NEVER wedges into containers/Humvees!)
+      if (e.def.isBoss) {
+        for (const c of this.arena.covers) {
+          if (!c.alive) continue;
+          const ox = e.x - c.x;
+          const oz = e.z - c.z;
+          const clearX = c.hx + e.def.radius + 0.9;
+          const clearZ = c.hz + e.def.radius + 0.9;
+          if (Math.abs(ox) < clearX && Math.abs(oz) < clearZ) {
+            if (c.destructible) {
+              this.damageCover(c, 999);
+            } else {
+              const d = Math.max(0.2, Math.hypot(ox, oz));
+              moveX += (ox / d) * speed * 1.45;
+              moveZ += (oz / d) * speed * 1.45;
+            }
+          }
+        }
+      } else {
+        // Light squad separation so infantry fan out instead of clumping at container corners
+        for (const other of this.enemies) {
+          if (other === e || !other.alive) continue;
+          const sx = e.x - other.x;
+          const sz = e.z - other.z;
+          const sd = Math.hypot(sx, sz);
+          if (sd > 0.01 && sd < 2.2) {
+            moveX += (sx / sd) * 2.4;
+            moveZ += (sz / sd) * 2.4;
+          }
         }
       }
 
@@ -1911,7 +1976,7 @@ export class GameEngine {
     const cz = Math.max(-this.currentOp.halfDepth + 2, Math.min(this.currentOp.halfDepth - 2, z));
     const ring = new THREE.Mesh(
       new THREE.PlaneGeometry(radius * 2, radius * 2),
-      createTacticalRingMaterial(0xff3322, 7.5)
+      this.getTacticalRingMat(0xff3322, 7.5)
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(cx, 0.08, cz);
@@ -2266,8 +2331,11 @@ export class GameEngine {
     if (!e.alive) return;
     e.alive = false;
     this.renderer.scene.remove(e.rig.root);
-    for (const m of e.rig.flashMaterials) m.dispose();
-    if (e.telegraphLine) this.renderer.scene.remove(e.telegraphLine);
+    this.disposeObject3D(e.rig.root);
+    if (e.telegraphLine) {
+      this.renderer.scene.remove(e.telegraphLine);
+      this.disposeObject3D(e.telegraphLine);
+    }
     this.physics.removeBody(e.body);
 
     const isBig = e.def.isBoss || e.type === 'tank';
@@ -2351,8 +2419,11 @@ export class GameEngine {
 
       if (h.timeLeft <= 0) {
         this.renderer.scene.remove(h.mesh);
-        (h.mesh.material as THREE.Material).dispose();
-        if (h.grenadeMesh) this.renderer.scene.remove(h.grenadeMesh);
+        h.mesh.geometry.dispose();
+        if (h.grenadeMesh) {
+          this.renderer.scene.remove(h.grenadeMesh);
+          this.disposeObject3D(h.grenadeMesh);
+        }
         if (h.grenadePhysics) this.physics.removeBody(h.grenadePhysics.body);
 
         const isEmp = h.kind === 'emp';
@@ -2821,8 +2892,34 @@ export class GameEngine {
     this.input.setAgentInput(override);
   }
 
+  private disposeObject3D(root: THREE.Object3D): void {
+    const mats = new Set<THREE.Material>();
+    root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) {
+        const list = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of list) {
+          if (!this.isCachedRingMat(mat) && !mats.has(mat)) {
+            mats.add(mat);
+            mat.dispose();
+          }
+        }
+      }
+    });
+  }
+
+  private isCachedRingMat(mat: THREE.Material): boolean {
+    for (const cached of this.ringMatCache.values()) {
+      if (cached === mat) return true;
+    }
+    return false;
+  }
+
   public dispose(): void {
     if (this.rafId !== null) window.cancelAnimationFrame(this.rafId);
+    for (const mat of this.ringMatCache.values()) mat.dispose();
+    this.ringMatCache.clear();
     this.input.detach();
     this.audio.dispose();
     this.vfx.dispose();

@@ -333,9 +333,15 @@ body,
   font-size: 0.75em;
   font-family: monospace;
   color: var(--accent-green);
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(0, 0, 0, 0.76);
   padding: 4px 8px;
   border-radius: 3px;
+}
+.fps-badge.warn {
+  color: var(--accent-amber);
+}
+.fps-badge.low {
+  color: var(--accent-red);
 }
 
 /* HUD Bottom Row */
@@ -1106,38 +1112,50 @@ body,
     color: var(--accent-amber);
     font-size: 0.78em;
   }
-  /* Float Radio & Boss cleanly BELOW top header + mobile strip — NEVER overlaps minimap or vitals! */
+  /* On Mobile Portrait: keep north lane 100% open (no 3rd top radio bar!), show Boss bar compactly if active */
   .hud-center-top {
     position: absolute;
-    top: 142px;
+    top: 140px;
     left: 8px;
     right: 8px;
     max-width: none;
     pointer-events: none;
   }
   .radio-banner {
-    font-size: 0.72em;
-    padding: 4px 10px;
-    width: 100%;
+    display: none !important;
   }
-  /* Vacate middle/bottom screen completely so player & southern lanes are 100% unobstructed! */
+  /* Vacate center playfield completely (>70% unobstructed height!) — dock 44px action buttons along LEFT & RIGHT outer edges above sticks! */
   .hud-bottom {
     display: none;
   }
-  /* Ergonomic 2x3 >=44px mobile touch cluster centered cleanly above thumbsticks */
   .touch-actions {
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 122px);
+    left: 10px;
+    right: 10px;
+    transform: none;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);
     display: grid;
-    grid-template-columns: repeat(3, minmax(84px, 1fr));
-    gap: 7px;
+    grid-template-columns: 78px 1fr 88px;
+    grid-template-rows: repeat(3, 44px);
+    row-gap: 7px;
+    pointer-events: none;
   }
-  .touch-btn {
-    min-width: 84px;
+  .touch-actions > .touch-btn {
+    pointer-events: auto;
+    min-width: 0;
+    width: 100%;
     height: 44px;
-    padding: 0 10px;
-    font-size: 0.72em;
+    padding: 0 6px;
+    font-size: 0.68em;
     white-space: nowrap;
   }
+  /* Left outer-edge tactical column: SWAP / RLD / SUP */
+  .touch-actions > [data-touch='swap'] { grid-column: 1; grid-row: 1; }
+  .touch-actions > [data-touch='reload'] { grid-column: 1; grid-row: 2; }
+  .touch-actions > #touch-sup-cycle { grid-column: 1; grid-row: 3; }
+  /* Right outer-edge combat column: FRAG / A-10 / DASH */
+  .touch-actions > [data-touch='grenade'] { grid-column: 3; grid-row: 1; }
+  .touch-actions > #touch-sup-btn { grid-column: 3; grid-row: 2; }
+  .touch-actions > [data-touch='dash'] { grid-column: 3; grid-row: 3; }
   .stick-zone {
     width: 108px;
     height: 108px;

@@ -45,8 +45,17 @@ export class TacticalAudio {
       this.sfxGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
 
-      this.sfxGain.connect(this.masterGain);
-      this.musicGain.connect(this.masterGain);
+      // Master bus DynamicsCompressor for punchy military transients without clipping
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      comp.knee.setValueAtTime(16, this.ctx.currentTime);
+      comp.ratio.setValueAtTime(4.5, this.ctx.currentTime);
+      comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+      comp.release.setValueAtTime(0.14, this.ctx.currentTime);
+
+      this.sfxGain.connect(comp);
+      this.musicGain.connect(comp);
+      comp.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
       // Shared 1.5s white noise buffer for gunshots/explosions/flames

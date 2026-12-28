@@ -24,28 +24,27 @@ async function canUseHardwareWebGPU(): Promise<boolean> {
       requestAdapter?: (opts?: { powerPreference?: string }) => Promise<{
         info?: { architecture?: string; vendor?: string; description?: string };
         isFallbackAdapter?: boolean;
-        requestDevice?: () => Promise<{ destroy?: () => void }>;
       } | null>;
     };
   };
   if (!nav.gpu?.requestAdapter) return false;
   try {
-    const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    let adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    // Retry once if Chromium's Dawn Vulkan GPU process is still finishing cold startup
+    if (!adapter) {
+      await new Promise((r) => setTimeout(r, 120));
+      adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    }
     if (!adapter) return false;
     const ad = adapter as {
       isFallbackAdapter?: boolean;
       info?: { architecture?: string; vendor?: string; description?: string };
-      requestDevice?: () => Promise<{ destroy?: () => void }>;
     };
     if (ad.isFallbackAdapter) return false;
     const arch = (ad.info?.architecture ?? '').toLowerCase();
     const desc = (ad.info?.description ?? '').toLowerCase();
     if (arch.includes('swiftshader') || desc.includes('swiftshader') || arch.includes('llvmpipe')) {
       return false;
-    }
-    if (ad.requestDevice) {
-      const testDevice = await ad.requestDevice();
-      testDevice?.destroy?.();
     }
     return true;
   } catch {
@@ -85,7 +84,7 @@ export class TacticalRenderer {
 
   private createRenderer(forceWebGL: boolean): THREE.WebGPURenderer {
     const r = new THREE.WebGPURenderer({
-      // Real GPUs run full hardware MSAA; CPU SwiftShader avoids 4x software MSAA stall while running native 1.0 DPR!
+      // Real GPUs run full hardware MSAA; CPU SwiftShader avoids 4x software MSAA stall
       antialias: this.quality !== 'low' && !this.isSoftwareGpu,
       powerPreference: 'high-performance',
       forceWebGL,
@@ -109,7 +108,8 @@ export class TacticalRenderer {
       this.renderer = this.createRenderer(!useWebGPU);
       this.host.appendChild(this.renderer.domElement);
       await this.renderer.init();
-    } catch {
+    } catch (err) {
+      console.warn('[Renderer] WebGPU init failed, falling back to WebGL2:', err);
       if (this.renderer?.domElement?.parentElement === this.host) {
         this.host.removeChild(this.renderer.domElement);
       }
@@ -244,18 +244,17 @@ export function createAnimatedSurfaceMaterial(
     const magma = mix(color(colorAHex), color(colorBHex), hotCore);
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Multi-angle choppy dark naval swells with specular moon-glints & quay shoreline surf (ZERO polka-dot grid!)
-    const w1 = sin(wx.mul(0.34).add(wz.mul(1.45)).add(time.mul(speed * 1.1))).mul(0.5).add(0.5);
-    const w2 = sin(wx.mul(-0.82).add(wz.mul(1.18)).add(time.mul(speed * 1.45))).mul(0.5).add(0.5);
-    const w3 = sin(wx.mul(1.38).add(wz.mul(0.62)).sub(time.mul(speed * 1.85))).mul(0.5).add(0.5);
-    const w4 = sin(wz.mul(3.6).sub(wx.mul(0.55)).add(time.mul(speed * 2.2))).mul(0.5).add(0.5);
-    const swell = w1.mul(0.36).add(w2.mul(0.3)).add(w3.mul(0.2)).add(w4.mul(0.14));
-    const glint = smoothstep(float(0.72), float(0.95), swell);
-    // Frothy surf right near the seawall (uv().y near 0 on the rotated bay plane)
-    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.09), uv().y));
-    const foamMask = edgeSurf.mul(w3.mul(0.65).add(0.35));
-    const deepWater = mix(color(colorAHex), color(colorBHex), swell.mul(0.68));
-    mat.colorNode = deepWater.add(color(0x7cc8f0).mul(glint.mul(0.34))).add(color(0xd4ecff).mul(foamMask.mul(0.45)));
+    // Crisp dark naval swells with sharp specular wave crests & frothy quay surf (zero blurry blobs!)
+    const w1 = sin(wx.mul(0.55).add(wz.mul(2.1)).add(time.mul(speed * 1.15))).mul(0.5).add(0.5);
+    const w2 = sin(wx.mul(-1.15).add(wz.mul(1.85)).add(time.mul(speed * 1.55))).mul(0.5).add(0.5);
+    const w3 = sin(wx.mul(2.1).add(wz.mul(0.95)).sub(time.mul(speed * 2.0))).mul(0.5).add(0.5);
+    const w4 = sin(wz.mul(5.2).sub(wx.mul(0.75)).add(time.mul(speed * 2.6))).mul(0.5).add(0.5);
+    const swell = w1.mul(0.32).add(w2.mul(0.28)).add(w3.mul(0.22)).add(w4.mul(0.18));
+    const crest = smoothstep(float(0.68), float(0.92), swell);
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.08), uv().y));
+    const foamMask = edgeSurf.mul(w3.mul(0.6).add(0.4));
+    const deepWater = mix(color(colorAHex), color(colorBHex), swell.mul(0.48));
+    mat.colorNode = deepWater.add(color(0x88d4ff).mul(crest.mul(0.36))).add(color(0xdcf2ff).mul(foamMask.mul(0.52)));
   }
   return mat;
 }
@@ -291,11 +290,13 @@ export function createTacticalRingMaterial(hexColor: number, speed = 4.0): THREE
 }
 
 /**
- * TSL procedural shader material for expanding shockwave / EMP rings with uniform opacity fade.
+ * TSL procedural shader material for expanding shockwave / EMP rings with uniform color & opacity fade
+ * (pooled at boot — ZERO mid-frame shader compilations!).
  */
 export function createShockwaveMaterial(hexColor: number): {
   material: THREE.MeshBasicNodeMaterial;
   uOpacity: { value: number };
+  uColor: { value: THREE.Color };
 } {
   const mat = new THREE.MeshBasicNodeMaterial({
     transparent: true,
@@ -305,12 +306,13 @@ export function createShockwaveMaterial(hexColor: number): {
   });
 
   const uOpacity = uniform(1.0);
+  const uColor = uniform(new THREE.Color(hexColor));
   const centered = uv().sub(vec2(0.5, 0.5));
   const dist = length(centered).mul(2.0);
   const ring = smoothstep(float(0.62), float(0.86), dist).mul(
     float(1.0).sub(smoothstep(float(0.9), float(1.0), dist))
   );
-  mat.colorNode = color(hexColor).mul(float(1.85));
+  mat.colorNode = uColor.mul(float(1.85));
   mat.opacityNode = ring.mul(uOpacity);
-  return { material: mat, uOpacity };
+  return { material: mat, uOpacity, uColor };
 }

@@ -333,7 +333,8 @@ export class ArenaBuilder {
       }
       if (z < -hd + 5.2) return false;
       for (const o of occupied) {
-        if (Math.hypot(x - o.x, z - o.z) < o.r + r + 1.5) return false;
+        // Generous corridor spacing (+2.4m) so heavy boss vehicles never wedge between containers & Humvees!
+        if (Math.hypot(x - o.x, z - o.z) < o.r + r + 2.4) return false;
       }
       return true;
     };
@@ -811,29 +812,55 @@ export class ArenaBuilder {
 
       const bollardMat = new THREE.MeshStandardMaterial({ color: 0xe6a825, roughness: 0.45, metalness: 0.6 });
       const bollardGeos: THREE.BufferGeometry[] = [];
-      const buoyBodyGeos: THREE.BufferGeometry[] = [];
+      const pilingGeos: THREE.BufferGeometry[] = [];
+      const buoyFloatGeos: THREE.BufferGeometry[] = [];
+      const buoyTowerGeos: THREE.BufferGeometry[] = [];
       const buoyLampGeos: THREE.BufferGeometry[] = [];
       for (let bx = -24; bx <= 24; bx += 8) {
         const bg = new THREE.CylinderGeometry(0.32, 0.42, 0.95, 8);
         bg.translate(bx, 0.48, -hd + 17.4);
         bollardGeos.push(bg);
 
+        // Weathered timber/steel dock fender pilings along the seawall edge
+        const pil = new THREE.CylinderGeometry(0.28, 0.3, 1.8, 8);
+        pil.translate(bx + 4, 0.3, -hd + 16.75);
+        pilingGeos.push(pil);
+
+        // Authentic industrial maritime channel beacons (cylindrical float + 4-legged steel tower + strobe lamp!)
         if (Math.abs(bx) % 16 === 8) {
-          const cone = new THREE.ConeGeometry(0.6, 1.35, 8);
-          cone.translate(bx, 0.65, -hd + 14.0);
-          buoyBodyGeos.push(cone);
-          const lamp = new THREE.SphereGeometry(0.22, 8, 8);
-          lamp.translate(bx, 1.4, -hd + 14.0);
+          const flt = new THREE.CylinderGeometry(0.95, 0.85, 0.42, 12);
+          flt.translate(bx, 0.18, -hd + 13.6);
+          buoyFloatGeos.push(flt);
+
+          const deck = new THREE.CylinderGeometry(0.55, 0.62, 0.18, 10);
+          deck.translate(bx, 1.48, -hd + 13.6);
+          buoyTowerGeos.push(deck);
+          for (const [lx, lz] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) {
+            const strut = new THREE.BoxGeometry(0.1, 1.32, 0.1);
+            strut.translate(bx + lx * 0.72, 0.9, -hd + 13.6 + lz * 0.72);
+            buoyTowerGeos.push(strut);
+          }
+
+          const lamp = new THREE.CylinderGeometry(0.2, 0.24, 0.34, 8);
+          lamp.translate(bx, 1.74, -hd + 13.6);
           buoyLampGeos.push(lamp);
         }
       }
       addMergedBatch(this.group, bollardGeos, bollardMat, true, false);
       addMergedBatch(
         this.group,
-        buoyBodyGeos,
-        new THREE.MeshStandardMaterial({ color: 0xc93224, roughness: 0.42, metalness: 0.3 })
+        pilingGeos,
+        new THREE.MeshStandardMaterial({ color: 0x3a322c, roughness: 0.88, metalness: 0.12 }),
+        true,
+        false
       );
-      addMergedBatch(this.group, buoyLampGeos, new THREE.MeshBasicMaterial({ color: 0xffd84a }));
+      addMergedBatch(
+        this.group,
+        buoyFloatGeos,
+        new THREE.MeshStandardMaterial({ color: 0xb83226, roughness: 0.42, metalness: 0.42 })
+      );
+      addMergedBatch(this.group, buoyTowerGeos, steelMat);
+      addMergedBatch(this.group, buoyLampGeos, new THREE.MeshBasicMaterial({ color: 0xffe466 }));
 
       // Merged Towering Yellow Industrial Gantry Crane with Cross-Truss Bracing
       const craneYellow = new THREE.MeshStandardMaterial({ color: 0xd99b1e, roughness: 0.42, metalness: 0.55 });
@@ -1333,6 +1360,23 @@ export class ArenaBuilder {
     this.barrelRingMesh = null;
     this.staticAoGeos = [];
     if (this.group.parent === scene) {
+      // Thorough GPU memory disposal on mission switch / restart — prevents heap & VRAM leak!
+      const disposedMats = new Set<THREE.Material>();
+      this.group.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) {
+          mesh.geometry.dispose();
+        }
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            if (!disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          }
+        }
+      });
       scene.remove(this.group);
     }
   }

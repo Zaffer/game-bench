@@ -50,9 +50,11 @@ interface ShellSlot {
 }
 
 interface ShockwaveRing {
+  active: boolean;
   mesh: THREE.Mesh;
   material: THREE.MeshBasicNodeMaterial;
   uOpacity: { value: number };
+  uColor: { value: THREE.Color };
   age: number;
   duration: number;
   maxRadius: number;
@@ -147,9 +149,17 @@ export class VfxSystem {
   private flashCursor = 0;
   private flashMesh: THREE.InstancedMesh;
 
-  // 5. TSL Shockwave Rings
+  // 5. Pre-allocated Pooled TSL Shockwave Rings (12 rings created at boot — ZERO mid-frame shader compiles!)
+  private readonly maxShockwaves = 12;
   private shockwaves: ShockwaveRing[] = [];
+  private shockCursor = 0;
   private shockGeo = new THREE.PlaneGeometry(2, 2);
+
+  // 5b. Reusable Dynamic 3D Explosion PointLight (casts real specular/diffuse light on containers & bosses!)
+  private explosionLight: THREE.PointLight;
+  private explosionLightLife = 0;
+  private explosionLightMaxLife = 0.32;
+  public enableDynamicLights = true;
 
   // 6. Lightweight Weather InstancedMesh
   private readonly weatherCount = 110;
@@ -264,6 +274,31 @@ export class VfxSystem {
     }
     this.scene.add(this.flashMesh);
 
+    // 5. Pre-allocate Shockwave Ring Pool at boot (ZERO mid-combat shader compilation!)
+    for (let i = 0; i < this.maxShockwaves; i++) {
+      const { material, uOpacity, uColor } = createShockwaveMaterial(0xff6b22);
+      const mesh = new THREE.Mesh(this.shockGeo, material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.shockwaves.push({
+        active: false,
+        mesh,
+        material,
+        uOpacity,
+        uColor,
+        age: 0,
+        duration: 0.42,
+        maxRadius: 4,
+      });
+    }
+
+    // 5b. Reusable Explosion PointLight
+    this.explosionLight = new THREE.PointLight(0xff8c33, 0, 22, 1.8);
+    this.explosionLight.position.set(0, -50, 0);
+    this.explosionLight.visible = false;
+    this.scene.add(this.explosionLight);
+
     // 5. Weather
     const wGeo = new THREE.BoxGeometry(0.03, 0.42, 0.03);
     const wMat = new THREE.MeshBasicMaterial({
@@ -320,10 +355,12 @@ export class VfxSystem {
     for (const f of this.flashes) f.active = false;
     this.flashMesh.count = 0;
     for (const r of this.shockwaves) {
-      this.scene.remove(r.mesh);
-      r.material.dispose();
+      r.active = false;
+      r.mesh.visible = false;
     }
-    this.shockwaves = [];
+    this.explosionLightLife = 0;
+    this.explosionLight.visible = false;
+    this.explosionLight.intensity = 0;
   }
 
   public spawnParticle(
@@ -430,8 +467,19 @@ export class VfxSystem {
   }
 
   public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22, isDeploy = false): void {
-    // Dynamic ground flash illuminates surrounding sand, props & walls!
-    this.spawnGroundFlash(x, z, radius * 1.45, colorHex, isDeploy ? 0.16 : 0.24);
+    // Dynamic 3D PointLight illuminates nearby containers, Humvees & bosses on hardware GPU!
+    if (this.enableDynamicLights) {
+      this.explosionLight.color.setHex(colorHex);
+      this.explosionLight.position.set(x, Math.max(1.8, y + 1.4), z);
+      this.explosionLight.intensity = isDeploy ? 24 : Math.min(58, radius * 10);
+      this.explosionLight.visible = true;
+      this.explosionLightMaxLife = isDeploy ? 0.22 : 0.34;
+      this.explosionLightLife = this.explosionLightMaxLife;
+    }
+    // Warm subtle ground bounce light
+    if (!isDeploy) {
+      this.spawnGroundFlash(x, z, radius * 1.15, colorHex, 0.22);
+    }
 
     const fireCount = isDeploy ? 3 : Math.min(7, Math.max(4, Math.round(radius * 1.3)));
     for (let i = 0; i < fireCount; i++) {
@@ -468,14 +516,18 @@ export class VfxSystem {
       );
     }
 
-    // TSL Shockwave Ring
-    const { material, uOpacity } = createShockwaveMaterial(colorHex);
-    const ring = new THREE.Mesh(this.shockGeo, material);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.12, z);
-    ring.scale.setScalar(0.5);
-    this.scene.add(ring);
-    this.shockwaves.push({ mesh: ring, material, uOpacity, age: 0, duration: 0.42, maxRadius: radius * 1.38 });
+    // Pooled TSL Shockwave Ring (zero runtime allocation / zero shader compile!)
+    const sw = this.shockwaves[this.shockCursor];
+    this.shockCursor = (this.shockCursor + 1) % this.maxShockwaves;
+    sw.active = true;
+    sw.age = 0;
+    sw.duration = 0.42;
+    sw.maxRadius = radius * 1.38;
+    sw.uColor.value.setHex(colorHex);
+    sw.uOpacity.value = 1.0;
+    sw.mesh.position.set(x, 0.12, z);
+    sw.mesh.scale.setScalar(0.5);
+    sw.mesh.visible = true;
   }
 
   public update(dt: number, focusX: number, focusZ: number, cameraQuat?: THREE.Quaternion): void {
@@ -588,19 +640,31 @@ export class VfxSystem {
       if (activeShells > 0) this.shellMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 4. TSL Shockwaves
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+    // 4. Pooled TSL Shockwaves
+    for (let i = 0; i < this.maxShockwaves; i++) {
       const sw = this.shockwaves[i];
+      if (!sw.active) continue;
       sw.age += dt;
       const t = sw.age / sw.duration;
       if (t >= 1) {
-        this.scene.remove(sw.mesh);
-        sw.material.dispose();
-        this.shockwaves.splice(i, 1);
+        sw.active = false;
+        sw.mesh.visible = false;
       } else {
         const ease = 1 - (1 - t) * (1 - t);
         sw.mesh.scale.setScalar(Math.max(0.2, ease * sw.maxRadius));
         sw.uOpacity.value = 1 - t;
+      }
+    }
+
+    // 4a. Decay dynamic explosion point light
+    if (this.explosionLightLife > 0) {
+      this.explosionLightLife -= dt;
+      if (this.explosionLightLife <= 0) {
+        this.explosionLight.visible = false;
+        this.explosionLight.intensity = 0;
+      } else {
+        const k = this.explosionLightLife / this.explosionLightMaxLife;
+        this.explosionLight.intensity *= Math.max(0.1, k);
       }
     }
 
@@ -673,7 +737,21 @@ export class VfxSystem {
 
   public dispose(): void {
     this.clearTransient();
-    this.scene.remove(this.sparkMesh, this.firePuffMesh, this.smokePuffMesh, this.shellMesh, this.scorchMesh, this.flashMesh, this.weatherMesh);
+    for (const sw of this.shockwaves) {
+      this.scene.remove(sw.mesh);
+      sw.material.dispose();
+    }
+    this.shockwaves = [];
+    this.scene.remove(
+      this.sparkMesh,
+      this.firePuffMesh,
+      this.smokePuffMesh,
+      this.shellMesh,
+      this.scorchMesh,
+      this.flashMesh,
+      this.weatherMesh,
+      this.explosionLight
+    );
     this.cloudTex.dispose();
     this.scorchTex.dispose();
     this.shockGeo.dispose();
