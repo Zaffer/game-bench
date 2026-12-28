@@ -395,7 +395,7 @@ export class Game {
     const mesh = this.assets.clone(model);
     mesh.position.set(x, 0, z);
     mesh.rotation.y = yaw;
-    if (model === "building" || model === "tower" || model === "tree") {
+    if (model === "building" || model === "tower" || model === "tree" || model === "wall") {
       mesh.traverse((o: THREE.Object3D) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
@@ -405,6 +405,7 @@ export class Game {
         mat.opacity = 1;
         m.material = mat;
       });
+      mesh.userData.occludeNear = model !== "wall";
       this.occluders.push(mesh);
     }
     this.scene.add(mesh);
@@ -1514,8 +1515,9 @@ export class Game {
       const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / vv));
       const dx = c.x + vx * t - mesh.position.x;
       const dz = c.z + vz * t - mesh.position.z;
-      const near = Math.hypot(mesh.position.x - p.x, mesh.position.z - p.z) < 4.8;
-      const fade = near || (t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < 3.6);
+      const near = mesh.userData.occludeNear && Math.hypot(mesh.position.x - p.x, mesh.position.z - p.z) < 4.8;
+      const reach = mesh.userData.occludeNear ? 3.6 : 2.05;
+      const fade = near || (t > 0.12 && t < 0.98 && Math.hypot(dx, dz) < reach);
       mesh.traverse((o: THREE.Object3D) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
