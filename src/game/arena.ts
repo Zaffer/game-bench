@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-simd-compat';
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLLISION_GROUPS } from '../config/constants';
 import type { OperationDef } from '../config/operations';
 import type { PhysicsWorld } from '../engine/physics';
@@ -43,6 +44,23 @@ function seededRand(seed: number): () => number {
   };
 }
 
+function addMergedBatch(
+  parent: THREE.Group,
+  geometries: THREE.BufferGeometry[],
+  material: THREE.Material,
+  castShadow = false,
+  receiveShadow = false
+): void {
+  if (geometries.length === 0) return;
+  const merged = mergeGeometries(geometries, false);
+  for (const g of geometries) g.dispose();
+  if (!merged) return;
+  const mesh = new THREE.Mesh(merged, material);
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  parent.add(mesh);
+}
+
 export class ArenaBuilder {
   public group = new THREE.Group();
   public covers: DestructibleCover[] = [];
@@ -51,6 +69,7 @@ export class ArenaBuilder {
   public sunLight: THREE.DirectionalLight | null = null;
   public hemiLight: THREE.HemisphereLight | null = null;
   public radarDishes: THREE.Object3D[] = [];
+  public playableMinZ = -28;
   private nextCoverId = 1;
   private nextBarrelId = 1;
 
@@ -66,21 +85,22 @@ export class ArenaBuilder {
     scene.add(this.group);
 
     const { theme, halfWidth: hw, halfDepth: hd } = op;
+    this.playableMinZ = theme.groundKind === 'dock' ? -hd + 18.2 : -hd + 1.0;
 
-    // Sky & atmospheric fog — calibrated for rich atmosphere WITHOUT crushing unit silhouettes
+    // Sky & atmospheric fog — crisp depth without crushing dark units
     scene.background = new THREE.Color(theme.skyColor);
     scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear + 8, theme.fogFar + 18);
 
-    // High-contrast 2-light military rig (ZERO per-fragment multi-PointLight lag!)
+    // High-contrast 2-light military rig
     const isDarkMap = theme.groundKind === 'dock' || theme.groundKind === 'foundry' || theme.groundKind === 'urban';
     this.hemiLight = new THREE.HemisphereLight(
-      isDarkMap ? 0x8bb6db : theme.hemiSky,
-      isDarkMap ? 0x3b424c : theme.hemiGround,
-      isDarkMap ? 1.65 : theme.hemiIntensity + 0.15
+      isDarkMap ? 0x94c0e4 : theme.hemiSky,
+      isDarkMap ? 0x424a56 : theme.hemiGround,
+      isDarkMap ? 1.72 : theme.hemiIntensity + 0.15
     );
     this.group.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.55 : theme.sunIntensity);
+    this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.6 : theme.sunIntensity);
     this.sunLight.position.set(...theme.sunPosition);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
@@ -94,7 +114,7 @@ export class ArenaBuilder {
     this.sunLight.shadow.bias = -0.0008;
     this.group.add(this.sunLight);
 
-    // TSL Procedural World-Space Ground Material (bright enough on dark maps for sharp unit contrast!)
+    // TSL Procedural World-Space Ground Material
     const groundTex = textures.getGroundTextures(theme.groundKind);
     const groundGeo = new THREE.PlaneGeometry(hw * 2 + 12, hd * 2 + 12);
     groundGeo.rotateX(-Math.PI / 2);
@@ -121,12 +141,10 @@ export class ArenaBuilder {
     ground.receiveShadow = true;
     this.group.add(ground);
 
-    // =====================================================================
-    // BESPOKE THEATER ARCHITECTURE (Zero cookie-cutter clones across the 5 ops!)
-    // =====================================================================
-    this.buildTheaterLandmarks(op, hw, hd);
+    // Bespoke Theater Landmarks (with physics colliders for seawall & radar dome!)
+    this.buildTheaterLandmarks(op, physics, textures, hw, hd);
 
-    // Perimeter Fortified Walls
+    // Perimeter Fortified Walls (MERGED into 2 single draw calls!)
     const wallMat = new THREE.MeshStandardMaterial({
       color: theme.wallColor,
       roughness: 0.82,
@@ -140,26 +158,26 @@ export class ArenaBuilder {
     const wallThick = 1.8;
     const wallHeight = theme.groundKind === 'dock' ? 2.1 : 3.3;
 
-    const addPerimeter = (x: number, z: number, w: number, d: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallHeight, d), wallMat);
-      m.position.set(x, wallHeight / 2, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.group.add(m);
+    const wallGeos: THREE.BufferGeometry[] = [];
+    const trimGeos: THREE.BufferGeometry[] = [];
+    const pushWall = (x: number, z: number, w: number, d: number) => {
+      const wg = new THREE.BoxGeometry(w, wallHeight, d);
+      wg.translate(x, wallHeight / 2, z);
+      wallGeos.push(wg);
 
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.32, d + 0.16), trimMat);
-      cap.position.set(x, wallHeight + 0.16, z);
-      this.group.add(cap);
+      const cg = new THREE.BoxGeometry(w + 0.16, 0.32, d + 0.16);
+      cg.translate(x, wallHeight + 0.16, z);
+      trimGeos.push(cg);
 
       physics.createStaticBox(x, wallHeight / 2, z, w / 2, wallHeight / 2, d / 2, COLLISION_GROUPS.WALL);
     };
 
-    addPerimeter(0, -hd - wallThick / 2, hw * 2 + wallThick * 2, wallThick);
-    addPerimeter(0, hd + wallThick / 2, hw * 2 + wallThick * 2, wallThick);
-    addPerimeter(-hw - wallThick / 2, 0, wallThick, hd * 2);
-    addPerimeter(hw + wallThick / 2, 0, wallThick, hd * 2);
+    pushWall(0, -hd - wallThick / 2, hw * 2 + wallThick * 2, wallThick);
+    pushWall(0, hd + wallThick / 2, hw * 2 + wallThick * 2, wallThick);
+    pushWall(-hw - wallThick / 2, 0, wallThick, hd * 2);
+    pushWall(hw + wallThick / 2, 0, wallThick, hd * 2);
 
-    // Baked Floodlight Ground Pools (zero dynamic PointLight perf hit, awesome atmospheric glow!)
+    // Corner Guard Watchtowers (merged base + cabin!) + Baked Floodlight Pools
     const poolCss =
       theme.groundKind === 'dock'
         ? 'rgba(72, 200, 255, 0.55)'
@@ -181,6 +199,9 @@ export class ArenaBuilder {
 
     const towerMat = new THREE.MeshStandardMaterial({ color: 0x2d353e, roughness: 0.62, metalness: 0.48 });
     const lightBulbMat = new THREE.MeshBasicMaterial({ color: theme.accentLightColor });
+    const towerBaseGeos: THREE.BufferGeometry[] = [];
+    const beaconGeos: THREE.BufferGeometry[] = [];
+
     const corners: [number, number][] = [
       [-hw + 1.4, -hd + 1.4],
       [hw - 1.4, -hd + 1.4],
@@ -188,84 +209,117 @@ export class ArenaBuilder {
       [hw - 1.4, hd - 1.4],
     ];
     corners.forEach(([cx, cz], idx) => {
-      const tower = new THREE.Group();
-      tower.position.set(cx, 0, cz);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.4, 3.2), towerMat);
-      base.position.y = 2.7;
-      base.castShadow = true;
-      tower.add(base);
+      const bg = new THREE.BoxGeometry(3.2, 5.4, 3.2);
+      bg.translate(cx, 2.7, cz);
+      towerBaseGeos.push(bg);
 
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 3.8), wallMat);
-      cabin.position.y = 6.35;
-      tower.add(cabin);
+      const cb = new THREE.BoxGeometry(3.8, 1.9, 3.8);
+      cb.translate(cx, 6.35, cz);
+      wallGeos.push(cb);
 
-      const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 1.3), lightBulbMat);
-      beacon.position.y = 7.5;
-      tower.add(beacon);
+      const bc = new THREE.BoxGeometry(1.3, 0.4, 1.3);
+      bc.translate(cx, 7.5, cz);
+      beaconGeos.push(bc);
 
       if (idx === 0 || idx === 3) {
         const dishGroup = new THREE.Group();
-        dishGroup.position.set(0, 8.2, 0);
+        dishGroup.position.set(cx, 8.2, cz);
         const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.0, 6), trimMat);
         const dish = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 0.22), towerMat);
         dish.position.set(0, 0.55, 0);
         dishGroup.add(mast, dish);
-        tower.add(dishGroup);
+        this.group.add(dishGroup);
         this.radarDishes.push(dishGroup);
       }
-      this.group.add(tower);
 
-      // Baked warm/cyan floodlight pool illuminating nearby zone
       const pool = new THREE.Mesh(poolGeo, poolMat);
-      pool.position.set(cx * 0.72, 0.04, cz * 0.72);
+      pool.position.set(cx * 0.72, 0.04, Math.max(this.playableMinZ + 4, cz * 0.72));
       this.group.add(pool);
     });
 
-    // Mid-ring spawn points closer to action so Wave 1 combat engages within 1.5s!
+    addMergedBatch(this.group, wallGeos, wallMat, true, true);
+    addMergedBatch(this.group, trimGeos, trimMat, false, false);
+    addMergedBatch(this.group, towerBaseGeos, towerMat, true, false);
+    addMergedBatch(this.group, beaconGeos, lightBulbMat, false, false);
+
+    // Spawn points guaranteed inside playable land (never in Blackharbor ocean!)
+    const northSpawnZ = theme.groundKind === 'dock' ? -hd + 20.2 : -hd + 6.5;
     this.spawnPoints = [
-      { x: -hw + 7.5, z: -hd + 7.5 },
-      { x: 0, z: -hd + 6.5 },
-      { x: hw - 7.5, z: -hd + 7.5 },
-      { x: hw - 6.5, z: 0 },
+      { x: -hw + 7.5, z: northSpawnZ },
+      { x: 0, z: northSpawnZ },
+      { x: hw - 7.5, z: northSpawnZ },
+      { x: hw - 6.5, z: 2.0 },
       { x: hw - 7.5, z: hd - 7.5 },
       { x: 0, z: hd - 6.5 },
       { x: -hw + 7.5, z: hd - 7.5 },
-      { x: -hw + 6.5, z: 0 },
+      { x: -hw + 6.5, z: 2.0 },
     ];
 
-    // Tactical cover & destructibles tailored per theater (varied military stencils!)
+    // Tactical cover & destructibles with STRICT THEATER EXCLUSION MASKS!
     const rand = seededRand(op.layoutSeed);
     const crateTex = textures.getCrateTexture(theme.groundKind === 'desert' ? '#8c7651' : '#58644d');
     const barrelTex = textures.getHazardBarrelTexture();
     const stencilList = ['USMC-04', 'KESTREL', 'NATO-7', 'HAZMAT'];
     const containerPalette =
       theme.groundKind === 'dock'
-        ? ['#23649e', '#b23d2e', '#2e7d58', '#d48d28']
+        ? ['#2a6fa8', '#b84232', '#328660', '#d8922c']
         : theme.groundKind === 'arctic'
-          ? ['#4e7894', '#a84236', '#3d5e78', '#526878']
-          : ['#5c664d', '#8c643e', '#4b5563', '#6b5344'];
+          ? ['#527e9c', '#ae4638', '#426682', '#5b7284']
+          : ['#647054', '#926842', '#515c6b', '#745a48'];
 
     const occupied: Array<{ x: number; z: number; r: number }> = [
-      { x: 0, z: 0, r: 7.0 },
-      { x: 0, z: -11.5, r: theme.groundKind === 'arctic' ? 5.2 : 1.0 },
-      { x: -10.5, z: -7.5, r: theme.groundKind === 'dock' ? 3.5 : 1.0 },
-      { x: 10.5, z: -7.5, r: theme.groundKind === 'dock' ? 3.5 : 1.0 },
+      { x: 0, z: 0, r: 7.2 },
+      // Exclude Arctic Radar Dome footprint
+      ...(theme.groundKind === 'arctic' ? [{ x: 0, z: -11.5, r: 5.5 }] : []),
+      // Exclude Blackharbor Gantry Crane legs
+      ...(theme.groundKind === 'dock'
+        ? [
+            { x: -10.5, z: -7.5, r: 3.4 },
+            { x: 10.5, z: -7.5, r: 3.4 },
+          ]
+        : []),
+      // Exclude Dustbreak sandbag bunkers & Humvee
+      ...(theme.groundKind === 'desert'
+        ? [
+            { x: -9.5, z: -6.5, r: 3.2 },
+            { x: 9.5, z: -6.5, r: 3.2 },
+            { x: -12.5, z: -10.5, r: 4.5 },
+          ]
+        : []),
+      // Exclude Citadel Czech hedgehogs & parked armored truck
+      ...(theme.groundKind === 'urban'
+        ? [
+            { x: -8.5, z: -7.2, r: 2.8 },
+            { x: 8.5, z: -7.2, r: 2.8 },
+            { x: -8.5, z: 7.2, r: 2.8 },
+            { x: 8.5, z: 7.2, r: 2.8 },
+            { x: -12.5, z: 0, r: 4.5 },
+          ]
+        : []),
     ];
 
     const canPlace = (x: number, z: number, r: number): boolean => {
-      if (Math.abs(x) > hw - 5.2 || Math.abs(z) > hd - 5.2) return false;
+      if (Math.abs(x) > hw - 5.2 || z > hd - 5.2) return false;
+      // CRITICAL EXCLUSION 1: Blackharbor north ocean bay (NEVER place props in water!)
+      if (theme.groundKind === 'dock' && z - r < -hd + 19.0) return false;
+      // CRITICAL EXCLUSION 2: Iron Foundry molten lava channels at z = -9.8 & z = +9.8!
+      if (theme.groundKind === 'foundry') {
+        if (Math.abs(z + 9.8) < 2.2 + r || Math.abs(z - 9.8) < 2.2 + r) return false;
+      }
+      if (z < -hd + 5.2) return false;
+
       for (const o of occupied) {
         if (Math.hypot(x - o.x, z - o.z) < o.r + r + 1.5) return false;
       }
       return true;
     };
 
-    // 1. Heavy Shipping Containers / Bunkers
-    const heavyCount = theme.groundKind === 'dock' ? 7 : theme.groundKind === 'foundry' ? 4 : 5;
+    // 1. Heavy Shipping Containers (1 draw call each + LIT corrugated metallic roof texture!)
+    const heavyCount = theme.groundKind === 'dock' ? 6 : theme.groundKind === 'foundry' ? 4 : 5;
     for (let i = 0; i < heavyCount; i++) {
-      for (let attempt = 0; attempt < 24; attempt++) {
+      for (let attempt = 0; attempt < 28; attempt++) {
         const x = (rand() - 0.5) * (hw * 1.5);
-        const z = (rand() - 0.5) * (hd * 1.45);
+        const z = theme.groundKind === 'dock' ? -7.0 + rand() * (hd + 2.5) : (rand() - 0.5) * (hd * 1.45);
         const horiz = theme.groundKind === 'dock' ? i % 2 === 0 : rand() > 0.5;
         const w = horiz ? 5.8 : 2.5;
         const d = horiz ? 2.5 : 5.8;
@@ -274,26 +328,31 @@ export class ArenaBuilder {
 
         const cHex = containerPalette[i % containerPalette.length];
         const stencil = stencilList[i % stencilList.length];
-        const mat = new THREE.MeshStandardMaterial({
+        const sideMat = new THREE.MeshStandardMaterial({
           map: textures.getContainerTexture(cHex, stencil),
           roughness: 0.54,
-          metalness: 0.42,
+          metalness: 0.38,
         });
-        const grp = new THREE.Group();
-        grp.position.set(x, h / 2, z);
-
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        const roofMat = new THREE.MeshStandardMaterial({
+          map: textures.getContainerRoofTexture(cHex),
+          roughness: 0.45,
+          metalness: 0.48,
+        });
+        // Multi-material BoxGeometry: [+x, -x, +y (LIT ROOF!), -y, +z, -z]
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [
+          sideMat,
+          sideMat,
+          roofMat,
+          sideMat,
+          sideMat,
+          sideMat,
+        ]);
+        mesh.position.set(x, h / 2, z);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        grp.add(mesh);
+        this.group.add(mesh);
 
-        const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.18, d + 0.12), trimMat);
-        roofTrim.position.y = h / 2 + 0.05;
-        grp.add(roofTrim);
-
-        this.group.add(grp);
         const body = physics.createStaticBox(x, h / 2, z, w / 2, h / 2, d / 2, COLLISION_GROUPS.COVER);
-
         this.covers.push({
           id: this.nextCoverId++,
           kind: 'container',
@@ -306,7 +365,7 @@ export class ArenaBuilder {
           hz: d / 2,
           hp: 99999,
           maxHp: 99999,
-          mesh: grp,
+          mesh,
           body,
           colorHex: parseInt(cHex.slice(1), 16),
           alive: true,
@@ -316,12 +375,12 @@ export class ArenaBuilder {
       }
     }
 
-    // 2. Stepped Jersey Barriers / Sandbag Emplacements (destructible!)
+    // 2. Stepped Jersey Barriers (merged into 1 geometry per barrier -> 3x fewer draw calls!)
     const barrierColor =
       theme.groundKind === 'desert' ? 0xc2a472 : theme.groundKind === 'arctic' ? 0x94a8b8 : 0x8a929b;
     const barrierMatBase = new THREE.MeshStandardMaterial({
       color: barrierColor,
-      roughness: 0.86,
+      roughness: 0.85,
       metalness: 0.08,
     });
     const hazardPaintMat = new THREE.MeshStandardMaterial({
@@ -331,9 +390,9 @@ export class ArenaBuilder {
     });
 
     for (let i = 0; i < 10; i++) {
-      for (let attempt = 0; attempt < 20; attempt++) {
+      for (let attempt = 0; attempt < 24; attempt++) {
         const x = (rand() - 0.5) * (hw * 1.6);
-        const z = (rand() - 0.5) * (hd * 1.5);
+        const z = theme.groundKind === 'dock' ? -7.5 + rand() * (hd + 3.0) : (rand() - 0.5) * (hd * 1.5);
         const horiz = rand() > 0.5;
         const w = horiz ? 3.4 : 1.1;
         const d = horiz ? 1.1 : 3.4;
@@ -343,30 +402,30 @@ export class ArenaBuilder {
         const grp = new THREE.Group();
         grp.position.set(x, 0, z);
 
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d), barrierMatBase);
-        foot.position.y = 0.275;
-        foot.castShadow = true;
-        foot.receiveShadow = true;
+        const gFoot = new THREE.BoxGeometry(w, 0.55, d);
+        gFoot.translate(0, 0.275, 0);
+        const gUpper = new THREE.BoxGeometry(horiz ? w * 0.96 : w * 0.58, 0.88, horiz ? d * 0.58 : d * 0.96);
+        gUpper.translate(0, 0.98, 0);
+        const mergedBarrier = mergeGeometries([gFoot, gUpper], false);
+        gFoot.dispose();
+        gUpper.dispose();
 
-        const upper = new THREE.Mesh(
-          new THREE.BoxGeometry(horiz ? w * 0.96 : w * 0.58, 0.88, horiz ? d * 0.58 : d * 0.96),
-          barrierMatBase
-        );
-        upper.position.y = 0.98;
-        upper.castShadow = true;
-        upper.receiveShadow = true;
+        if (mergedBarrier) {
+          const bMesh = new THREE.Mesh(mergedBarrier, barrierMatBase);
+          bMesh.castShadow = shadowMapSize >= 1024;
+          bMesh.receiveShadow = true;
+          grp.add(bMesh);
+        }
 
         const stripe = new THREE.Mesh(
           new THREE.BoxGeometry(horiz ? w * 0.97 : w * 0.62, 0.16, horiz ? d * 0.62 : d * 0.97),
           hazardPaintMat
         );
         stripe.position.y = 1.3;
-
-        grp.add(foot, upper, stripe);
+        grp.add(stripe);
         this.group.add(grp);
 
         const body = physics.createStaticBox(x, h / 2, z, w / 2, h / 2, d / 2, COLLISION_GROUPS.COVER);
-
         this.covers.push({
           id: this.nextCoverId++,
           kind: 'barrier',
@@ -389,16 +448,16 @@ export class ArenaBuilder {
       }
     }
 
-    // 3. Destructible Military Supply Crates (shared cached material — zero shader thrash!)
+    // 3. Destructible Military Supply Crates (shared cached material)
     const sharedCrateMat = new THREE.MeshStandardMaterial({
       map: crateTex,
       roughness: 0.74,
       metalness: 0.14,
     });
     for (let i = 0; i < 12; i++) {
-      for (let attempt = 0; attempt < 20; attempt++) {
+      for (let attempt = 0; attempt < 24; attempt++) {
         const x = (rand() - 0.5) * (hw * 1.6);
-        const z = (rand() - 0.5) * (hd * 1.55);
+        const z = theme.groundKind === 'dock' ? -7.5 + rand() * (hd + 3.0) : (rand() - 0.5) * (hd * 1.55);
         const size = 1.45 + rand() * 0.35;
         if (!canPlace(x, z, 1.35)) continue;
 
@@ -407,6 +466,7 @@ export class ArenaBuilder {
         mesh.castShadow = shadowMapSize >= 1024;
         mesh.receiveShadow = true;
         this.group.add(mesh);
+
         const body = physics.createStaticBox(
           x,
           size / 2,
@@ -416,7 +476,6 @@ export class ArenaBuilder {
           size / 2,
           COLLISION_GROUPS.COVER
         );
-
         this.covers.push({
           id: this.nextCoverId++,
           kind: 'crate',
@@ -439,8 +498,8 @@ export class ArenaBuilder {
       }
     }
 
-    // 4. Explosive Red Fuel Barrels
-    const barrelCount = theme.groundKind === 'foundry' ? 14 : 11;
+    // 4. Explosive Red Fuel Barrels (STRICTLY excluded from water & molten lava!)
+    const barrelCount = theme.groundKind === 'foundry' ? 12 : 11;
     const barrelGeo = new THREE.CylinderGeometry(0.56, 0.56, 1.48, 12);
     const barrelMat = new THREE.MeshStandardMaterial({
       map: barrelTex,
@@ -457,16 +516,16 @@ export class ArenaBuilder {
       depthWrite: false,
     });
     for (let i = 0; i < barrelCount; i++) {
-      for (let attempt = 0; attempt < 22; attempt++) {
+      for (let attempt = 0; attempt < 28; attempt++) {
         const x = (rand() - 0.5) * (hw * 1.55);
-        const z = (rand() - 0.5) * (hd * 1.5);
+        const z = theme.groundKind === 'dock' ? -7.5 + rand() * (hd + 3.0) : (rand() - 0.5) * (hd * 1.5);
         if (!canPlace(x, z, 1.25)) continue;
 
         const grp = new THREE.Group();
         grp.position.set(x, 0, z);
         const mesh = new THREE.Mesh(barrelGeo, barrelMat);
         mesh.position.y = 0.74;
-        mesh.castShadow = true;
+        mesh.castShadow = shadowMapSize >= 1024;
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 16), barrelRingMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.04;
@@ -490,13 +549,19 @@ export class ArenaBuilder {
     }
   }
 
-  private buildTheaterLandmarks(op: OperationDef, hw: number, hd: number): void {
+  private buildTheaterLandmarks(
+    op: OperationDef,
+    physics: PhysicsWorld,
+    textures: TextureBank,
+    hw: number,
+    hd: number
+  ): void {
     const kind = op.theme.groundKind;
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.55, metalness: 0.55 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x586470, roughness: 0.5, metalness: 0.62 });
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.85, metalness: 0.1 });
 
     if (kind === 'desert') {
-      // OP-01 DUSTBREAK: Desert Helipad + Convoy Runway + Visible Sandbag Bunker Arcs + Comms Antenna + Sand Drifts
+      // OP-01 DUSTBREAK: Desert Helipad + Convoy Runway + Feathered Sand Drifts + Merged Sandbag Bunkers + Detailed Armored Humvee!
       const runway = new THREE.Mesh(
         new THREE.PlaneGeometry(hw * 2 - 4, 8.0),
         new THREE.MeshStandardMaterial({ color: 0x383632, roughness: 0.88 })
@@ -507,91 +572,111 @@ export class ArenaBuilder {
       this.group.add(runway);
 
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf0b238, transparent: true, opacity: 0.55, depthWrite: false });
+      const dashGeos: THREE.BufferGeometry[] = [];
       for (let x = -hw + 6; x <= hw - 6; x += 6.5) {
         if (Math.abs(x) < 6.5) continue;
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.26), stripeMat);
-        dash.rotation.x = -Math.PI / 2;
-        dash.position.set(x, 0.025, 0);
-        this.group.add(dash);
+        const dg = new THREE.PlaneGeometry(3.0, 0.26);
+        dg.rotateX(-Math.PI / 2);
+        dg.translate(x, 0.025, 0);
+        dashGeos.push(dg);
       }
+      addMergedBatch(this.group, dashGeos, stripeMat);
 
-      // Organic windblown desert sand patches breaking up floor tile repetition
-      const sandPatchMat = new THREE.MeshBasicMaterial({ color: 0xd9b37c, transparent: true, opacity: 0.36, depthWrite: false });
+      // Soft feathered radial-alpha sand drifts (ZERO sharp polygonal circles!)
+      const sandDriftMat = new THREE.MeshBasicMaterial({
+        map: textures.getSoftDriftTexture('226, 188, 130'),
+        transparent: true,
+        depthWrite: false,
+      });
       for (const [px, pz, pr] of [
-        [-12, -9, 6.5],
-        [14, -7, 5.5],
-        [-9, 9, 6.0],
-        [11, 10, 7.0],
+        [-12, -9, 13],
+        [14, -7, 11],
+        [-9, 9, 12],
+        [11, 10, 14],
       ]) {
-        const patch = new THREE.Mesh(new THREE.CircleGeometry(pr, 16), sandPatchMat);
+        const patch = new THREE.Mesh(new THREE.PlaneGeometry(pr, pr), sandDriftMat);
         patch.rotation.x = -Math.PI / 2;
         patch.position.set(px, 0.022, pz);
         this.group.add(patch);
       }
 
-      // Visible Sandbag Bunkers flanking the northern helipad approach
+      // Merged Sandbag Bunkers flanking northern approach
       const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xbda275, roughness: 0.92 });
+      const bagGeos: THREE.BufferGeometry[] = [];
       for (const sx of [-9.5, 9.5]) {
-        const bunker = new THREE.Group();
-        bunker.position.set(sx, 0, -6.5);
         for (let row = 0; row < 2; row++) {
           for (let col = -1; col <= 1; col++) {
-            const bag = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.72), sandbagMat);
-            bag.position.set(col * 1.18, 0.22 + row * 0.4, (row % 2) * 0.12);
-            bunker.add(bag);
+            const bg = new THREE.BoxGeometry(1.15, 0.42, 0.72);
+            bg.translate(sx + col * 1.18, 0.22 + row * 0.4, -6.5 + (row % 2) * 0.12);
+            bagGeos.push(bg);
           }
         }
-        this.group.add(bunker);
       }
+      addMergedBatch(this.group, bagGeos, sandbagMat, true, true);
 
       this.addHelipad(0, 0, 0xf5a623);
-      this.buildParkedVehicle(-12.5, -10.5, 0.35, 0x9c8862);
-      this.buildParkedVehicle(hw - 6.5, hd - 9.0, Math.PI - 0.2, 0x867452);
+      this.buildArmoredHumvee(-12.5, -10.5, 0.35, 0x9c8862);
+      this.buildArmoredHumvee(hw - 6.5, hd - 9.0, Math.PI - 0.2, 0x867452);
     } else if (kind === 'dock') {
-      // OP-02 BLACKHARBOR: Visible Shimmering TSL Ocean Bay Along North Edge + Mooring Bollards + Towering Yellow Gantry Crane Legs!
-      const waterMat = createAnimatedSurfaceMaterial(0x0c2b48, 0x1e5c8a, 1.6);
+      // OP-02 BLACKHARBOR: Animated TSL Ocean Bay + Rapier Seawall Collider + 3D Navigation Buoys + Yellow Gantry Crane!
+      const waterMat = createAnimatedSurfaceMaterial(0x0b2a48, 0x1c5d8f, 1.5, 'water');
       const oceanBay = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 24, 18), waterMat);
       oceanBay.rotation.x = -Math.PI / 2;
       oceanBay.position.set(0, 0.03, -hd + 8.5);
       this.group.add(oceanBay);
 
-      // Dock quay concrete edge + bright yellow/black harbor warning line right inside gameplay camera!
-      const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4be28, transparent: true, opacity: 0.85, depthWrite: false });
-      const quayLine = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 2, 0.85), yellowMat);
+      // Seawall invisible Rapier collider along z = -hd + 17.5 so units never step into water!
+      physics.createStaticBox(0, 1.5, -hd + 17.2, hw + 2, 1.5, 0.5, COLLISION_GROUPS.WALL);
+
+      const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4be28, transparent: true, opacity: 0.88, depthWrite: false });
+      const quayLine = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 2, 0.9), yellowMat);
       quayLine.rotation.x = -Math.PI / 2;
       quayLine.position.set(0, 0.04, -hd + 17.5);
       this.group.add(quayLine);
 
-      // Mooring bollards & glowing harbor buoys along visible north dock edge
+      // Merged Mooring Bollards + 3D Striped Navigation Buoys with Top Beacons
       const bollardMat = new THREE.MeshStandardMaterial({ color: 0xe6a825, roughness: 0.45, metalness: 0.6 });
-      const buoyMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
+      const bollardGeos: THREE.BufferGeometry[] = [];
+      const buoyBodyGeos: THREE.BufferGeometry[] = [];
+      const buoyLampGeos: THREE.BufferGeometry[] = [];
       for (let bx = -24; bx <= 24; bx += 8) {
-        const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.95, 8), bollardMat);
-        bol.position.set(bx, 0.48, -hd + 17.4);
-        this.group.add(bol);
+        const bg = new THREE.CylinderGeometry(0.32, 0.42, 0.95, 8);
+        bg.translate(bx, 0.48, -hd + 17.4);
+        bollardGeos.push(bg);
 
         if (Math.abs(bx) % 16 === 8) {
-          const buoy = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), buoyMat);
-          buoy.position.set(bx, 0.25, -hd + 14.2);
-          this.group.add(buoy);
+          const cone = new THREE.ConeGeometry(0.6, 1.35, 8);
+          cone.translate(bx, 0.65, -hd + 14.0);
+          buoyBodyGeos.push(cone);
+          const lamp = new THREE.SphereGeometry(0.22, 8, 8);
+          lamp.translate(bx, 1.4, -hd + 14.0);
+          buoyLampGeos.push(lamp);
         }
       }
+      addMergedBatch(this.group, bollardGeos, bollardMat, true, false);
+      addMergedBatch(
+        this.group,
+        buoyBodyGeos,
+        new THREE.MeshStandardMaterial({ color: 0xc93224, roughness: 0.42, metalness: 0.3 })
+      );
+      addMergedBatch(this.group, buoyLampGeos, new THREE.MeshBasicMaterial({ color: 0xffd84a }));
 
-      // Towering Yellow Industrial Gantry Crane A-Frames RIGHT INSIDE gameplay camera!
+      // Merged Towering Yellow Industrial Gantry Crane A-Frame
       const craneYellow = new THREE.MeshStandardMaterial({ color: 0xd99b1e, roughness: 0.42, metalness: 0.55 });
+      const craneGeos: THREE.BufferGeometry[] = [];
       for (const cx of [-10.5, 10.5]) {
-        const legN = new THREE.Mesh(new THREE.BoxGeometry(1.1, 9.5, 1.1), craneYellow);
-        legN.position.set(cx, 4.75, -7.5);
-        legN.castShadow = true;
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 3.6), craneYellow);
-        brace.position.set(cx, 1.1, -7.5);
-        this.group.add(legN, brace);
+        const leg = new THREE.BoxGeometry(1.15, 9.6, 1.15);
+        leg.translate(cx, 4.8, -7.5);
+        craneGeos.push(leg);
+        const foot = new THREE.BoxGeometry(1.6, 0.75, 3.6);
+        foot.translate(cx, 0.4, -7.5);
+        craneGeos.push(foot);
       }
-      const gantryBeam = new THREE.Mesh(new THREE.BoxGeometry(24, 1.1, 1.4), craneYellow);
-      gantryBeam.position.set(0, 9.6, -7.5);
-      this.group.add(gantryBeam);
+      const beam = new THREE.BoxGeometry(24, 1.15, 1.45);
+      beam.translate(0, 9.6, -7.5);
+      craneGeos.push(beam);
+      addMergedBatch(this.group, craneGeos, craneYellow, true, false);
 
-      // Dock Cargo Bay Ring
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(4.2, 4.8, 32),
         new THREE.MeshBasicMaterial({ color: 0x38d9ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
@@ -600,8 +685,8 @@ export class ArenaBuilder {
       ring.position.y = 0.04;
       this.group.add(ring);
     } else if (kind === 'foundry') {
-      // OP-03 IRON FOUNDRY: Twin Glowing TSL Molten Slag Rivers RIGHT INSIDE COMBAT + Steel Grate Bridges!
-      const lavaMat = createAnimatedSurfaceMaterial(0xe03c00, 0xffbe2e, 2.4);
+      // OP-03 IRON FOUNDRY: Twin Glowing TSL Molten Magma Channels with Dark Basalt Crust Veins + Steel Grate Bridges!
+      const lavaMat = createAnimatedSurfaceMaterial(0xd93600, 0xffd038, 2.2, 'lava');
       const trenchN = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 4, 3.2), lavaMat);
       trenchN.rotation.x = -Math.PI / 2;
       trenchN.position.set(0, 0.025, -9.8);
@@ -609,14 +694,16 @@ export class ArenaBuilder {
       trenchS.position.z = 9.8;
       this.group.add(trenchN, trenchS);
 
-      // Steel grate catwalk bridges crossing both molten slag rivers
+      const bridgeGeos: THREE.BufferGeometry[] = [];
       for (const bx of [-13, 0, 13]) {
-        const bridgeN = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 4.2), steelMat);
-        bridgeN.position.set(bx, 0.06, -9.8);
-        const bridgeS = bridgeN.clone();
-        bridgeS.position.z = 9.8;
-        this.group.add(bridgeN, bridgeS);
+        const bn = new THREE.BoxGeometry(5.2, 0.16, 4.2);
+        bn.translate(bx, 0.06, -9.8);
+        bridgeGeos.push(bn);
+        const bs = new THREE.BoxGeometry(5.2, 0.16, 4.2);
+        bs.translate(bx, 0.06, 9.8);
+        bridgeGeos.push(bs);
       }
+      addMergedBatch(this.group, bridgeGeos, steelMat, false, true);
 
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, 0.1, 12), steelMat);
       plate.position.y = 0.03;
@@ -628,34 +715,61 @@ export class ArenaBuilder {
       hazardRing.position.y = 0.1;
       this.group.add(plate, hazardRing);
     } else if (kind === 'arctic') {
-      // OP-04 FROSTLINE: Iconic White Geodesic Radar Dome RIGHT INSIDE North Plaza + Sculpted Snowdrifts!
-      const domeMat = new THREE.MeshStandardMaterial({ color: 0xf0f8ff, roughness: 0.38, metalness: 0.18 });
+      // OP-04 FROSTLINE: True Geodesic Radar Dome (With Triangular Wireframe Struts + Rotating Antenna + Rapier Collider!) + Soft Feathered Snowdrifts!
+      const domeMat = new THREE.MeshStandardMaterial({ color: 0xeaf4fc, roughness: 0.42, metalness: 0.18 });
       const domeGroup = new THREE.Group();
       domeGroup.position.set(0, 0, -11.5);
-      const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 1.8, 12), steelMat);
-      domeBase.position.y = 0.9;
+
+      const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.85, 1.85, 16), steelMat);
+      domeBase.position.y = 0.92;
       domeBase.castShadow = true;
-      const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(3.1, 1), domeMat);
-      dome.position.y = 3.2;
-      dome.castShadow = true;
+
       const cyanBand = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.46, 3.46, 0.25, 16),
+        new THREE.CylinderGeometry(3.52, 3.52, 0.24, 16),
         new THREE.MeshBasicMaterial({ color: 0x38e2ff })
       );
-      cyanBand.position.y = 1.75;
-      domeGroup.add(domeBase, dome, cyanBand);
-      this.group.add(domeGroup);
+      cyanBand.position.y = 1.84;
 
-      // Sculpted organic white snowdrift mounds breaking up floor grid
-      const snowMat = new THREE.MeshStandardMaterial({ color: 0xe6f2fa, roughness: 0.9 });
+      const domeGeo = new THREE.IcosahedronGeometry(3.12, 1);
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.position.y = 3.25;
+      dome.castShadow = true;
+
+      // Geodesic steel triangular wireframe overlay (unmistakable arctic radome look!)
+      const wire = new THREE.LineSegments(
+        new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(3.16, 1)),
+        new THREE.LineBasicMaterial({ color: 0x2c4a62, transparent: true, opacity: 0.75 })
+      );
+      wire.position.y = 3.25;
+
+      // Rotating radar dish mast crowning the dome
+      const dishRig = new THREE.Group();
+      dishRig.position.set(0, 6.45, 0);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.2, 8), steelMat);
+      const dish = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.95, 0.22), steelMat);
+      dish.position.y = 0.65;
+      dishRig.add(mast, dish);
+      this.radarDishes.push(dishRig);
+
+      domeGroup.add(domeBase, cyanBand, dome, wire, dishRig);
+      this.group.add(domeGroup);
+      physics.createStaticBox(0, 2.2, -11.5, 3.6, 2.2, 3.6, COLLISION_GROUPS.COVER);
+
+      // Soft feathered snowdrift decals (ZERO harsh polygons!)
+      const snowDriftMat = new THREE.MeshBasicMaterial({
+        map: textures.getSoftDriftTexture('242, 249, 255'),
+        transparent: true,
+        depthWrite: false,
+      });
       for (const [sx, sz, sr] of [
-        [-11, -6, 3.6],
-        [11, -6, 3.4],
-        [-13, 8, 4.0],
-        [13, 7, 3.8],
+        [-11, -5.5, 10.5],
+        [11, -5.5, 10.0],
+        [-13, 8, 12.0],
+        [13, 7, 11.5],
       ]) {
-        const drift = new THREE.Mesh(new THREE.CylinderGeometry(sr * 0.45, sr, 0.38, 10), snowMat);
-        drift.position.set(sx, 0.15, sz);
+        const drift = new THREE.Mesh(new THREE.PlaneGeometry(sr, sr), snowDriftMat);
+        drift.rotation.x = -Math.PI / 2;
+        drift.position.set(sx, 0.024, sz);
         this.group.add(drift);
       }
 
@@ -670,7 +784,7 @@ export class ArenaBuilder {
 
       this.addHelipad(0, 0, 0x38e2ff);
     } else {
-      // OP-05 CITADEL ZERO & ENDLESS: Octagonal Command Plaza + IN-CAMERA Czech Hedgehog Tank Traps + Glowing Wreckage Braziers!
+      // OP-05 CITADEL ZERO & ENDLESS: Fortified Command Plaza + High-Contrast Metallic Czech Hedgehogs + Steel Fire Braziers + Detailed Armored Truck!
       const plaza = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.6, 0.08, 8), concreteMat);
       plaza.position.y = 0.02;
       plaza.receiveShadow = true;
@@ -694,33 +808,53 @@ export class ArenaBuilder {
       bandNS.receiveShadow = true;
       this.group.add(bandEW, bandNS);
 
-      // Iconic Steel Czech-Hedgehog Anti-Tank Traps RIGHT INSIDE initial courtyard camera!
+      // Merged High-Contrast Steel Czech-Hedgehog Anti-Tank Traps + Fire Braziers with Soft Glow Halos!
+      const trapGeos: THREE.BufferGeometry[] = [];
+      const tipGeos: THREE.BufferGeometry[] = [];
+      const firePoolMat = new THREE.MeshBasicMaterial({
+        map: textures.getFloodlightPoolTexture('rgba(255, 118, 28, 0.55)'),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
       const trapCoords: [number, number][] = [
         [-8.5, -7.2],
         [8.5, -7.2],
         [-8.5, 7.2],
         [8.5, 7.2],
       ];
-      const emberMat = new THREE.MeshBasicMaterial({ color: 0xff621a });
       for (const [tx, tz] of trapCoords) {
-        const trap = new THREE.Group();
-        trap.position.set(tx, 0.75, tz);
         for (const [rx, ry, rz] of [
-          [0.7, 0.2, 0.7],
-          [-0.7, 0.5, 0.7],
-          [0.7, -0.5, -0.7],
+          [0.72, 0.2, 0.72],
+          [-0.72, 0.5, 0.72],
+          [0.72, -0.5, -0.72],
         ]) {
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.1, 0.26), steelMat);
-          beam.rotation.set(rx, ry, rz);
-          trap.add(beam);
+          const b = new THREE.BoxGeometry(0.32, 2.4, 0.32);
+          b.rotateX(rx);
+          b.rotateY(ry);
+          b.rotateZ(rz);
+          b.translate(tx, 0.85, tz);
+          trapGeos.push(b);
         }
-        // Glowing hazard beacon / burning ember core beside inner trap
-        const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.5, 8), emberMat);
-        brazier.position.set(tx > 0 ? -1.4 : 1.4, -0.48, 0);
-        trap.add(brazier);
-        this.group.add(trap);
+        // Steel fire drum beside trap with bright yellow cap & warm ground glow pool
+        const bx = tx + (tx > 0 ? -1.6 : 1.6);
+        const drum = new THREE.CylinderGeometry(0.36, 0.4, 0.72, 8);
+        drum.translate(bx, 0.36, tz);
+        trapGeos.push(drum);
+
+        const ember = new THREE.SphereGeometry(0.28, 8, 6);
+        ember.translate(bx, 0.76, tz);
+        tipGeos.push(ember);
+
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), firePoolMat);
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.set(bx, 0.04, tz);
+        this.group.add(glow);
       }
-      this.buildParkedVehicle(-12.5, 0, Math.PI / 2, 0x4b535c);
+      addMergedBatch(this.group, trapGeos, new THREE.MeshStandardMaterial({ color: 0x7e8a96, roughness: 0.44, metalness: 0.72 }), true, false);
+      addMergedBatch(this.group, tipGeos, new THREE.MeshBasicMaterial({ color: 0xff8c22 }));
+
+      this.buildArmoredHumvee(-12.5, 0, Math.PI / 2, 0x56606a);
     }
   }
 
@@ -748,57 +882,80 @@ export class ArenaBuilder {
     this.group.add(padRing);
 
     const hMat = new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: 0.58, depthWrite: false });
-    const hL = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.0), hMat);
-    hL.rotation.x = -Math.PI / 2;
-    hL.position.set(x - 1.0, 0.105, z);
-    const hR = hL.clone();
-    hR.position.x = x + 1.0;
-    const hC = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.5), hMat);
-    hC.rotation.x = -Math.PI / 2;
-    hC.position.set(x, 0.105, z);
-    this.group.add(hL, hR, hC);
+    const hL = new THREE.PlaneGeometry(0.5, 3.0);
+    hL.rotateX(-Math.PI / 2);
+    hL.translate(x - 1.0, 0.105, z);
+    const hR = new THREE.PlaneGeometry(0.5, 3.0);
+    hR.rotateX(-Math.PI / 2);
+    hR.translate(x + 1.0, 0.105, z);
+    const hC = new THREE.PlaneGeometry(2.1, 0.5);
+    hC.rotateX(-Math.PI / 2);
+    hC.translate(x, 0.105, z);
+    addMergedBatch(this.group, [hL, hR, hC], hMat);
   }
 
-  private buildParkedVehicle(x: number, z: number, rotY: number, baseColor: number): void {
+  private buildArmoredHumvee(x: number, z: number, rotY: number, baseColor: number): void {
     const grp = new THREE.Group();
     grp.position.set(x, 0, z);
     grp.rotation.y = rotY;
 
-    const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.65, metalness: 0.35 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.9, metalness: 0.1 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1b3042, roughness: 0.15, metalness: 0.8 });
+    const hullMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.58, metalness: 0.36 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.5, metalness: 0.68 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x233e54, roughness: 0.15, metalness: 0.85 });
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
 
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 4.8), hullMat);
-    chassis.position.y = 0.95;
-    chassis.castShadow = true;
-    grp.add(chassis);
+    // Merged hull + sloped armored hood + cab + cargo bed + turret ring
+    const hullGeos: THREE.BufferGeometry[] = [];
+    const body = new THREE.BoxGeometry(2.4, 0.88, 4.9);
+    body.translate(0, 0.96, 0);
+    hullGeos.push(body);
+    const hood = new THREE.BoxGeometry(2.05, 0.4, 1.55);
+    hood.rotateX(0.14);
+    hood.translate(0, 1.48, -1.5);
+    hullGeos.push(hood);
+    const cab = new THREE.BoxGeometry(2.15, 0.82, 2.2);
+    cab.translate(0, 1.8, 0.25);
+    hullGeos.push(cab);
+    const turretRing = new THREE.CylinderGeometry(0.52, 0.58, 0.32, 10);
+    turretRing.translate(0, 2.34, 0.2);
+    hullGeos.push(turretRing);
+    addMergedBatch(grp, hullGeos, hullMat, true, false);
 
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 2.3), hullMat);
-    cab.position.set(0, 1.85, 0.25);
-    grp.add(cab);
+    // Merged tires + front bullbar + roof .50 cal M2 machine gun + spare tire
+    const darkGeos: THREE.BufferGeometry[] = [];
+    for (const [wx, wz] of [
+      [-1.24, -1.5],
+      [1.24, -1.5],
+      [-1.24, 1.48],
+      [1.24, 1.48],
+    ]) {
+      const w = new THREE.CylinderGeometry(0.54, 0.54, 0.44, 10);
+      w.rotateZ(Math.PI / 2);
+      w.translate(wx, 0.54, wz);
+      darkGeos.push(w);
+    }
+    const bullbar = new THREE.BoxGeometry(2.1, 0.42, 0.22);
+    bullbar.translate(0, 0.92, -2.52);
+    darkGeos.push(bullbar);
+    const gunBarrel = new THREE.CylinderGeometry(0.06, 0.08, 1.75, 6);
+    gunBarrel.rotateX(Math.PI / 2);
+    gunBarrel.translate(0, 2.55, -0.75);
+    darkGeos.push(gunBarrel);
+    const spare = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 10);
+    spare.rotateX(Math.PI / 2);
+    spare.translate(0, 1.15, 2.55);
+    darkGeos.push(spare);
+    addMergedBatch(grp, darkGeos, darkSteel, false, false);
 
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 0.14), glassMat);
-    windshield.position.set(0, 1.88, -0.92);
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.52, 0.14), glassMat);
+    windshield.position.set(0, 1.84, -0.88);
     grp.add(windshield);
 
-    for (const [wx, wz] of [
-      [-1.22, -1.45],
-      [1.22, -1.45],
-      [-1.22, 1.45],
-      [1.22, 1.45],
-    ]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.42, 10), tireMat);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(wx, 0.52, wz);
-      grp.add(wheel);
-    }
-
-    const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.1), lightMat);
-    hlL.position.set(-0.75, 1.05, -2.42);
-    const hlR = hlL.clone();
-    hlR.position.x = 0.75;
-    grp.add(hlL, hlR);
+    const hlL = new THREE.BoxGeometry(0.34, 0.2, 0.1);
+    hlL.translate(-0.76, 1.05, -2.48);
+    const hlR = new THREE.BoxGeometry(0.34, 0.2, 0.1);
+    hlR.translate(0.76, 1.05, -2.48);
+    addMergedBatch(grp, [hlL, hlR], lightMat);
 
     this.group.add(grp);
   }

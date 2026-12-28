@@ -76,8 +76,10 @@ const state = agent.getState();
 //   performance: { fps, backend: "webgpu"|"webgl2", physics: "rapier3d-simd"|"rapier3d" }
 // }
 
-// 2. Navigate menus fairly (same as clicking buttons)
-agent.startOperation("dustbreak", "veteran"); // starts an unlocked operation from menu
+// 2. Navigate menus & Armory fairly (same rules/credit costs as clicking buttons)
+agent.unlockWeapon("saw");               // unlocks weapon if player has enough credits
+agent.equipWeapon(1, "saw");             // equips unlocked weapon into slot 0 or 1
+agent.startOperation("dustbreak", "veteran"); // starts an operation from menu
 agent.setPaused(false);
 agent.returnToMenu();
 

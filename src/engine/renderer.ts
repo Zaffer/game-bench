@@ -204,23 +204,33 @@ export function createTerrainNodeMaterial(params: {
 }
 
 /**
- * TSL animated molten lava / shimmering water surface shader for bespoke arenas.
+ * TSL animated molten magma (with dark basalt crust veins) or shimmering ocean wave surface shader.
  */
 export function createAnimatedSurfaceMaterial(
   colorAHex: number,
   colorBHex: number,
-  speed = 1.4
+  speed = 1.4,
+  mode: 'water' | 'lava' = 'water'
 ): THREE.MeshBasicNodeMaterial {
   const mat = new THREE.MeshBasicNodeMaterial({
     transparent: false,
   });
   const wx = positionWorld.x;
   const wz = positionWorld.z;
-  const wave = sin(wx.mul(0.45).add(time.mul(speed)))
-    .mul(sin(wz.mul(0.38).sub(time.mul(speed * 0.8))))
-    .mul(0.5)
-    .add(0.5);
-  mat.colorNode = mix(color(colorAHex), color(colorBHex), wave);
+  const w1 = sin(wx.mul(0.55).add(time.mul(speed))).mul(0.5).add(0.5);
+  const w2 = sin(wz.mul(0.62).sub(time.mul(speed * 0.78)).add(wx.mul(0.22))).mul(0.5).add(0.5);
+  const combined = w1.mul(0.55).add(w2.mul(0.45));
+
+  if (mode === 'lava') {
+    // Cooled dark slag veins floating over incandescent magma!
+    const crustMask = smoothstep(float(0.32), float(0.68), combined);
+    const hotCore = mix(color(colorAHex), color(colorBHex), smoothstep(float(0.55), float(0.95), combined));
+    mat.colorNode = mix(color(0x28130a), hotCore, crustMask);
+  } else {
+    // Shimmering dark naval water with crisp wave crest highlights
+    const crest = smoothstep(float(0.76), float(0.96), combined).mul(0.32);
+    mat.colorNode = mix(color(colorAHex), color(colorBHex), combined).add(color(0x6ec8ff).mul(crest));
+  }
   return mat;
 }
 

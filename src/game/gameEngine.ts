@@ -161,7 +161,7 @@ export interface CompletionReport {
   score: number;
   kills: number;
   waveReached: number;
-  accuracy: number;
+  accuracy: number | null;
   timeElapsed: number;
   creditsEarned: number;
   rank: string;
@@ -343,7 +343,10 @@ export class GameEngine {
   private physicsAccumulator = 0;
   private fpsFrameCount = 0;
   private fpsWindowMs = 0;
+  private frameTimesMs: number[] = [];
   public currentFps = 60;
+  public p50FrameMs = 16.6;
+  public p95FrameMs = 16.6;
   private lowFpsDuration = 0;
   private menuOrbitTime = 0;
   private hitstopTimer = 0;
@@ -427,9 +430,14 @@ export class GameEngine {
     }
     this.renderer.scene.add(this.projMesh);
 
-    // Physical debris InstancedMesh (no shadow casting for zero shadow-pass thrash)
+    // Physical debris InstancedMesh (weathered scorched texture, zero shadow-pass thrash)
     const dGeo = new THREE.BoxGeometry(1, 1, 1);
-    const dMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.18 });
+    const dMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: this.textures.getDebrisTexture(),
+      roughness: 0.78,
+      metalness: 0.22,
+    });
     this.debrisMesh = new THREE.InstancedMesh(dGeo, dMat, this.maxDebris);
     this.debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.debrisMesh.castShadow = false;
@@ -754,12 +762,17 @@ export class GameEngine {
     this.lastFrameMs = nowMs;
     const rawDt = rawMs / 1000;
 
-    // Accurate rolling 0.45s FPS estimator clamped [1..240] (never bogus 3345 FPS on boot!)
+    // Accurate rolling 0.45s FPS + p50/p95 frame-time telemetry
     this.fpsFrameCount += 1;
     this.fpsWindowMs += rawMs;
+    this.frameTimesMs.push(rawMs);
+    if (this.frameTimesMs.length > 60) this.frameTimesMs.shift();
     if (this.fpsWindowMs >= 450) {
       const measured = Math.round((this.fpsFrameCount * 1000) / this.fpsWindowMs);
       this.currentFps = Math.max(1, Math.min(240, measured));
+      const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
+      this.p50FrameMs = Number((sorted[Math.floor(sorted.length * 0.5)] ?? 16.6).toFixed(1));
+      this.p95FrameMs = Number((sorted[Math.floor(sorted.length * 0.95)] ?? 16.6).toFixed(1));
       this.fpsFrameCount = 0;
       this.fpsWindowMs = 0;
 
@@ -973,12 +986,11 @@ export class GameEngine {
       substeps++;
     }
 
-    // Sync player visual rig from Rapier body
+    // Sync player visual rig from Rapier body (clamped to playable land!)
     if (this.playerBody) {
       const p = this.playerBody.translation();
-      // Clamp safety inside arena walls
       this.playerX = Math.max(-this.currentOp.halfWidth + 0.9, Math.min(this.currentOp.halfWidth - 0.9, p.x));
-      this.playerZ = Math.max(-this.currentOp.halfDepth + 0.9, Math.min(this.currentOp.halfDepth - 0.9, p.z));
+      this.playerZ = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 0.9, p.z));
       this.playerRig.root.position.set(this.playerX, 0, this.playerZ);
     }
 
@@ -1464,10 +1476,10 @@ export class GameEngine {
         continue;
       }
 
-      // Sync position from Rapier body
+      // Sync position from Rapier body (clamped to playable land!)
       const pos = e.body.translation();
       e.x = Math.max(-this.currentOp.halfWidth + 1, Math.min(this.currentOp.halfWidth - 1, pos.x));
-      e.z = Math.max(-this.currentOp.halfDepth + 1, Math.min(this.currentOp.halfDepth - 1, pos.z));
+      e.z = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 1, pos.z));
       e.rig.root.position.set(e.x, 0, e.z);
 
       // Spin rotors on drones & Valkyrie gunship
@@ -1834,6 +1846,7 @@ export class GameEngine {
           if (!b.alive) continue;
           if (Math.hypot(p.x - b.x, p.z - b.z) < b.radius + 0.35) {
             b.hp -= p.damage;
+            if (p.fromPlayer) this.shotsHit++;
             this.vfx.spawnImpactSparks(p.x, p.y, p.z, 0xffaa33, 5);
             if (b.hp <= 0) {
               this.detonateBarrel(b);
@@ -2333,7 +2346,8 @@ export class GameEngine {
 
   private finishMission(outcome: 'victory' | 'gameover'): void {
     if (this.phase === 'victory' || this.phase === 'gameover') return;
-    const accuracy = this.shotsFired > 0 ? Math.min(1, this.shotsHit / this.shotsFired) : 0;
+    const accuracy: number | null =
+      this.shotsFired > 0 ? Number(Math.min(1, this.shotsHit / this.shotsFired).toFixed(3)) : null;
     const victory = outcome === 'victory';
     if (victory) {
       this.score += 1500;
@@ -2348,12 +2362,12 @@ export class GameEngine {
       timeSec: this.timeElapsed,
       kills: this.kills,
       creditsEarned: this.creditsEarned,
-      accuracy,
+      accuracy: accuracy ?? 0,
     });
 
     const medals: string[] = [];
     if (victory) medals.push('OPERATION CLEARED');
-    if (accuracy >= 0.45 && this.shotsFired >= 20) medals.push('SHARPSHOOTER');
+    if ((accuracy ?? 0) >= 0.45 && this.shotsFired >= 20) medals.push('SHARPSHOOTER');
     if (this.kills >= 40) medals.push('VANGUARD ELITE');
     if (this.difficulty === 'specops' || this.difficulty === 'ironman') medals.push('HARDCORE OPS');
 
@@ -2365,7 +2379,7 @@ export class GameEngine {
       score: this.score,
       kills: this.kills,
       waveReached: this.waveIndex,
-      accuracy: Number(accuracy.toFixed(3)),
+      accuracy,
       timeElapsed: Number(this.timeElapsed.toFixed(1)),
       creditsEarned: this.creditsEarned,
       rank,
@@ -2562,10 +2576,43 @@ export class GameEngine {
       },
       performance: {
         fps: this.currentFps,
+        p50FrameMs: this.p50FrameMs,
+        p95FrameMs: this.p95FrameMs,
+        drawCalls: this.renderer.renderer?.info?.render?.drawCalls ?? 0,
+        triangles: this.renderer.renderer?.info?.render?.triangles ?? 0,
+        jsHeapMB: Number(
+          (((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) /
+            (1024 * 1024)).toFixed(1)
+        ),
         backend: this.backend,
         physics: this.physics.mode,
       },
+      audio: this.audio.getTelemetry(),
     };
+  }
+
+  public unlockWeaponFair(id: WeaponId): boolean {
+    const def = WEAPONS[id];
+    if (!def) return false;
+    const p = this.save.profile;
+    if (p.unlockedWeapons.includes(id)) return true;
+    if (p.credits < def.unlockCost) return false;
+    p.credits -= def.unlockCost;
+    p.unlockedWeapons.push(id);
+    this.save.saveProfile();
+    return true;
+  }
+
+  public equipWeaponFair(slot: 0 | 1, id: WeaponId): boolean {
+    const p = this.save.profile;
+    if (!p.unlockedWeapons.includes(id)) return false;
+    const other: 0 | 1 = slot === 0 ? 1 : 0;
+    if (p.equippedWeapons[other] === id) {
+      p.equippedWeapons[other] = p.equippedWeapons[slot];
+    }
+    p.equippedWeapons[slot] = id;
+    this.save.saveProfile();
+    return true;
   }
 
   public setAgentInput(override: AgentInputOverride | null): void {

@@ -1,28 +1,33 @@
-import RAPIER from '@dimforge/rapier3d-simd-compat';
+import type RAPIER_NS from '@dimforge/rapier3d-simd-compat';
 import { COLLISION_GROUPS, makeCollisionGroups, PHYSICS_DT } from '../config/constants';
 
+type RapierModule = typeof RAPIER_NS;
+
 export interface PhysicsDebrisHandle {
-  body: RAPIER.RigidBody;
-  collider: RAPIER.Collider;
+  body: RAPIER_NS.RigidBody;
+  collider: RAPIER_NS.Collider;
   halfExtents: [number, number, number];
 }
 
 export interface PhysicsGrenadeHandle {
-  body: RAPIER.RigidBody;
-  collider: RAPIER.Collider;
+  body: RAPIER_NS.RigidBody;
+  collider: RAPIER_NS.Collider;
 }
 
 export class PhysicsWorld {
-  public world!: RAPIER.World;
+  private RAPIER!: RapierModule;
+  public world!: RAPIER_NS.World;
   public initialized = false;
   public mode: 'rapier3d-simd' = 'rapier3d-simd';
 
-  private groundBody: RAPIER.RigidBody | null = null;
-  private trackedBodies = new Set<RAPIER.RigidBody>();
+  private groundBody: RAPIER_NS.RigidBody | null = null;
+  private trackedBodies = new Set<RAPIER_NS.RigidBody>();
 
   public async init(): Promise<void> {
     if (!this.initialized) {
-      await RAPIER.init();
+      const mod = await import('@dimforge/rapier3d-simd-compat');
+      this.RAPIER = mod.default;
+      await this.RAPIER.init();
       this.initialized = true;
     }
     this.resetWorld();
@@ -33,6 +38,7 @@ export class PhysicsWorld {
       this.world.free();
     }
     this.trackedBodies.clear();
+    const RAPIER = this.RAPIER;
     this.world = new RAPIER.World({ x: 0, y: -22, z: 0 });
     this.world.integrationParameters.dt = PHYSICS_DT;
 
@@ -67,7 +73,8 @@ export class PhysicsWorld {
     hy: number,
     hz: number,
     group: number = COLLISION_GROUPS.WALL
-  ): RAPIER.RigidBody {
+  ): RAPIER_NS.RigidBody {
+    const RAPIER = this.RAPIER;
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
     const col = RAPIER.ColliderDesc.cuboid(hx, hy, hz)
       .setFriction(0.35)
@@ -93,7 +100,8 @@ export class PhysicsWorld {
     halfHeight: number,
     isPlayer: boolean,
     mass = 1.0
-  ): RAPIER.RigidBody {
+  ): RAPIER_NS.RigidBody {
+    const RAPIER = this.RAPIER;
     const desc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, halfHeight + radius + 0.02, z)
       .lockRotations()
@@ -135,6 +143,7 @@ export class PhysicsWorld {
     vy: number,
     vz: number
   ): PhysicsDebrisHandle {
+    const RAPIER = this.RAPIER;
     const desc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
       .setLinvel(vx, vy, vz)
@@ -168,6 +177,7 @@ export class PhysicsWorld {
     vy: number,
     vz: number
   ): PhysicsGrenadeHandle {
+    const RAPIER = this.RAPIER;
     const desc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
       .setLinvel(vx, vy, vz)
@@ -189,7 +199,7 @@ export class PhysicsWorld {
     return { body, collider };
   }
 
-  public removeBody(body: RAPIER.RigidBody | null | undefined): void {
+  public removeBody(body: RAPIER_NS.RigidBody | null | undefined): void {
     if (!body || !this.world) return;
     if (this.trackedBodies.has(body)) {
       this.trackedBodies.delete(body);

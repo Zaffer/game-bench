@@ -13,9 +13,21 @@ export class TacticalAudio {
   private musicStep = 0;
   private combatIntensity = 0; // 0 = menu, 0.5 = wave, 1.0 = boss
   private unlocked = false;
+  public sfxPlayedCount = 0;
+  public musicNotesPlayed = 0;
 
   constructor(settings: GameSettings) {
     this.settings = settings;
+  }
+
+  public getTelemetry() {
+    return {
+      contextState: this.ctx ? this.ctx.state : 'uninitialized',
+      sfxPlayedCount: this.sfxPlayedCount,
+      musicNotesPlayed: this.musicNotesPlayed,
+      combatIntensity: Number(this.combatIntensity.toFixed(2)),
+      muted: this.settings.muted,
+    };
   }
 
   public unlock(): void {
@@ -80,6 +92,7 @@ export class TacticalAudio {
 
   private triggerMusicStep(step: number): void {
     if (!this.ctx || !this.musicGain) return;
+    this.musicNotesPlayed++;
     const now = this.ctx.currentTime;
     const intensity = this.combatIntensity;
 
@@ -161,6 +174,7 @@ export class TacticalAudio {
 
   public playWeaponFire(weapon: WeaponId): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+    this.sfxPlayedCount++;
     const now = this.ctx.currentTime;
     const pitchJitter = 0.94 + Math.random() * 0.12;
 
@@ -273,6 +287,7 @@ export class TacticalAudio {
 
   public playExplosion(scale = 1.0): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+    this.sfxPlayedCount++;
     const now = this.ctx.currentTime;
     const dur = Math.min(1.1, 0.42 + scale * 0.28);
 

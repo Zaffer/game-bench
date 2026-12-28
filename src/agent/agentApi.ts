@@ -1,5 +1,6 @@
 import type { DifficultyId } from '../config/constants';
 import { OPERATIONS, type OperationId } from '../config/operations';
+import type { WeaponId } from '../config/weapons';
 import type { AgentInputOverride } from '../engine/input';
 import type { CompletionReport, GameEngine, GamePhase } from '../game/gameEngine';
 
@@ -9,6 +10,8 @@ export interface FairAgentApi {
   setInput: (input: AgentInputOverride) => void;
   clearInput: () => void;
   startOperation: (opId?: OperationId, difficulty?: DifficultyId) => boolean;
+  unlockWeapon: (weaponId: WeaponId) => boolean;
+  equipWeapon: (slot: 0 | 1, weaponId: WeaponId) => boolean;
   setPaused: (paused: boolean) => void;
   returnToMenu: () => void;
   onComplete: (cb: (report: CompletionReport) => void) => () => void;
@@ -50,6 +53,8 @@ export class AgentBridge {
         this.engine.startOperation(opId, difficulty);
         return true;
       },
+      unlockWeapon: (weaponId: WeaponId) => this.engine.unlockWeaponFair(weaponId),
+      equipWeapon: (slot: 0 | 1, weaponId: WeaponId) => this.engine.equipWeaponFair(slot, weaponId),
       setPaused: (paused: boolean) => {
         this.engine.togglePause(paused);
       },

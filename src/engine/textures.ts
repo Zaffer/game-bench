@@ -307,6 +307,83 @@ export class TextureBank {
     return tex;
   }
 
+  public getContainerRoofTexture(colorHex: string): THREE.CanvasTexture {
+    const key = `container_roof_${colorHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(0, 0, 256, 128);
+    // Sunlit metallic corrugation ribs across container roof (never pitch-black slab!)
+    for (let x = 0; x < 256; x += 10) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x, 6, 4, 116);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(x + 4, 6, 3, 116);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 120);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getSoftDriftTexture(rgbCss: string): THREE.CanvasTexture {
+    const key = `drift_${rgbCss}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    g.addColorStop(0.0, `rgba(${rgbCss}, 0.62)`);
+    g.addColorStop(0.55, `rgba(${rgbCss}, 0.34)`);
+    g.addColorStop(1.0, `rgba(${rgbCss}, 0.0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getDebrisTexture(): THREE.CanvasTexture {
+    const key = 'debris_shard';
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#c8c4be';
+    ctx.fillRect(0, 0, 128, 128);
+    // Scorched grain & battle char edges so debris shards look gritty, never flat lego cubes
+    for (let y = 0; y < 128; y += 8) {
+      ctx.fillStyle = y % 16 === 0 ? 'rgba(30,24,20,0.32)' : 'rgba(255,255,255,0.16)';
+      ctx.fillRect(0, y, 128, 4);
+    }
+    ctx.strokeStyle = 'rgba(18,14,12,0.58)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 118, 118);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
   public getFloodlightPoolTexture(hexCss: string): THREE.CanvasTexture {
     const key = `flood_${hexCss}`;
     const existing = this.propCache.get(key);

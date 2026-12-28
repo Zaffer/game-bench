@@ -981,7 +981,7 @@ export class UiManager {
             <div class="debrief-stat"><span>SCORE</span><strong>${r?.score ?? 0}</strong></div>
             <div class="debrief-stat"><span>HOSTILES KIA</span><strong>${r?.kills ?? 0}</strong></div>
             <div class="debrief-stat"><span>WAVE REACHED</span><strong>${r?.waveReached ?? 1}</strong></div>
-            <div class="debrief-stat"><span>ACCURACY</span><strong>${Math.round((r?.accuracy ?? 0) * 100)}%</strong></div>
+            <div class="debrief-stat"><span>ACCURACY</span><strong>${r && r.accuracy !== null ? `${Math.round(r.accuracy * 100)}%` : '—'}</strong></div>
             <div class="debrief-stat"><span>TIME</span><strong>${formatTime(r?.timeElapsed ?? 0)}</strong></div>
             <div class="debrief-stat"><span>REQ EARNED</span><strong style="color:var(--accent-amber)">+${r?.creditsEarned ?? 0}</strong></div>
           </div>
@@ -1093,7 +1093,7 @@ export class UiManager {
     this.elSupportChargeText.textContent = `${s.supportCharge}%`;
     this.elSupportChargeFill.style.width = `${s.supportCharge}%`;
     const activeSupDef = SUPPORTS[s.selectedSupport];
-    this.elTouchSupportCycle.textContent = 'NEXT';
+    this.elTouchSupportCycle.textContent = 'SUP ▸';
     const shortTag = activeSupDef.id === 'airstrike' ? 'A-10' : activeSupDef.id === 'sentry' ? 'TURR' : activeSupDef.id === 'supply' ? 'MED' : 'EMP';
     this.elTouchSupportBtn.textContent =
       s.supportCharge >= activeSupDef.chargeCost ? `CALL ${shortTag}` : `${shortTag} ${s.supportCharge}%`;

@@ -70,7 +70,7 @@ function emptyRecord(): OperationRecord {
 export function createDefaultProfile(): PlayerProfile {
   return {
     version: 1,
-    credits: 350,
+    credits: 500,
     totalKills: 0,
     totalOperationsCleared: 0,
     unlockedWeapons: ['carbine', 'shotgun'],
