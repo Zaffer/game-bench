@@ -340,7 +340,7 @@ export class Game {
     this.scene.add(this.muzzle);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(PLAY * 2.35, PLAY * 2.35),
+      new THREE.PlaneGeometry(110, 110),
       new THREE.MeshStandardMaterial({ color: biome === "beach" ? 0xb89a62 : biome === "night" ? 0x3d4a58 : biome === "road" ? 0x5a564c : biome === "citadel" ? 0x5c5850 : 0x6a6758, roughness: 0.94 }),
     );
     ground.rotation.x = -Math.PI / 2;
