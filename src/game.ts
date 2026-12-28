@@ -973,7 +973,7 @@ export class Game {
         if (dist < def.range && e.cd <= 0 && this.hasLos(t.x, t.z, p.mesh.position.x, p.mesh.position.z, e.collider)) {
           e.telegraph += dt;
           this.aimSniperLaser(e, true);
-          if (e.telegraph > 0.7) {
+          if (e.telegraph > 0.95) {
             this.enemyShot(t.x, 1.1, t.z, def.range, def.damage * dmgMul, e.collider, 0.03);
             e.cd = def.cooldown;
             e.telegraph = 0;
