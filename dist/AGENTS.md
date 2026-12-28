@@ -78,6 +78,7 @@ const state = agent.getState();
 
 // 2. Navigate menus & Armory fairly (same rules/credit costs as clicking buttons)
 agent.unlockWeapon("saw");               // unlocks weapon if player has enough credits
+agent.upgradeWeapon("saw");              // upgrades unlocked weapon tier (MK-1 -> MK-4) if player has enough credits
 agent.equipWeapon(1, "saw");             // equips unlocked weapon into slot 0 or 1
 agent.startOperation("dustbreak", "veteran"); // starts an operation from menu
 agent.setPaused(false);

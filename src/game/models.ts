@@ -135,18 +135,23 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   muzzlePoint.position.set(0, 0.04, -0.95);
   weaponGroup.add(muzzlePoint);
 
-  const muzzleFlash = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 0.65, 6),
-    new THREE.MeshBasicMaterial({
-      color: 0xffdf80,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  muzzleFlash.rotation.x = -Math.PI / 2;
-  muzzleFlash.position.set(0, 0.04, -1.18);
+  // Multi-petal additive 3D starburst muzzle flash (crossed flare fins + hot core cone!)
+  const flashMat = new THREE.MeshBasicMaterial({
+    color: 0xffea96,
+    transparent: true,
+    opacity: 0.94,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const fCone = new THREE.ConeGeometry(0.28, 0.85, 6);
+  fCone.rotateX(-Math.PI / 2);
+  const fFinH = new THREE.PlaneGeometry(0.88, 0.34);
+  fFinH.rotateX(-Math.PI / 2);
+  const fFinV = new THREE.PlaneGeometry(0.34, 0.88);
+  fFinV.rotateY(Math.PI / 2);
+  const muzzleFlash = new THREE.Mesh(mergeParts([fCone, fFinH, fFinV]), flashMat);
+  muzzleFlash.position.set(0, 0.04, -1.24);
   muzzleFlash.visible = false;
   weaponGroup.add(muzzleFlash);
 
@@ -801,53 +806,83 @@ export function buildEnemyRig(
 
 export function buildSentryTurretMesh(): { root: THREE.Group; head: THREE.Group; muzzleFlash: THREE.Mesh } {
   const root = new THREE.Group();
-  const steel = makeMat(0x4a5a6c, 0.38, 0.72);
-  const cyan = makeMat(0x36e6ff, 0.15, 0.3, 0x22ccff, 1.6);
+  const steel = makeMat(0x4c5d70, 0.38, 0.72);
+  const darkGun = makeMat(0x222830, 0.35, 0.78);
+  const amber = makeMat(0xf5a623, 0.4, 0.35, 0x804800, 0.3);
+  const cyan = makeMat(0x36e6ff, 0.15, 0.3, 0x22ccff, 1.8);
 
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.78, 0.94, 20),
-    new THREE.MeshBasicMaterial({ color: 0x38e2ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.RingGeometry(0.86, 1.04, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38e2ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.05;
   root.add(ring);
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 0.75, 8), steel);
-  base.position.y = 0.38;
-  base.castShadow = true;
-  root.add(base);
+  // Armored 3-leg tripod stabilizer base + swivel pedestal (1 merged mesh!)
+  const pedGeos: THREE.BufferGeometry[] = [];
+  const hub = new THREE.CylinderGeometry(0.42, 0.52, 0.68, 10);
+  hub.translate(0, 0.48, 0);
+  pedGeos.push(hub);
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2;
+    const leg = new THREE.BoxGeometry(0.2, 0.16, 0.92);
+    leg.rotateX(0.32);
+    leg.rotateY(ang);
+    leg.translate(Math.sin(ang) * 0.58, 0.22, Math.cos(ang) * 0.58);
+    pedGeos.push(leg);
+    const pad = new THREE.CylinderGeometry(0.2, 0.22, 0.1, 8);
+    pad.translate(Math.sin(ang) * 0.9, 0.06, Math.cos(ang) * 0.9);
+    pedGeos.push(pad);
+  }
+  const baseMesh = new THREE.Mesh(mergeParts(pedGeos), steel);
+  baseMesh.castShadow = true;
+  root.add(baseMesh);
 
   const head = new THREE.Group();
-  head.position.y = 1.05;
+  head.position.y = 1.08;
   root.add(head);
 
-  const pod = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.78), steel);
+  const podG = new THREE.BoxGeometry(0.76, 0.48, 0.92);
+  const browG = new THREE.BoxGeometry(0.82, 0.14, 0.62);
+  browG.translate(0, 0.26, -0.1);
+  const pod = new THREE.Mesh(mergeParts([podG, browG]), steel);
   pod.castShadow = true;
   head.add(pod);
 
-  const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.16), cyan);
-  sensor.position.set(0, 0.26, -0.22);
+  const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.46), amber);
+  ammoBox.position.set(0.5, -0.02, 0.05);
+  head.add(ammoBox);
+
+  const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.15, 0.18), cyan);
+  sensor.position.set(0, 0.36, -0.34);
   head.add(sensor);
 
-  for (const bx of [-0.18, 0.18]) {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 6), steel);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(bx, 0, -0.72);
-    head.add(barrel);
+  const barGeos: THREE.BufferGeometry[] = [];
+  for (const bx of [-0.22, 0.22]) {
+    const barrel = new THREE.CylinderGeometry(0.065, 0.075, 1.12, 6);
+    barrel.rotateX(Math.PI / 2);
+    barrel.translate(bx, 0, -0.82);
+    barGeos.push(barrel);
+    const collar = new THREE.CylinderGeometry(0.1, 0.1, 0.16, 6);
+    collar.rotateX(Math.PI / 2);
+    collar.translate(bx, 0, -1.22);
+    barGeos.push(collar);
   }
+  head.add(new THREE.Mesh(mergeParts(barGeos), darkGun));
 
   const muzzleFlash = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 0.6, 6),
+    new THREE.ConeGeometry(0.28, 0.72, 6),
     new THREE.MeshBasicMaterial({
-      color: 0x70f0ff,
+      color: 0x70f4ff,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
   muzzleFlash.rotation.x = -Math.PI / 2;
-  muzzleFlash.position.set(0, 0, -1.35);
+  muzzleFlash.position.set(0, 0, -1.55);
   muzzleFlash.visible = false;
   head.add(muzzleFlash);
 
@@ -879,6 +914,24 @@ export function buildJetFlybyMesh(): THREE.Group {
   const flameR = flameL.clone();
   flameR.position.x = 0.75;
 
-  g.add(fuselage, wings, tail, finL, finR, engL, engR, flameL, flameR);
+  // Dramatic ground silhouette shadow streaking across the battlefield below the A-10!
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x05080c,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const shWing = new THREE.PlaneGeometry(7.6, 1.55);
+  shWing.rotateX(-Math.PI / 2);
+  shWing.translate(0, -12.35, -0.2);
+  const shBody = new THREE.PlaneGeometry(1.1, 5.4);
+  shBody.rotateX(-Math.PI / 2);
+  shBody.translate(0, -12.35, 0);
+  const shTail = new THREE.PlaneGeometry(2.8, 0.9);
+  shTail.rotateX(-Math.PI / 2);
+  shTail.translate(0, -12.35, 2.2);
+  const groundShadow = new THREE.Mesh(mergeParts([shWing, shBody, shTail]), shadowMat);
+
+  g.add(fuselage, wings, tail, finL, finR, engL, engR, flameL, flameR, groundShadow);
   return g;
 }

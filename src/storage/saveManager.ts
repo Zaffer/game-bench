@@ -24,7 +24,7 @@ export interface OperationRecord {
   bestScore: number;
   bestWave: number;
   bestTimeSec: number;
-  rank: 'NONE' | 'C' | 'B' | 'A' | 'S';
+  rank: 'NONE' | 'F' | 'C' | 'B' | 'A' | 'S';
 }
 
 export interface PlayerProfile {
@@ -232,7 +232,7 @@ export class SaveManager {
     }
 
     const isRecruit = params.difficulty === 'recruit';
-    let rank: OperationRecord['rank'] = 'C';
+    let rank: OperationRecord['rank'] = !params.victory && params.score < 1200 ? 'F' : 'C';
     if (params.victory || params.wave >= 10) {
       if (params.accuracy >= 0.52 && ((!isRecruit && params.score >= 9000) || params.score >= 14000)) {
         rank = 'S';
@@ -245,7 +245,7 @@ export class SaveManager {
       rank = 'B';
     }
 
-    const order: OperationRecord['rank'][] = ['NONE', 'C', 'B', 'A', 'S'];
+    const order: OperationRecord['rank'][] = ['NONE', 'F', 'C', 'B', 'A', 'S'];
     if (order.indexOf(rank) > order.indexOf(rec.rank)) {
       rec.rank = rank;
     }

@@ -998,7 +998,7 @@ export class UiManager {
               <h2 class="section-title" style="margin:4px 0;">${this.engine.currentOp.code}: ${this.engine.currentOp.title}</h2>
               <div class="brand-sub" style="margin:0;">${DIFFICULTIES[this.engine.difficulty].name} DIFFICULTY</div>
             </div>
-            <div class="debrief-rank">${r?.rank ?? 'C'}</div>
+            <div class="debrief-rank ${r?.rank === 'F' ? 'fail' : ''}">${r?.rank ?? 'F'}</div>
           </div>
 
           <div class="debrief-grid">
@@ -1146,9 +1146,9 @@ export class UiManager {
       const ready = s.supportCharge >= def.chargeCost && cd <= 0;
       btn.classList.toggle('selected', s.selectedSupport === id);
       btn.classList.toggle('ready', ready);
-      const label = cd > 0 ? `${Math.ceil(cd)}s` : def.shortName;
+      const label = cd > 0 ? `${def.shortName} <span class="slot-cd">${Math.ceil(cd)}s</span>` : def.shortName;
       const keyBadge = usePadGlyphs ? `D-PAD ${dpadSvgs[idx]}` : `[${idx + 1}]`;
-      btn.innerHTML = `<span class="slot-key">${keyBadge}</span>${label}`;
+      btn.innerHTML = `<span class="slot-key">${keyBadge}</span><span>${label}</span>`;
     });
 
     // Weapon & Active Reload (Desktop + Mobile Top Strip)

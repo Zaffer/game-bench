@@ -231,33 +231,36 @@ export function createAnimatedSurfaceMaterial(
   const wz = positionWorld.z;
 
   if (mode === 'lava') {
-    // Flowing horizontal molten magma streams along trench with jagged cooled basalt crust & glowing white-gold fissures!
-    const flowX = wx.mul(0.85).sub(time.mul(speed * 0.55));
-    const warpZ = wz.add(sin(flowX.mul(1.1)).mul(0.65)).add(sin(flowX.mul(2.4).sub(wz.mul(1.3))).mul(0.28));
-    const stream1 = float(1.0).sub(abs(sin(warpZ.mul(1.45).add(sin(flowX.mul(0.65)).mul(0.8)))));
-    const stream2 = float(1.0).sub(abs(sin(flowX.mul(0.55).sub(warpZ.mul(1.85)))));
-    const crack = stream1.mul(0.62).add(stream2.mul(0.45));
-    const magmaMask = smoothstep(float(0.46), float(0.76), crack);
-    const hotCore = smoothstep(float(0.74), float(0.98), crack);
-    const whiteHot = smoothstep(float(0.88), float(1.04), crack);
-    const crust = color(0x1b110d);
-    const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff4c2).mul(whiteHot.mul(0.55)));
+    // Multi-octave organic cellular volcanic crust plates floating in blazing crimson-orange-gold magma (no tiger stripes!)
+    const t = time.mul(speed * 0.28);
+    const qx = wx.mul(0.55).sub(t).add(sin(wz.mul(0.75).add(t.mul(1.3))).mul(0.85));
+    const qz = wz.mul(0.65).add(sin(wx.mul(0.62).sub(t.mul(0.9))).mul(0.72));
+    const c1 = sin(qx.mul(1.7).add(qz.mul(1.1))).mul(sin(qz.mul(1.5).sub(qx.mul(0.9))));
+    const c2 = sin(qx.mul(3.1).sub(qz.mul(2.4)).add(t.mul(1.7))).mul(0.5);
+    const c3 = sin(wx.mul(4.8).add(wz.mul(3.6)).sub(t.mul(2.2))).mul(0.25);
+    const fissure = float(1.0).sub(abs(c1.add(c2.mul(0.45)))).add(c3.mul(0.25));
+    const magmaMask = smoothstep(float(0.42), float(0.74), fissure);
+    const hotCore = smoothstep(float(0.72), float(0.96), fissure);
+    const whiteHot = smoothstep(float(0.88), float(1.06), fissure);
+    const crust = color(0x1e130f);
+    const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff6cc).mul(whiteHot.mul(0.65)));
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Sweeping horizontal parallel stormy naval swells rolling toward the pier (ZERO egg-carton polka dots!)
-    const sway1 = sin(wx.mul(0.24).add(time.mul(speed * 0.35))).mul(1.45);
-    const sway2 = sin(wx.mul(-0.42).add(time.mul(speed * 0.5))).mul(0.85);
-    const swell1 = sin(wz.mul(1.75).add(sway1).add(time.mul(speed * 1.25))).mul(0.5).add(0.5);
-    const swell2 = sin(wz.mul(3.6).add(sway2).add(wx.mul(0.18)).add(time.mul(speed * 1.75))).mul(0.5).add(0.5);
-    const ripple = sin(wz.mul(8.2).sub(wx.mul(0.35)).add(time.mul(speed * 2.6))).mul(0.5).add(0.5);
-    const wave = swell1.mul(0.56).add(swell2.mul(0.3)).add(ripple.mul(0.14));
-    // Thin crisp linear specular wave crest ribbons (not round dots!)
-    const crestLine = smoothstep(float(0.78), float(0.96), swell1.mul(0.72).add(swell2.mul(0.28)));
-    // Animated frothy breaking surf right along the quay seawall
-    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.1), uv().y));
-    const foamBreak = edgeSurf.mul(swell2.mul(0.55).add(0.45));
-    const deepWater = mix(color(colorAHex), color(colorBHex), wave.mul(0.52));
-    mat.colorNode = deepWater.add(color(0x8cd6ff).mul(crestLine.mul(0.38))).add(color(0xe4f5ff).mul(foamBreak.mul(0.58)));
+    // Organic 6-harmonic stormy North Atlantic chop + irregular foamy quay surf (NO polka dots & NO stretched stripes!)
+    const t = time.mul(speed);
+    const p1 = sin(wx.mul(0.41).add(wz.mul(1.35)).add(t.mul(1.15)));
+    const p2 = sin(wx.mul(-0.67).add(wz.mul(2.15)).add(t.mul(1.48)));
+    const p3 = sin(wx.mul(1.18).add(wz.mul(0.88)).sub(t.mul(1.72)));
+    const p4 = sin(wx.mul(-1.62).add(wz.mul(3.45)).add(t.mul(2.1)));
+    const p5 = sin(wx.mul(2.35).sub(wz.mul(4.2)).add(t.mul(2.65)));
+    const chop = p1.mul(0.28).add(p2.mul(0.24)).add(p3.mul(0.2)).add(p4.mul(0.16)).add(p5.mul(0.12)).mul(0.5).add(0.5);
+    // Subtle dark-teal vs midnight-navy macro depth variation
+    const depthPatch = sin(wx.mul(0.14).add(wz.mul(0.19)).add(t.mul(0.2))).mul(0.5).add(0.5);
+    const crest = smoothstep(float(0.76), float(0.94), chop);
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.11), uv().y.add(p3.mul(0.025))));
+    const foam = edgeSurf.mul(chop.mul(0.65).add(0.35));
+    const deepWater = mix(color(colorAHex), color(colorBHex), chop.mul(0.45).add(depthPatch.mul(0.22)));
+    mat.colorNode = deepWater.add(color(0x7ac8f4).mul(crest.mul(0.32))).add(color(0xe2f4ff).mul(foam.mul(0.6)));
   }
   return mat;
 }

@@ -623,6 +623,9 @@ export class GameEngine {
     this.playerRig.root.position.set(0, 0, 0);
     setPlayerWeaponVisual(this.playerRig, this.getActiveWeaponDef().id);
     this.tacticalCamera.snapTo(0, 0);
+    // Pre-warm GPU/WGSL pipeline for newly loaded theater shaders before live combat telemetry starts!
+    this.renderer.render(this.tacticalCamera.camera);
+    this.warmupFrames = 4;
   }
 
   public startOperation(opId: OperationId, difficultyOverride?: DifficultyId): void {
@@ -1205,23 +1208,22 @@ export class GameEngine {
     if (this.muzzleFlashTimer > 0) {
       this.playerRig.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     }
-    // Raycast-terminate BOTH the tactical laser sight AND 3D ground reticle strictly at min(colliderHit, aimDistance)!
-    const rawRetX = frame.aimWorldX ?? this.playerX + this.playerAimDirX * 10;
-    const rawRetZ = frame.aimWorldZ ?? this.playerZ + this.playerAimDirZ * 10;
-    const rawDist = Math.max(1.2, Math.min(24, Math.hypot(rawRetX - this.playerX, rawRetZ - this.playerZ)));
-    const maxLaser = this.computeLaserDistance(
-      this.playerX,
-      this.playerZ,
-      this.playerAimDirX,
-      this.playerAimDirZ,
-      rawDist
-    );
-    const clampedDist = Math.min(rawDist, maxLaser + 0.85);
+    // Raycast-terminate BOTH laser sight AND ground reticle directly from actual weapon muzzle world origin!
+    // Prevents laser piercing containers OR reticle clipping underneath steel walls!
+    this.playerRig.root.updateMatrixWorld(true);
+    this.playerRig.muzzlePoint.getWorldPosition(this.tmpVec3);
+    const lox = this.tmpVec3.x;
+    const loz = this.tmpVec3.z;
+    const rawRetX = frame.aimWorldX ?? lox + this.playerAimDirX * 10;
+    const rawRetZ = frame.aimWorldZ ?? loz + this.playerAimDirZ * 10;
+    const rawDist = Math.max(1.0, Math.min(24, Math.hypot(rawRetX - lox, rawRetZ - loz)));
+    const hitInfo = this.computeLaserHit(lox, loz, this.playerAimDirX, this.playerAimDirZ, rawDist);
     if (this.playerRig.laserLine) {
-      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.3, clampedDist - 0.85));
+      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.15, hitInfo.dist));
     }
-    const retX = this.playerX + this.playerAimDirX * clampedDist;
-    const retZ = this.playerZ + this.playerAimDirZ * clampedDist;
+    const retDist = hitInfo.blockedByCover ? Math.max(0.3, hitInfo.dist - 0.68) : hitInfo.dist;
+    const retX = lox + this.playerAimDirX * retDist;
+    const retZ = loz + this.playerAimDirZ * retDist;
     this.aimReticleMesh.visible = true;
     this.aimReticleMesh.position.set(retX, 0.14, retZ);
     this.aimReticleMesh.rotation.y += dt * 2.2;
@@ -1263,27 +1265,52 @@ export class GameEngine {
     );
   }
 
-  private computeLaserDistance(ox: number, oz: number, dx: number, dz: number, maxDist: number): number {
+  private computeLaserHit(
+    ox: number,
+    oz: number,
+    dx: number,
+    dz: number,
+    maxDist: number
+  ): { dist: number; blockedByCover: boolean } {
     let best = maxDist;
-    // Ray-AABB against solid cover
+    let blockedByCover = false;
+    // Ray-AABB against solid cover (0.14m margin so beam terminates cleanly ON the outer face, NEVER inside!)
     for (const c of this.arena.covers) {
       if (!c.alive) continue;
-      const t = rayIntersectAabb2D(ox, oz, dx, dz, c.x - c.hx, c.x + c.hx, c.z - c.hz, c.z + c.hz);
-      if (t !== null && t > 0.4 && t < best) best = t;
+      const t = rayIntersectAabb2D(
+        ox,
+        oz,
+        dx,
+        dz,
+        c.x - c.hx - 0.14,
+        c.x + c.hx + 0.14,
+        c.z - c.hz - 0.14,
+        c.z + c.hz + 0.14
+      );
+      if (t !== null && t >= 0 && t < best) {
+        best = t;
+        blockedByCover = true;
+      }
     }
     // Ray-circle against barrels
     for (const b of this.arena.barrels) {
       if (!b.alive) continue;
       const t = rayIntersectCircle2D(ox, oz, dx, dz, b.x, b.z, b.radius + 0.1);
-      if (t !== null && t > 0.4 && t < best) best = t;
+      if (t !== null && t >= 0 && t < best) {
+        best = t;
+        blockedByCover = false;
+      }
     }
     // Ray-circle against enemies
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const t = rayIntersectCircle2D(ox, oz, dx, dz, e.x, e.z, e.def.radius);
-      if (t !== null && t > 0.4 && t < best) best = t;
+      if (t !== null && t >= 0 && t < best) {
+        best = t;
+        blockedByCover = false;
+      }
     }
-    return Math.max(0.5, best - 0.85);
+    return { dist: Math.max(0.15, best), blockedByCover };
   }
 
   private beginReload(weapon: WeaponDef): void {
@@ -1808,21 +1835,22 @@ export class GameEngine {
         }
       }
 
-      // Boss Obstacle Crushing + Smooth Static Cover Avoidance (NEVER wedges into containers/Humvees!)
+      // Boss Obstacle Crushing + Smooth Static Cover Avoidance (bullbar shatters crates on contact — ZERO clipping!)
       if (e.def.isBoss) {
         for (const c of this.arena.covers) {
           if (!c.alive) continue;
           const ox = e.x - c.x;
           const oz = e.z - c.z;
-          const clearX = c.hx + e.def.radius + 0.9;
-          const clearZ = c.hz + e.def.radius + 0.9;
+          const pad = c.destructible ? 1.95 : 1.05;
+          const clearX = c.hx + e.def.radius + pad;
+          const clearZ = c.hz + e.def.radius + pad;
           if (Math.abs(ox) < clearX && Math.abs(oz) < clearZ) {
             if (c.destructible) {
               this.damageCover(c, 999);
             } else {
               const d = Math.max(0.2, Math.hypot(ox, oz));
-              moveX += (ox / d) * speed * 1.45;
-              moveZ += (oz / d) * speed * 1.45;
+              moveX += (ox / d) * speed * 1.55;
+              moveZ += (oz / d) * speed * 1.55;
             }
           }
         }
@@ -2967,6 +2995,21 @@ export class GameEngine {
     if (p.credits < def.unlockCost) return false;
     p.credits -= def.unlockCost;
     p.unlockedWeapons.push(id);
+    this.save.saveProfile();
+    return true;
+  }
+
+  public upgradeWeaponFair(id: WeaponId): boolean {
+    const def = WEAPONS[id];
+    if (!def) return false;
+    const p = this.save.profile;
+    if (!p.unlockedWeapons.includes(id)) return false;
+    const lvl = p.weaponLevels[id] ?? 0;
+    if (lvl >= 3) return false;
+    const cost = def.upgradeCosts[lvl];
+    if (p.credits < cost) return false;
+    p.credits -= cost;
+    p.weaponLevels[id] = lvl + 1;
     this.save.saveProfile();
     return true;
   }

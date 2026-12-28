@@ -468,6 +468,11 @@ body,
 .support-slot.ready {
   box-shadow: 0 0 12px rgba(56, 226, 255, 0.28);
 }
+.support-slot .slot-cd {
+  color: var(--accent-cyan);
+  font-weight: 900;
+  margin-left: 3px;
+}
 .support-slot .slot-key {
   display: inline-flex;
   align-items: center;
@@ -901,6 +906,10 @@ body,
   color: var(--accent-amber);
   text-shadow: 0 0 24px rgba(245, 166, 35, 0.5);
 }
+.debrief-rank.fail {
+  color: var(--accent-red);
+  text-shadow: 0 0 24px rgba(255, 71, 62, 0.55);
+}
 .debrief-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -1225,9 +1234,10 @@ body,
     pointer-events: none;
   }
   .radio-banner {
-    font-size: 0.68em;
-    padding: 3px 10px;
+    font-size: 0.58em;
+    padding: 2px 8px;
     white-space: nowrap;
+    opacity: 0.88;
   }
   .radar-canvas {
     width: 72px;

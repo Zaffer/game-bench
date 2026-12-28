@@ -132,9 +132,9 @@ export class ArenaBuilder {
     this.group.add(this.sunLight);
     this.group.add(this.sunLight.target);
 
-    // TSL Procedural World-Space Ground Material
+    // TSL Procedural World-Space Ground Material — wide outer terrain skirt (+76m) so camera NEVER sees empty void past walls!
     const groundTex = textures.getGroundTextures(theme.groundKind);
-    const groundGeo = new THREE.PlaneGeometry(hw * 2 + 12, hd * 2 + 12);
+    const groundGeo = new THREE.PlaneGeometry(hw * 2 + 76, hd * 2 + 76);
     groundGeo.rotateX(-Math.PI / 2);
 
     const tintMap: Record<typeof theme.groundKind, [number, number]> = {
@@ -255,6 +255,36 @@ export class ArenaBuilder {
     addMergedBatch(this.group, trimGeos, trimMat, false, false);
     addMergedBatch(this.group, towerBaseGeos, towerMat, true, false);
     addMergedBatch(this.group, beaconGeos, lightBulbMat, false, false);
+
+    // Outer-Base Perimeter Architecture (berms, industrial fuel silos, outer command buildings, rock outcrops)
+    // Eliminates flat void outside arena walls in 2 merged draw calls!
+    const outerConcreteGeos: THREE.BufferGeometry[] = [];
+    const outerSteelGeos: THREE.BufferGeometry[] = [];
+    for (let ox = -hw - 12; ox <= hw + 12; ox += 14) {
+      for (const oz of [-hd - 9.5, hd + 9.5]) {
+        if (theme.groundKind === 'dock' && oz < 0) continue;
+        const berm = new THREE.BoxGeometry(8.5, 2.2, 4.2);
+        berm.translate(ox, 1.1, oz);
+        outerConcreteGeos.push(berm);
+      }
+    }
+    for (const side of [-1, 1]) {
+      const sx = side * (hw + 9.5);
+      for (const sz of [-16, -4, 8, 18]) {
+        if (theme.groundKind === 'dock' && sz < -8) continue;
+        if (Math.abs(sz) % 16 === 0) {
+          const silo = new THREE.CylinderGeometry(2.8, 3.0, 5.4, 12);
+          silo.translate(sx, 2.7, sz);
+          outerSteelGeos.push(silo);
+        } else {
+          const bldg = new THREE.BoxGeometry(6.8, 4.2, 7.6);
+          bldg.translate(sx + side * 1.6, 2.1, sz);
+          outerConcreteGeos.push(bldg);
+        }
+      }
+    }
+    addMergedBatch(this.group, outerConcreteGeos, wallMat, false, true);
+    addMergedBatch(this.group, outerSteelGeos, towerMat, false, false);
 
     if (floodPoolGeos.length > 0) {
       const poolCss =
@@ -951,15 +981,38 @@ export class ArenaBuilder {
       }
       addMergedBatch(this.group, bridgeGeos, steelMat, false, true);
 
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, 0.1, 12), steelMat);
-      plate.position.y = 0.03;
+      // Multi-tiered industrial steel foundry smelter platform + 4 glowing slag vents & overhead gantry pipes!
+      const deckBase = new THREE.CylinderGeometry(5.8, 6.4, 0.24, 8);
+      deckBase.translate(0, 0.12, 0);
+      const deckInner = new THREE.CylinderGeometry(4.3, 4.6, 0.12, 8);
+      deckInner.translate(0, 0.26, 0);
+      const pipeGeos: THREE.BufferGeometry[] = [deckBase, deckInner];
+      const slagGlowGeos: THREE.BufferGeometry[] = [];
+      for (const [vx, vz] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]]) {
+        const ventBox = new THREE.BoxGeometry(1.1, 0.36, 1.1);
+        ventBox.translate(vx, 0.22, vz);
+        pipeGeos.push(ventBox);
+        const ember = new THREE.BoxGeometry(0.76, 0.14, 0.76);
+        ember.translate(vx, 0.42, vz);
+        slagGlowGeos.push(ember);
+      }
+      // Overhead smelter ladle pipes spanning the lava trenches along the flanks
+      for (const px of [-hw + 3.5, hw - 3.5]) {
+        const pipe = new THREE.CylinderGeometry(0.55, 0.55, hd * 1.6, 8);
+        pipe.rotateX(Math.PI / 2);
+        pipe.translate(px, 3.6, 0);
+        pipeGeos.push(pipe);
+      }
+      addMergedBatch(this.group, pipeGeos, steelMat, true, true);
+      addMergedBatch(this.group, slagGlowGeos, new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
+
       const hazardRing = new THREE.Mesh(
-        new THREE.RingGeometry(4.8, 5.4, 24),
+        new THREE.RingGeometry(4.7, 5.35, 24),
         new THREE.MeshBasicMaterial({ color: 0xff7722, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false })
       );
       hazardRing.rotation.x = -Math.PI / 2;
-      hazardRing.position.y = 0.1;
-      this.group.add(plate, hazardRing);
+      hazardRing.position.y = 0.28;
+      this.group.add(hazardRing);
     } else if (kind === 'arctic') {
       const domeMat = new THREE.MeshStandardMaterial({ color: 0xeaf4fc, roughness: 0.42, metalness: 0.18 });
       const domeGroup = new THREE.Group();

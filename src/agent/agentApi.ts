@@ -11,6 +11,7 @@ export interface FairAgentApi {
   clearInput: () => void;
   startOperation: (opId?: OperationId, difficulty?: DifficultyId) => boolean;
   unlockWeapon: (weaponId: WeaponId) => boolean;
+  upgradeWeapon: (weaponId: WeaponId) => boolean;
   equipWeapon: (slot: 0 | 1, weaponId: WeaponId) => boolean;
   setPaused: (paused: boolean) => void;
   returnToMenu: () => void;
@@ -54,6 +55,7 @@ export class AgentBridge {
         return true;
       },
       unlockWeapon: (weaponId: WeaponId) => this.engine.unlockWeaponFair(weaponId),
+      upgradeWeapon: (weaponId: WeaponId) => this.engine.upgradeWeaponFair(weaponId),
       equipWeapon: (slot: 0 | 1, weaponId: WeaponId) => this.engine.equipWeaponFair(slot, weaponId),
       setPaused: (paused: boolean) => {
         this.engine.togglePause(paused);
