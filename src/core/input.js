@@ -2,7 +2,7 @@
 import { clamp } from './util.js';
 import { KEYS } from './save.js';
 
-const DZ = 0.18;
+const DZ = 0.18, CAST = 78;
 const stick = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0, 0]; const k = (Math.min(1, m) - DZ) / (1 - DZ); return [(x / m) * k, (y / m) * k, k]; };
 const BTN = { roll: 0, reload: 2, use: 2, swap: 3, supportPrev: 4, grenade: 5, support: 6, fire: 7, back: 8, pause: 9, sprint: 10, melee: 11, up: 12, down: 13, left: 14, right: 15, cancel: 1 };
 
@@ -88,6 +88,8 @@ export class Input {
       const R = 60, m = this.t.move, q = this.t.aim;
       if (m) { const dx = (m.x - m.x0) / R, dy = (m.y - m.y0) / R, d = Math.max(1, Math.hypot(dx, dy)); a.mx = dx / d; a.my = dy / d; }
       a.aim = 'hold'; a.fire = false; if (q) { const dx = (q.x - q.x0) / R, dy = (q.y - q.y0) / R, d = Math.hypot(dx, dy); if (d > 0.2) { a.aim = 'stick'; a.ax = dx / Math.max(1, d); a.ay = dy / Math.max(1, d); a.fire = d > 0.55; } }
+      // Frag and Call are aimed by a drag from the button: its direction is the direction from the soldier, its length the reach.
+      const c = this.cast; if (c) { const dx = (c.x - c.x0) / CAST, dy = (c.y - c.y0) / CAST, d = Math.hypot(dx, dy); if (d > 0.15) { const k = Math.min(1, (d - 0.15) / 0.85) / d; a.aim = 'stick'; a.ax = dx * k; a.ay = dy * k; } a.fire = false; if (c.up) this.cast = null; }
       const b = this.touchBtn ?? {}; a.roll ||= b.roll; a.reload ||= b.reload; a.grenade ||= b.grenade; a.support ||= b.support; a.swap ||= b.swap; a.use ||= b.use; a.usePress ||= b.useP; b.roll = b.reload = b.swap = b.useP = false;
     }
     M.wheel = 0; P.clear();

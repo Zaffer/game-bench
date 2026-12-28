@@ -20,7 +20,7 @@ All paths are relative, so it works from any sub-path. "Exit to site" on the tit
 | Fire support (hold, release), choose | F, number keys or wheel | left trigger, d-pad |
 | Swap / use / pause | Q / E / Esc or P | Y / X / Start |
 
-Touch has twin virtual sticks and buttons.
+Touch: the left thumb moves and the right thumb aims, each from wherever it lands, and pushing the right thumb out fires. Frag and the fire support button are held, dragged to where the round should land, and let go. A tap on the support tray picks the support, and the prompt is its own Use button. A phone gets its own layout on its side and upright, and draws at the lines a desktop window has (Medium, 900 lines, to start with).
 
 ## Where things are
 - `src/gfx`: renderer and post, storage-buffer rigs, compute particles and debris, decal terrain, procedural models

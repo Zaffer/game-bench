@@ -44,13 +44,23 @@ class App {
   canvasCursor(play) { if (!play) document.body.classList.remove('cine', 'won'); document.body.classList.toggle('playing', play); }
   results(g, win) { if (this.game !== g) return; this.state = 'results'; this.canvasCursor(false); this.hud.show(false); this.audio.quiet(); this.audio.music.target = 0.2; const r = g.score(win); const s = this.save; s.req += r.req; if (g.mission.gauntlet) { if (win) s.bestRush = Math.min(s.bestRush ?? 1e9, Math.round(r.time * 10) / 10); } else if (g.mode === 'endless') { s.best = Math.max(s.best, r.score); s.bestWave = Math.max(s.bestWave, g.wave ?? 0); } else if (win) { const o = s.done[g.mission.id]; s.done[g.mission.id] = { stars: Math.max(o?.stars ?? 0, r.stars), score: Math.max(o?.score ?? 0, r.score), time: Math.min(o?.time ?? 1e9, r.time) }; } const fresh = tally(s, g, win, MISSIONS.length); store(s); this.menu.open('results', { r, win, mission: g.mission, g, fresh }); }
   saveSettings() { storeSettings(this.settings); this.audio.volumes(); }
-  quality() { this.gfx.applyQuality(); this.gfx.sun.shadow.map?.dispose(); this.gfx.sun.shadow.map = null; this.gfx.buildPost(); if (this.game) this.gfx.look(this.game.mission.look); this.gfx.resize(); }
+  quality() { this.gfx.auto = 1; this.ad = null; this.gfx.applyQuality(); this.gfx.sun.shadow.map?.dispose(); this.gfx.sun.shadow.map = null; this.gfx.buildPost(); if (this.game) this.gfx.look(this.game.mission.look); this.gfx.resize(); }
 
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (this.manual) return; this.step(dt); this.ft = this.ft * 0.95 + dt * 1000 * 0.05; this.adapt(dt);
   }
-  // Two seconds of slow frames in a fight costs one step of resolution, never detail that affects play.
-  adapt(dt) { if (!this.settings.adapt || this.state !== 'play' || document.hidden) { this.slowT = 0; return; } this.slowT = dt > 0.0205 ? (this.slowT ?? 0) + dt : Math.max(0, (this.slowT ?? 0) - dt * 0.6); if (this.slowT > 2 && (this.gfx.auto ?? 1) > 0.56) { this.gfx.auto = (this.gfx.auto ?? 1) - 0.12; this.slowT = -1; this.gfx.resize(); } }
+  // Hold the frame rate. Two seconds of slow frames in a fight take a step of resolution off, never detail that affects play.
+  // The steps go on until the frames get faster. If they never do, the picture was not what was slow (a screen that runs at 30,
+  // or the game's own work), so every step is given back and that pace is held from then on. Steady frames put a step back at a time.
+  adapt(dt) {
+    const G = this.gfx, A = (this.ad ??= { slow: 0, good: 0, back: 8, cap: 1 / 60, hold: 0 }); if (!this.settings.adapt || this.state !== 'play' || document.hidden) { A.slow = A.good = 0; A.run = null; return; } if (dt > 0.09) return;
+    const auto = G.auto ?? 1, slow = dt > A.cap * 1.23, T = A.run, set = (v) => { G.auto = v; G.resize(); A.slow = A.good = 0; }; A.slow = slow ? A.slow + dt : Math.max(0, A.slow - dt * 0.6); A.good = slow ? Math.max(0, A.good - dt * 2) : A.good + dt; A.hold -= dt;
+    if (!T) { if (this.ft / 1000 < A.cap * 0.85) A.cap = Math.max(1 / 60, this.ft / 1000); if (A.slow > 2 && A.hold <= 0 && auto > G.floor + 0.001) { A.run = { was: auto, ft: this.ft / 1000, t: 0, sum: 0, n: 0 }; set(Math.max(G.floor, auto * 0.85)); } else if (A.good > A.back && auto < 1) { A.run = { up: true, was: auto, t: 0, sum: 0, n: 0 }; set(Math.min(1, auto / 0.85)); } return; }
+    T.t += dt; if (T.t > 0.5) { T.sum += dt; T.n++; } const m = T.sum / (T.n || 1);
+    if (T.up) { if (A.slow > 0.8 || (T.t > 2.5 && m > A.cap * 1.1)) { A.run = null; A.back = Math.min(64, A.back * 2); set(T.was); } else if (T.t > 2.5) { A.run = null; A.back = 8; } return; }
+    if (T.t < 2) return;
+    if (m < T.ft * 0.9) A.run = null; else if (auto > G.floor + 0.001) { set(Math.max(G.floor, auto * 0.85)); T.t = T.sum = T.n = 0; } else { A.run = null; A.cap = Math.min(0.05, Math.max(A.cap, m)); A.hold = 30; set(T.was); }
+  }
   step(dt) {
     const g = this.game; if (this.ftar !== undefined) { const d = this.fspd * dt; PU.fade.value = this.ftar > PU.fade.value ? Math.min(this.ftar, PU.fade.value + d) : Math.max(this.ftar, PU.fade.value - d); }
     if (this.state === 'play' && g) g.update(dt); else if ((this.state === 'menu' || this.state === 'brief') && g) { this.input.poll(); g.update(dt); } else if (this.state === 'perks' && g) { this.input.poll(); this.gfx.follow(g.cam.x, g.cam.y, g.cam.z); } else if (this.state === 'results' && g) { this.input.poll(); g.update(dt * 0.35); } else this.input.poll();

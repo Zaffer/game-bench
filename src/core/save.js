@@ -7,7 +7,8 @@ export const keyName = (c) => c.replace(/^Key|^Digit/, '').replace('ArrowUp', 'U
 const read = (k, d) => { try { return { ...structuredClone(d), ...JSON.parse(localStorage.getItem(k) ?? '{}') }; } catch { return structuredClone(d); } };
 export const loadSave = () => read(KEY, DEF);
 export const store = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
-export const loadSettings = () => read(KEY + '.set', SET);
+// A phone starts on Medium, so its GPU's time goes to resolution before shadow size. Once: a choice made after that is kept.
+export const loadSettings = () => { const s = read(KEY + '.set', SET); if (!s.phoneQ && globalThis.matchMedia?.('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 560) { s.phoneQ = 1; s.quality = Math.min(s.quality, 1); } return s; };
 export const storeSettings = (s) => { try { localStorage.setItem(KEY + '.set', JSON.stringify(s)); } catch { /* private mode */ } };
 export const wipe = () => { localStorage.removeItem(KEY); };
 // Requisition prices for weapons; anything found in the field is yours for that operation only.
