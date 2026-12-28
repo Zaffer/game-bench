@@ -31,6 +31,7 @@ interface Enemy extends Actor {
   cd: number;
   telegraph: number;
   speed: number;
+  stuckT: number;
   laser?: THREE.Mesh;
   mark?: THREE.Mesh;
   beam?: THREE.Mesh;
@@ -655,7 +656,7 @@ export class Game {
     const hpMul = this.settings.difficulty === "veteran" ? 1.25 : this.settings.difficulty === "recruit" ? 0.8 : 1;
     this.enemies.push({
       id, kind, mesh, body, collider, hp: def.hp * hpMul, maxHp: def.hp * hpMul,
-      yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed, mark, beam,
+      yaw: 0, cd: 0.4 + Math.random(), telegraph: 0, speed: def.speed, stuckT: 0, mark, beam,
     });
     if (kind === "sniper" || kind === "heli" || kind === "drone") {
       const laser = new THREE.Mesh(
@@ -1148,16 +1149,44 @@ export class Game {
           this.audio.play(e.kind === "tank" ? "rocket" : "rifle", 0.28);
         }
       }
+      const wish = Math.hypot(mx, mz);
       const spd = e.speed * dt;
       const yWant = def.flying ? (e.kind === "heli" ? 3.2 : 1.8) : 0.7;
       if (def.flying) {
         e.body.setNextKinematicTranslation({ x: t.x + mx * spd, y: yWant + Math.sin(this.timeAlive * 2 + e.id) * 0.15, z: t.z + mz * spd });
       } else {
+        if (wish > 0.12) {
+          const steered = this.steerEnemy(e, mx, mz, spd, dt);
+          mx = steered.x;
+          mz = steered.z;
+        }
         this.enemyCtrl.computeColliderMovement(e.collider, { x: mx * spd, y: -8 * dt, z: mz * spd });
         const mv = this.enemyCtrl.computedMovement();
         e.body.setNextKinematicTranslation({ x: t.x + mv.x, y: Math.max(0.7, t.y + mv.y), z: t.z + mv.z });
       }
     }
+  }
+
+  steerEnemy(e: Enemy, mx: number, mz: number, spd: number, dt: number) {
+    const len = Math.hypot(mx, mz) || 1;
+    const bx = mx / len, bz = mz / len;
+    const moved = (x: number, z: number) => {
+      this.enemyCtrl.computeColliderMovement(e.collider, { x: x * spd, y: -8 * dt, z: z * spd });
+      const mv = this.enemyCtrl.computedMovement();
+      return Math.hypot(mv.x, mv.z);
+    };
+    if (moved(bx, bz) > spd * 0.32) {
+      e.stuckT = Math.max(0, e.stuckT - dt);
+      return { x: bx, z: bz };
+    }
+    e.stuckT += dt;
+    const side = e.stuckT > 0.9 ? -1 : 1;
+    for (const ang of [0.7 * side, -0.7 * side, 1.35 * side, -1.35 * side, 2.1 * side, -2.1 * side, Math.PI]) {
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const rx = bx * c - bz * s, rz = bx * s + bz * c;
+      if (moved(rx, rz) > spd * 0.28) return { x: rx, z: rz };
+    }
+    return { x: bx, z: bz };
   }
 
   hasLos(x1: number, z1: number, x2: number, z2: number, exclude?: RAPIER.Collider, y = 1.02) {
