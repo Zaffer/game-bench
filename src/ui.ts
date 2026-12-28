@@ -12,6 +12,8 @@ export class UI {
   briefId = 1;
   focus = 0;
   lastNav = 0;
+  padConfirmWas = false;
+  padBackWas = false;
   resultVictory = false;
 
   constructor(private game: Game) {
@@ -285,32 +287,70 @@ export class UI {
   }
 
   tick(dt: number) {
-    if (this.screen === "title" && this.game.input.anyStart) this.startFromTitle();
+    const input = this.game.input;
+    // Outside a mission the game doesn't sample the input, so the pad is read here for the menus.
+    if (!this.game.inMission) input.pollMenu();
+    // Each press counts once: a button or a key that is held doesn't press the next screen too.
+    const padConfirm = input.menuConfirm && !this.padConfirmWas;
+    const padBack = input.menuBack && !this.padBackWas;
+    this.padConfirmWas = input.menuConfirm;
+    this.padBackWas = input.menuBack;
+    const keyConfirm = input.uiKeys.confirm;
+    const keyBack = input.uiKeys.back;
+    input.uiKeys.confirm = input.uiKeys.back = false;
+
+    if (this.screen === "title" && input.anyStart) {
+      this.startFromTitle();
+      return;
+    }
     if (this.game.paused && this.screen !== "pause" && this.screen !== "settings") this.show("pause");
     if (!this.game.paused && this.screen === "pause") this.hideAll();
 
     const menuOpen = !["boot"].includes(this.screen) && document.getElementById(`screen-${this.screen}`) && !document.getElementById(`screen-${this.screen}`)!.classList.contains("hidden");
     if (!menuOpen) return;
     this.lastNav -= dt;
-    const dir = this.game.input.menuDir;
-    if (this.lastNav <= 0 && (dir.y || this.game.input.keys.has("ArrowDown") || this.game.input.keys.has("ArrowUp") || this.game.input.keys.has("KeyS") || this.game.input.keys.has("KeyW"))) {
+    const dir = input.menuDir;
+    const active = document.activeElement as HTMLElement | null;
+    if (this.lastNav <= 0 && (dir.y || input.keys.has("ArrowDown") || input.keys.has("ArrowUp") || input.keys.has("KeyS") || input.keys.has("KeyW"))) {
       const items = this.focusables();
       if (items.length) {
-        const down = dir.y > 0 || this.game.input.keys.has("ArrowDown") || this.game.input.keys.has("KeyS");
+        const at = active ? items.indexOf(active) : -1;
+        if (at >= 0) this.focus = at;
+        const down = dir.y > 0 || input.keys.has("ArrowDown") || input.keys.has("KeyS");
         this.focus = (this.focus + (down ? 1 : -1) + items.length) % items.length;
         this.highlight();
         this.lastNav = 0.22;
         this.game.audio.play("click", 0.3);
       }
+    } else if (this.lastNav <= 0 && dir.x) {
+      // The pad's left and right change a list or a slider, as the arrow keys do by themselves.
+      if (active instanceof HTMLSelectElement) {
+        const n = Math.max(0, Math.min(active.options.length - 1, active.selectedIndex + dir.x));
+        if (n !== active.selectedIndex) {
+          active.selectedIndex = n;
+          active.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        this.lastNav = 0.25;
+      } else if (active instanceof HTMLInputElement && active.type === "range") {
+        if (dir.x > 0) active.stepUp();
+        else active.stepDown();
+        active.dispatchEvent(new Event("input", { bubbles: true }));
+        this.lastNav = 0.12;
+      }
     }
-    const confirm = this.game.input.menuConfirm || this.game.input.keys.has("Enter") || this.game.input.keys.has("NumpadEnter");
-    if (confirm && this.lastNav <= 0) {
+    // Enter on a button in focus is the browser's own click already, so the key presses here only
+    // when no button has the focus. The pad's A always presses here.
+    const confirm = padConfirm || (keyConfirm && !(active instanceof HTMLButtonElement));
+    if (confirm) {
       const items = this.focusables();
-      items[this.focus]?.click();
+      (active && items.includes(active) ? active : items[this.focus])?.click();
       this.lastNav = 0.25;
+      return;
     }
-    const back = this.game.input.menuBack || ((!this.game.inMission || this.game.paused) && this.game.input.keys.has("Escape"));
-    if (back && this.lastNav <= 0) {
+    // In a mission Esc is the pause key and the game turns the pause on and off with it. Here it
+    // only steps back out of the settings that were opened from the pause menu.
+    const escBack = keyBack && (!this.game.inMission || (this.game.paused && this.screen === "settings"));
+    if ((padBack || escBack) && this.screen !== "upgrade") {
       if (this.screen === "pause") this.resume();
       else if (this.screen === "settings" && this.fromPause) { this.fromPause = false; this.show("pause"); }
       else if (this.screen === "brief") this.show("campaign");

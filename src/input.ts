@@ -53,6 +53,10 @@ export class Input {
   menuConfirm = false;
   menuBack = false;
   anyStart = false;
+  // Enter and Escape as the menus take them: set once for each press, and cleared by the menus each frame.
+  uiKeys = { confirm: false, back: false };
+  // The way the last weapon swap went: the wheel up is -1, all else is 1.
+  swapDir = 1;
   latch = { dash: false, grenade: false, reload: false, swap: false, pause: false };
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -64,6 +68,10 @@ export class Input {
       if (e.code === "KeyR") this.latch.reload = true;
       if (e.code === "KeyQ") this.latch.swap = true;
       if (e.code === "Escape" || e.code === "KeyP") this.latch.pause = true;
+      if (!e.repeat) {
+        if (e.code === "Enter" || e.code === "NumpadEnter") this.uiKeys.confirm = true;
+        if (e.code === "Escape") this.uiKeys.back = true;
+      }
       this.anyStart = true;
       this.markPointer();
     });
@@ -177,6 +185,25 @@ export class Input {
     return gp;
   }
 
+  // The pad as the menus read it. sample() does the same in a mission; outside one nothing calls
+  // sample(), so the menus call this each frame.
+  pollMenu() {
+    this.menuDir = { x: 0, y: 0 };
+    this.menuConfirm = false;
+    this.menuBack = false;
+    const gp = this.pollGamepad();
+    if (!gp) return;
+    const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
+    const lx = dz(gp.axes[0] ?? 0);
+    const ly = dz(gp.axes[1] ?? 0);
+    const b = gp.buttons;
+    this.menuDir.x = (b[15]?.pressed ? 1 : 0) - (b[14]?.pressed ? 1 : 0) || (Math.abs(lx) > 0.6 ? Math.sign(lx) : 0);
+    this.menuDir.y = (b[13]?.pressed ? 1 : 0) - (b[12]?.pressed ? 1 : 0) || (Math.abs(ly) > 0.6 ? Math.sign(ly) : 0);
+    this.menuConfirm = !!(b[0]?.pressed);
+    this.menuBack = !!(b[1]?.pressed);
+    if (lx || ly || b.some((x) => x?.pressed)) this.anyStart = true;
+  }
+
   sample(aimWorld: { x: number; z: number } | null) {
     this.prev = { ...this.actions };
     const a = empty();
@@ -191,6 +218,7 @@ export class Input {
     a.swap = this.latch.swap || k.has("KeyQ") || this.wheel !== 0;
     a.pause = this.latch.pause || k.has("Escape") || k.has("KeyP");
     this.latch.dash = this.latch.grenade = this.latch.reload = this.latch.swap = this.latch.pause = false;
+    this.swapDir = this.wheel < 0 ? -1 : 1;
     this.wheel = 0;
 
     if (Math.hypot(this.touchMove.x, this.touchMove.y) > 0.12) {
