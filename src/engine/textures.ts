@@ -34,7 +34,7 @@ export class TextureBank {
     const existing = this.groundCache.get(kind);
     if (existing) return existing;
 
-    const size = 512;
+    const size = 1024;
     const albedoCanvas = document.createElement('canvas');
     albedoCanvas.width = size;
     albedoCanvas.height = size;
@@ -153,11 +153,11 @@ export class TextureBank {
       }
     }
 
-    // Fine grit, crisp desert pebbles, puddles, tire tracks, or steel treads
-    for (let i = 0; i < 3600; i++) {
+    // Fine grit, crisp desert pebbles, puddles, tire tracks, or steel treads (1024px high-frequency crispness!)
+    for (let i = 0; i < 9200; i++) {
       const x = rand() * size;
       const y = rand() * size;
-      const r = kind === 'desert' ? 1.2 + rand() * 3.2 : 1 + rand() * 3.8;
+      const r = kind === 'desert' ? 1.5 + rand() * 3.6 : 1.4 + rand() * 4.2;
       const dark = rand() > 0.48;
       if (kind === 'desert') {
         ctx.fillStyle = dark ? 'rgba(78,52,26,0.24)' : 'rgba(240,214,165,0.22)';
@@ -236,9 +236,9 @@ export class TextureBank {
     }
 
     const set: GroundTextureSet = {
-      map: configureRepeat(new THREE.CanvasTexture(albedoCanvas), 14, 12, true),
-      roughnessMap: configureRepeat(new THREE.CanvasTexture(roughCanvas), 14, 12, false),
-      bumpMap: configureRepeat(new THREE.CanvasTexture(bumpCanvas), 14, 12, false),
+      map: configureRepeat(new THREE.CanvasTexture(albedoCanvas), 18, 15, true),
+      roughnessMap: configureRepeat(new THREE.CanvasTexture(roughCanvas), 18, 15, false),
+      bumpMap: configureRepeat(new THREE.CanvasTexture(bumpCanvas), 18, 15, false),
     };
     this.groundCache.set(kind, set);
     return set;
@@ -518,58 +518,65 @@ export class TextureBank {
     const existing = this.propCache.get(key);
     if (existing) return existing;
 
+    const w = 1024;
+    const h = 512;
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
+    c.width = w;
+    c.height = h;
     const ctx = c.getContext('2d')!;
     const rand = seededRandom(kind === 'arctic' ? 409 : 701);
 
-    ctx.fillStyle = kind === 'arctic' ? '#58758c' : '#33312d';
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = kind === 'arctic' ? '#526f86' : '#32302c';
+    ctx.fillRect(0, 0, w, h);
 
-    // Concrete slab expansion joints
-    ctx.strokeStyle = kind === 'arctic' ? 'rgba(28, 44, 58, 0.36)' : 'rgba(14, 13, 11, 0.42)';
-    ctx.lineWidth = 2;
-    for (let x = 0; x <= 512; x += 64) {
+    // Concrete slab expansion joints (sharp high-res 1024x512 tarmac)
+    ctx.strokeStyle = kind === 'arctic' ? 'rgba(24, 38, 52, 0.42)' : 'rgba(12, 11, 10, 0.48)';
+    ctx.lineWidth = 3;
+    for (let x = 0; x <= w; x += 128) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, 256);
+      ctx.lineTo(x, h);
       ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.moveTo(0, 128);
-    ctx.lineTo(512, 128);
-    ctx.stroke();
+    for (const y of [128, 256, 384]) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
 
-    // Fine aggregate tarmac grain & weathered tire skid streaks
-    for (let i = 0; i < 2200; i++) {
-      const x = rand() * 512;
-      const y = rand() * 256;
+    // High-frequency aggregate tarmac micro-grain (ZERO blurry blocky texels!)
+    for (let i = 0; i < 8500; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
       const dark = rand() > 0.48;
       ctx.fillStyle =
         kind === 'arctic'
           ? dark
-            ? 'rgba(34, 54, 70, 0.22)'
-            : 'rgba(218, 238, 252, 0.24)'
+            ? 'rgba(28, 46, 62, 0.24)'
+            : 'rgba(220, 240, 255, 0.24)'
           : dark
-            ? 'rgba(18, 17, 15, 0.26)'
-            : 'rgba(138, 124, 102, 0.18)';
-      ctx.fillRect(x, y, 2 + rand() * 3, 1.5 + rand() * 2.5);
+            ? 'rgba(14, 13, 12, 0.28)'
+            : 'rgba(146, 132, 110, 0.2)';
+      ctx.fillRect(x, y, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
     }
 
-    // Aircraft/vehicle rubber tire tracks down the lanes
-    ctx.fillStyle = kind === 'arctic' ? 'rgba(30, 46, 60, 0.18)' : 'rgba(12, 12, 10, 0.26)';
-    for (const ty of [68, 92, 164, 188]) {
-      ctx.fillRect(0, ty, 512, 8);
+    // Aircraft/vehicle rubber tire skid tracks & weathered shoulder stripes
+    ctx.fillStyle = kind === 'arctic' ? 'rgba(26, 40, 54, 0.22)' : 'rgba(10, 10, 8, 0.28)';
+    for (const ty of [136, 184, 328, 376]) {
+      ctx.fillRect(0, ty, w, 14);
     }
+    ctx.fillStyle = kind === 'arctic' ? 'rgba(225, 240, 255, 0.46)' : 'rgba(235, 198, 96, 0.44)';
+    ctx.fillRect(0, 24, w, 10);
+    ctx.fillRect(0, h - 34, w, 10);
 
-    // Wind-blown sand or snow frost creeping across outer edges
-    for (let i = 0; i < 28; i++) {
-      const px = rand() * 512;
-      const py = rand() > 0.5 ? rand() * 44 : 212 + rand() * 44;
-      const rad = 18 + rand() * 34;
+    // Wind-blown sand or snow frost creeping across outer runway shoulders
+    for (let i = 0; i < 48; i++) {
+      const px = rand() * w;
+      const py = rand() > 0.5 ? rand() * 76 : h - 76 + rand() * 76;
+      const rad = 24 + rand() * 52;
       const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
-      g.addColorStop(0, kind === 'arctic' ? 'rgba(232, 246, 255, 0.44)' : 'rgba(184, 146, 94, 0.34)');
+      g.addColorStop(0, kind === 'arctic' ? 'rgba(234, 248, 255, 0.44)' : 'rgba(192, 152, 98, 0.36)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -577,7 +584,64 @@ export class TextureBank {
       ctx.fill();
     }
 
-    const tex = configureRepeat(new THREE.CanvasTexture(c), 4, 1, true);
+    const tex = configureRepeat(new THREE.CanvasTexture(c), 6, 1, true);
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getOuterBuildingTexture(baseHex: string, accentHex: string): THREE.CanvasTexture {
+    const key = `outer_bldg_${baseHex}_${accentHex}`;
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    const rand = seededRandom(baseHex.charCodeAt(1) * 233 + 17);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Precast fortified bunker concrete panels & vertical structural pilasters
+    for (let x = 0; x < 512; x += 64) {
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(x, 0, 6, 256);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x + 6, 0, 4, 256);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, 124, 512, 6);
+
+    // Recessed armored bunker slits & industrial roller-shutter hangar bay doors
+    ctx.fillStyle = '#151c24';
+    for (let x = 22; x < 490; x += 128) {
+      ctx.fillRect(x, 38, 76, 26);
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.28;
+      ctx.fillRect(x + 4, 42, 68, 18);
+      ctx.globalAlpha = 1.0;
+      ctx.fillStyle = '#151c24';
+      // Lower hangar shutter
+      ctx.fillRect(x - 6, 148, 88, 108);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let sy = 158; sy < 252; sy += 12) {
+        ctx.fillRect(x - 2, sy, 80, 3);
+      }
+      ctx.fillStyle = '#151c24';
+    }
+
+    // Weathering grit + base soot gradient
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(18,16,14,0.16)' : 'rgba(255,255,255,0.1)';
+      ctx.fillRect(rand() * 512, rand() * 256, 2 + rand() * 3, 2 + rand() * 2);
+    }
+    const soot = ctx.createLinearGradient(0, 200, 0, 256);
+    soot.addColorStop(0, 'rgba(12,10,8,0)');
+    soot.addColorStop(1, 'rgba(12,10,8,0.45)');
+    ctx.fillStyle = soot;
+    ctx.fillRect(0, 200, 512, 56);
+
+    const tex = configureRepeat(new THREE.CanvasTexture(c), 1, 1, true);
     this.propCache.set(key, tex);
     return tex;
   }

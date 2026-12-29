@@ -102,13 +102,25 @@ function createSoftCloudTexture(): THREE.CanvasTexture {
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
-  g.addColorStop(0.0, 'rgba(255,255,255,0.95)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.72)');
-  g.addColorStop(0.7, 'rgba(255,255,255,0.22)');
-  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
+  // Multi-lobe turbulent fire/smoke puff (organic ragged silhouette — NEVER a flat circular bubble!)
+  const lobes: Array<[number, number, number, number]> = [
+    [64, 64, 34, 0.95],
+    [46, 54, 28, 0.72],
+    [82, 58, 26, 0.7],
+    [56, 80, 26, 0.68],
+    [76, 76, 24, 0.65],
+    [62, 42, 22, 0.6],
+  ];
+  for (const [cx, cy, rad, alpha] of lobes) {
+    const g = ctx.createRadialGradient(cx, cy, 3, cx, cy, rad);
+    g.addColorStop(0.0, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(0.55, `rgba(255,255,255,${(alpha * 0.52).toFixed(2)})`);
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.needsUpdate = true;
   return tex;
@@ -230,15 +242,15 @@ export class VfxSystem {
       map: this.cloudTex,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.9,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     const smokeMat = new THREE.MeshBasicMaterial({
       map: this.cloudTex,
-      color: 0x262422,
+      color: 0x1a1c20,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.62,
       depthWrite: false,
     });
     this.firePuffMesh = new THREE.InstancedMesh(quadGeo, fireMat, this.maxPuffs);
@@ -363,10 +375,10 @@ export class VfxSystem {
       });
     }
 
-    // 5b. Reusable Explosion PointLight
+    // 5b. Reusable Explosion PointLight (kept visible=true always, intensity=0 when idle -> ZERO mid-combat shader recompiles!)
     this.explosionLight = new THREE.PointLight(0xff8c33, 0, 22, 1.8);
     this.explosionLight.position.set(0, -50, 0);
-    this.explosionLight.visible = false;
+    this.explosionLight.visible = true;
     this.scene.add(this.explosionLight);
 
     // 5. Weather
@@ -433,8 +445,8 @@ export class VfxSystem {
       r.mesh.visible = false;
     }
     this.explosionLightLife = 0;
-    this.explosionLight.visible = false;
     this.explosionLight.intensity = 0;
+    this.explosionLight.position.set(0, -50, 0);
   }
 
   public spawnParticle(
@@ -552,15 +564,15 @@ export class VfxSystem {
   }
 
   public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22, isDeploy = false): void {
-    // Stage 1: Blazing 3D Incandescent Explosion Core Sphere!
+    // Stage 1: Tight Searing Golden-Orange Explosion Nucleus (crisp punch — NEVER a huge pale bubble!)
     const cSlot = this.cores[this.coreCursor];
     this.coreCursor = (this.coreCursor + 1) % this.maxCores;
     cSlot.active = true;
     cSlot.x = x;
-    cSlot.y = Math.max(0.75, y + 0.55);
+    cSlot.y = Math.max(0.65, y + 0.45);
     cSlot.z = z;
-    cSlot.maxRadius = isDeploy ? radius * 0.42 : radius * 0.62;
-    cSlot.maxLife = isDeploy ? 0.18 : 0.24;
+    cSlot.maxRadius = isDeploy ? radius * 0.24 : radius * 0.28;
+    cSlot.maxLife = isDeploy ? 0.12 : 0.16;
     cSlot.life = cSlot.maxLife;
     cSlot.colorHex = colorHex;
 
@@ -568,50 +580,68 @@ export class VfxSystem {
     if (this.enableDynamicLights) {
       this.explosionLight.color.setHex(colorHex);
       this.explosionLight.position.set(x, Math.max(1.8, y + 1.4), z);
-      this.explosionLight.intensity = isDeploy ? 28 : Math.min(68, radius * 12);
+      this.explosionLight.intensity = isDeploy ? 28 : Math.min(72, radius * 13);
       this.explosionLight.visible = true;
       this.explosionLightMaxLife = isDeploy ? 0.24 : 0.38;
       this.explosionLightLife = this.explosionLightMaxLife;
     }
     // Warm subtle ground bounce light
     if (!isDeploy) {
-      this.spawnGroundFlash(x, z, radius * 1.4, colorHex, 0.26);
+      this.spawnGroundFlash(x, z, radius * 1.35, colorHex, 0.24);
     }
 
-    // Stage 2: Rich Volumetric Fireball Cloud
-    const fireCount = isDeploy ? 4 : Math.min(10, Math.max(6, Math.round(radius * 1.8)));
+    // Stage 2: Clustered Asymmetric Blazing Fireballs (vivid orange/crimson/gold fire tongues!)
+    const firePalette = isDeploy ? [colorHex, colorHex, 0x8ef5ff] : [0xff5a0a, 0xff2800, 0xffa61a, colorHex];
+    const fireCount = isDeploy ? 4 : Math.min(11, Math.max(7, Math.round(radius * 2.0)));
     for (let i = 0; i < fireCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = Math.random() * radius * 0.95;
+      const a = (i / fireCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = (0.35 + Math.random() * 0.85) * radius * 0.9;
+      const fCol = firePalette[i % firePalette.length];
       this.spawnSoftPuff(
-        x + (Math.random() - 0.5) * radius * 0.42, y + 0.7, z + (Math.random() - 0.5) * radius * 0.42,
-        Math.cos(a) * spd, 2.8 + Math.random() * 2.8, Math.sin(a) * spd,
-        radius * 0.56, radius * 1.45, 0.42 + Math.random() * 0.18, true, colorHex
+        x + Math.cos(a) * radius * 0.22,
+        y + 0.55 + Math.random() * 0.5,
+        z + Math.sin(a) * radius * 0.22,
+        Math.cos(a) * spd,
+        2.6 + Math.random() * 3.2,
+        Math.sin(a) * spd,
+        radius * (0.36 + Math.random() * 0.2),
+        radius * (1.05 + Math.random() * 0.38),
+        0.38 + Math.random() * 0.18,
+        true,
+        fCol
       );
     }
 
-    // Stage 3: Rising Dark Tactical Smoke Plume
+    // Stage 3: Dense Rising Dark Charcoal Diesel Smoke Plume (frames bright fire cleanly!)
     if (!isDeploy) {
-      const smokeCount = Math.min(7, Math.max(4, Math.round(radius * 1.15)));
+      const smokeCount = Math.min(9, Math.max(6, Math.round(radius * 1.45)));
       for (let i = 0; i < smokeCount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const spd = (0.3 + Math.random() * 0.65) * radius * 0.85;
+        const spd = (0.28 + Math.random() * 0.65) * radius * 0.75;
         this.spawnSoftPuff(
-          x + (Math.random() - 0.5) * radius * 0.55, y + 1.0, z + (Math.random() - 0.5) * radius * 0.55,
-          Math.cos(a) * spd, 3.0 + Math.random() * 2.2, Math.sin(a) * spd,
-          radius * 0.65, radius * 1.9, 1.05 + Math.random() * 0.35, false, 0x22201e
+          x + (Math.random() - 0.5) * radius * 0.65,
+          y + 1.05 + Math.random() * 0.6,
+          z + (Math.random() - 0.5) * radius * 0.65,
+          Math.cos(a) * spd,
+          3.4 + Math.random() * 2.4,
+          Math.sin(a) * spd,
+          radius * 0.58,
+          radius * 1.85,
+          1.15 + Math.random() * 0.4,
+          false,
+          0x1a1c20
         );
       }
       this.stampScorch(x, z, radius);
     }
 
-    const sparkCount = Math.min(16, Math.round(8 + radius * 2));
+    const sparkCount = Math.min(24, Math.round(12 + radius * 2.5));
     for (let i = 0; i < sparkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = (0.5 + Math.random() * 0.9) * radius * 3.0;
+      const spd = (0.55 + Math.random() * 1.05) * radius * 3.2;
       this.spawnParticle(
-        x, y + 0.5, z, Math.cos(a) * spd, 4.5 + Math.random() * 7.5, Math.sin(a) * spd,
-        i % 2 === 0 ? 0xffe484 : colorHex, 0.85, 0.32 + Math.random() * 0.22, 16
+        x, y + 0.55, z, Math.cos(a) * spd, 5.0 + Math.random() * 8.2, Math.sin(a) * spd,
+        i % 3 === 0 ? 0xffeb8c : i % 3 === 1 ? 0xff7b1c : colorHex, 0.92, 0.34 + Math.random() * 0.24, 16
       );
     }
 
@@ -688,8 +718,8 @@ export class VfxSystem {
 
       if (p.isFire) {
         this.firePuffMesh.setMatrixAt(activeFire, this.dummy.matrix);
-        this.tmpColor.setHex(0xfff5c0).lerp(this.tmpColor2.setHex(p.baseHex), Math.min(1, t * 1.4));
-        this.tmpColor.multiplyScalar(1 - t);
+        this.tmpColor.setHex(0xffd26a).lerp(this.tmpColor2.setHex(p.baseHex), Math.min(1, t * 1.65));
+        this.tmpColor.multiplyScalar(Math.max(0.08, 1 - t * 0.95));
         this.firePuffMesh.setColorAt(activeFire, this.tmpColor);
         activeFire++;
       } else {
@@ -759,8 +789,8 @@ export class VfxSystem {
     if (this.explosionLightLife > 0) {
       this.explosionLightLife -= dt;
       if (this.explosionLightLife <= 0) {
-        this.explosionLight.visible = false;
         this.explosionLight.intensity = 0;
+        this.explosionLight.position.set(0, -50, 0);
       } else {
         const k = this.explosionLightLife / this.explosionLightMaxLife;
         this.explosionLight.intensity *= Math.max(0.1, k);
@@ -812,7 +842,7 @@ export class VfxSystem {
       this.dummy.scale.setScalar(Math.max(0.05, rad));
       this.dummy.updateMatrix();
       this.coreMesh.setMatrixAt(activeCores, this.dummy.matrix);
-      this.tmpColor.setHex(0xffffff).lerp(this.tmpColor2.setHex(c.colorHex), t).multiplyScalar(1 - t * 0.85);
+      this.tmpColor.setHex(0xffd26a).lerp(this.tmpColor2.setHex(c.colorHex), Math.min(1, t * 1.5)).multiplyScalar(1 - t * 0.9);
       this.coreMesh.setColorAt(activeCores, this.tmpColor);
       activeCores++;
     }
@@ -898,7 +928,7 @@ export class VfxSystem {
       sw.material.dispose();
     }
     this.shockwaves = [];
-    this.scene.remove(
+    const instanced = [
       this.sparkMesh,
       this.firePuffMesh,
       this.smokePuffMesh,
@@ -908,8 +938,14 @@ export class VfxSystem {
       this.coreMesh,
       this.beamMesh,
       this.weatherMesh,
-      this.explosionLight
-    );
+    ];
+    for (const im of instanced) {
+      this.scene.remove(im);
+      im.geometry.dispose();
+      (im.material as THREE.Material).dispose();
+      im.dispose();
+    }
+    this.scene.remove(this.explosionLight);
     this.cloudTex.dispose();
     this.scorchTex.dispose();
     this.shockGeo.dispose();

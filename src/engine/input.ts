@@ -74,9 +74,10 @@ export class InputManager {
   public touchAimActive = false;
   public touchFire = false;
 
-  // Gamepad previous button states for edge detection
+  // Gamepad previous button states & resting axis baseline (blocks stuck/drifting non-gamepad HID devices!)
   private prevGpButtons: boolean[] = [];
   private gpNavCooldown = 0;
+  private gpAxisBaseline = new Map<number, number[]>();
 
   // Agent fair input override
   private agentOverride: AgentInputOverride | null = null;
@@ -287,13 +288,39 @@ export class InputManager {
     if (!navigator.getGamepads) return null;
     const pads = navigator.getGamepads();
     for (const pad of pads) {
-      if (pad && pad.connected) {
-        this.gamepadConnected = true;
-        this.gamepadName = pad.id;
-        return pad;
+      if (!pad || !pad.connected) continue;
+      if (pad.buttons.length < 10 || pad.axes.length < 4) continue;
+      const idLow = (pad.id || '').toLowerCase();
+      const isControllerLike =
+        pad.mapping === 'standard' ||
+        /xbox|playstation|dualshock|dualsense|gamepad|controller|pro controller|switch|8bitdo|logitech|mock/.test(idLow);
+      if (!isControllerLike) continue;
+      if (!this.gpAxisBaseline.has(pad.index)) {
+        // Record initial resting axis values; any axis stuck near ±1 at rest is masked until centered
+        this.gpAxisBaseline.set(
+          pad.index,
+          Array.from(pad.axes, (v) => (Math.abs(v) > 0.35 ? v : 0))
+        );
       }
+      this.gamepadConnected = true;
+      this.gamepadName = pad.id;
+      return pad;
     }
     return null;
+  }
+
+  private getCleanAxis(pad: Gamepad, idx: number, deadzone = 0.22): number {
+    const raw = pad.axes[idx] ?? 0;
+    const base = this.gpAxisBaseline.get(pad.index);
+    if (base && base[idx] !== 0) {
+      // Unmask once the user actually moves the stick back through center
+      if (Math.abs(raw) < 0.25) {
+        base[idx] = 0;
+      } else if (Math.abs(raw - base[idx]) < 0.12) {
+        return 0;
+      }
+    }
+    return this.applyDeadzone(raw, deadzone);
   }
 
   private applyDeadzone(val: number, deadzone = 0.18): number {
@@ -318,8 +345,8 @@ export class InputManager {
     const buttons = pad.buttons.map((b) => b.pressed);
     const edge = (i: number): boolean => Boolean(buttons[i] && !this.prevGpButtons[i]);
 
-    const lx = this.applyDeadzone(pad.axes[0] ?? 0, 0.35);
-    const ly = this.applyDeadzone(pad.axes[1] ?? 0, 0.35);
+    const lx = this.getCleanAxis(pad, 0, 0.35);
+    const ly = this.getCleanAxis(pad, 1, 0.35);
 
     if (edge(12) || (ly < -0.5 && this.gpNavCooldown <= 0)) {
       ev.up = true;
@@ -452,18 +479,18 @@ export class InputManager {
       const buttons = pad.buttons.map((b) => b.pressed);
       const edge = (i: number): boolean => Boolean(buttons[i] && !this.prevGpButtons[i]);
 
-      const lx = this.applyDeadzone(pad.axes[0] ?? 0, 0.18);
-      const ly = this.applyDeadzone(pad.axes[1] ?? 0, 0.18);
-      if (Math.hypot(lx, ly) > 0.05) {
+      const lx = this.getCleanAxis(pad, 0, 0.22);
+      const ly = this.getCleanAxis(pad, 1, 0.22);
+      if (Math.hypot(lx, ly) > 0.08) {
         moveX = lx;
         moveY = ly;
         this.setMode('gamepad');
       }
 
-      const rx = this.applyDeadzone(pad.axes[2] ?? 0, 0.2);
-      const ry = this.applyDeadzone(pad.axes[3] ?? 0, 0.2);
+      const rx = this.getCleanAxis(pad, 2, 0.24);
+      const ry = this.getCleanAxis(pad, 3, 0.24);
       const rMag = Math.hypot(rx, ry);
-      if (rMag > 0.08) {
+      if (rMag > 0.1) {
         aimDirX = rx / rMag;
         aimDirZ = ry / rMag;
         hasAimVector = true;

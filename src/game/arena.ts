@@ -84,8 +84,38 @@ export class ArenaBuilder {
   private staticAoGeos: THREE.BufferGeometry[] = [];
   private dummy = new THREE.Object3D();
 
+  // Cached TSL NodeMaterials (reused across restarts — eliminates NodeBuilder/pipeline JS heap leak!)
+  private terrainMatCache = new Map<string, THREE.MeshStandardNodeMaterial>();
+  private surfaceMatCache = new Map<string, THREE.MeshBasicNodeMaterial>();
+
   private nextCoverId = 1;
   private nextBarrelId = 1;
+
+  private getOrCreateTerrainMat(
+    key: string,
+    factory: () => THREE.MeshStandardNodeMaterial
+  ): THREE.MeshStandardNodeMaterial {
+    let mat = this.terrainMatCache.get(key);
+    if (!mat) {
+      mat = factory();
+      mat.userData.shared = true;
+      this.terrainMatCache.set(key, mat);
+    }
+    return mat;
+  }
+
+  private getOrCreateSurfaceMat(
+    key: string,
+    factory: () => THREE.MeshBasicNodeMaterial
+  ): THREE.MeshBasicNodeMaterial {
+    let mat = this.surfaceMatCache.get(key);
+    if (!mat) {
+      mat = factory();
+      mat.userData.shared = true;
+      this.surfaceMatCache.set(key, mat);
+    }
+    return mat;
+  }
 
   public build(
     scene: THREE.Scene,
@@ -147,16 +177,18 @@ export class ArenaBuilder {
     };
     const [tintDarkHex, tintLightHex] = tintMap[theme.groundKind];
 
-    const groundMat = createTerrainNodeMaterial({
-      map: groundTex.map,
-      roughnessMap: groundTex.roughnessMap,
-      bumpMap: groundTex.bumpMap,
-      tintDarkHex,
-      tintLightHex,
-      baseRoughness: theme.groundKind === 'dock' ? 0.34 : 0.84,
-      metalness: theme.groundKind === 'foundry' ? 0.32 : 0.08,
-      useBump: !isSoftwareGpu,
-    });
+    const groundMat = this.getOrCreateTerrainMat(`${theme.groundKind}_${isSoftwareGpu ? 'sw' : 'hw'}`, () =>
+      createTerrainNodeMaterial({
+        map: groundTex.map,
+        roughnessMap: groundTex.roughnessMap,
+        bumpMap: groundTex.bumpMap,
+        tintDarkHex,
+        tintLightHex,
+        baseRoughness: theme.groundKind === 'dock' ? 0.34 : 0.84,
+        metalness: theme.groundKind === 'foundry' ? 0.32 : 0.08,
+        useBump: !isSoftwareGpu,
+      })
+    );
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
     this.group.add(ground);
@@ -276,16 +308,27 @@ export class ArenaBuilder {
     addMergedBatch(this.group, towerBaseGeos, towerMat, true, false);
     addMergedBatch(this.group, beaconGeos, lightBulbMat, false, false);
 
-    // Outer-Base Perimeter Architecture (berms, industrial fuel silos, outer command buildings, rock outcrops)
-    // Eliminates flat void outside arena walls in 2 merged draw calls!
+    // Outer-Base Perimeter Fortified Architecture (textured bunkers, hangars, fuel silos, rooftop vents & aviation beacons!)
+    // Zero flat untextured grey boxes outside arena walls — only 3 merged draw calls!
+    const wallHex = `#${new THREE.Color(theme.wallColor).getHexString()}`;
+    const accentHexStr = `#${new THREE.Color(theme.accentLightColor).getHexString()}`;
+    const outerBldgMat = new THREE.MeshStandardMaterial({
+      map: textures.getOuterBuildingTexture(wallHex, accentHexStr),
+      roughness: 0.78,
+      metalness: 0.28,
+    });
     const outerConcreteGeos: THREE.BufferGeometry[] = [];
     const outerSteelGeos: THREE.BufferGeometry[] = [];
+    const outerBeaconGeos: THREE.BufferGeometry[] = [];
     for (let ox = -hw - 12; ox <= hw + 12; ox += 14) {
       for (const oz of [-hd - 9.5, hd + 9.5]) {
         if (theme.groundKind === 'dock' && oz < 0) continue;
-        const berm = new THREE.BoxGeometry(8.5, 2.2, 4.2);
-        berm.translate(ox, 1.1, oz);
+        const berm = new THREE.BoxGeometry(9.2, 2.5, 4.6);
+        berm.translate(ox, 1.25, oz);
         outerConcreteGeos.push(berm);
+        const cap = new THREE.BoxGeometry(9.4, 0.32, 4.8);
+        cap.translate(ox, 2.65, oz);
+        outerSteelGeos.push(cap);
       }
     }
     for (const side of [-1, 1]) {
@@ -293,18 +336,41 @@ export class ArenaBuilder {
       for (const sz of [-16, -4, 8, 18]) {
         if (theme.groundKind === 'dock' && sz < -8) continue;
         if (Math.abs(sz) % 16 === 0) {
-          const silo = new THREE.CylinderGeometry(2.8, 3.0, 5.4, 12);
+          const silo = new THREE.CylinderGeometry(2.8, 3.0, 5.4, 14);
           silo.translate(sx, 2.7, sz);
           outerSteelGeos.push(silo);
+          const dome = new THREE.CylinderGeometry(2.4, 2.8, 0.7, 14);
+          dome.translate(sx, 5.75, sz);
+          outerSteelGeos.push(dome);
+          const pipe = new THREE.BoxGeometry(0.45, 0.45, 6.2);
+          pipe.translate(sx, 4.4, sz + 3.1);
+          outerSteelGeos.push(pipe);
+          const led = new THREE.BoxGeometry(0.55, 0.35, 0.55);
+          led.translate(sx, 6.25, sz);
+          outerBeaconGeos.push(led);
         } else {
-          const bldg = new THREE.BoxGeometry(6.8, 4.2, 7.6);
-          bldg.translate(sx + side * 1.6, 2.1, sz);
+          const bx = sx + side * 1.6;
+          const bldg = new THREE.BoxGeometry(7.2, 4.4, 8.2);
+          bldg.translate(bx, 2.2, sz);
           outerConcreteGeos.push(bldg);
+          const roofTrim = new THREE.BoxGeometry(7.5, 0.38, 8.5);
+          roofTrim.translate(bx, 4.55, sz);
+          outerSteelGeos.push(roofTrim);
+          const hvac = new THREE.BoxGeometry(2.2, 0.9, 2.4);
+          hvac.translate(bx - side * 1.1, 5.15, sz - 1.4);
+          outerSteelGeos.push(hvac);
+          const mast = new THREE.CylinderGeometry(0.08, 0.12, 3.2, 6);
+          mast.translate(bx + side * 1.5, 6.2, sz + 1.8);
+          outerSteelGeos.push(mast);
+          const led = new THREE.BoxGeometry(0.45, 0.32, 0.45);
+          led.translate(bx + side * 1.5, 7.85, sz + 1.8);
+          outerBeaconGeos.push(led);
         }
       }
     }
-    addMergedBatch(this.group, outerConcreteGeos, wallMat, false, true);
+    addMergedBatch(this.group, outerConcreteGeos, outerBldgMat, false, true);
     addMergedBatch(this.group, outerSteelGeos, towerMat, false, false);
+    addMergedBatch(this.group, outerBeaconGeos, lightBulbMat, false, false);
 
     if (floodPoolGeos.length > 0) {
       const poolCss =
@@ -857,7 +923,9 @@ export class ArenaBuilder {
       this.buildArmoredHumvee(-12.5, -10.5, 0.35, 0x9c8862, physics, textures);
       this.buildArmoredHumvee(hw - 6.5, hd - 9.0, Math.PI - 0.2, 0x867452, physics, textures);
     } else if (kind === 'dock') {
-      const waterMat = createAnimatedSurfaceMaterial(0x0b2a48, 0x1c5d8f, 1.5, 'water');
+      const waterMat = this.getOrCreateSurfaceMat('dock_water', () =>
+        createAnimatedSurfaceMaterial(0x0b2a48, 0x1c5d8f, 1.5, 'water')
+      );
       const oceanBay = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 24, 18), waterMat);
       oceanBay.rotation.x = -Math.PI / 2;
       oceanBay.position.set(0, 0.03, -hd + 8.5);
@@ -976,7 +1044,9 @@ export class ArenaBuilder {
       ring.position.y = 0.04;
       this.group.add(ring);
     } else if (kind === 'foundry') {
-      const lavaMat = createAnimatedSurfaceMaterial(0xff4200, 0xffe266, 2.0, 'lava');
+      const lavaMat = this.getOrCreateSurfaceMat('foundry_lava', () =>
+        createAnimatedSurfaceMaterial(0xff4200, 0xffe266, 2.0, 'lava')
+      );
       const trenchGeos: THREE.BufferGeometry[] = [];
       for (const tz of [-9.8, 9.8]) {
         const tg = new THREE.PlaneGeometry(hw * 2 - 4, 3.2);
@@ -1022,6 +1092,24 @@ export class ArenaBuilder {
         bridgeGeos.push(bs);
       }
       addMergedBatch(this.group, bridgeGeos, steelMat, false, true);
+
+      // Solid physics guard colliders over open molten lava segments (between steel bridges at x=-13, 0, +13)
+      // Guarantees players & infantry cross the 3 steel bridges and NEVER walk inside molten lava!
+      const lavaSpans: Array<[number, number]> = [
+        [-hw + 2, -15.6],
+        [-10.4, -2.6],
+        [2.6, 10.4],
+        [15.6, hw - 2],
+      ];
+      for (const tz of [-9.8, 9.8]) {
+        for (const [x0, x1] of lavaSpans) {
+          const cx = (x0 + x1) / 2;
+          const hx = (x1 - x0) / 2;
+          if (hx > 0.5) {
+            physics.createStaticBox(cx, 0.6, tz, hx, 0.6, 1.45, COLLISION_GROUPS.WALL);
+          }
+        }
+      }
 
       // Warm molten magma PointLights cast genuine glowing orange light onto the steel bridges & smelter deck!
       const lavaLightN = new THREE.PointLight(0xff5a18, 28, 24, 1.6);
@@ -1501,17 +1589,20 @@ export class ArenaBuilder {
     this.barrelRingMesh = null;
     this.staticAoGeos = [];
     if (this.group.parent === scene) {
-      // Thorough GPU memory disposal on mission switch / restart — prevents heap & VRAM leak!
+      // Thorough GPU & InstancedMesh buffer disposal on mission switch / restart — prevents heap & VRAM leak!
       const disposedMats = new Set<THREE.Material>();
       this.group.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) {
           mesh.geometry.dispose();
         }
+        if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+          (mesh as THREE.InstancedMesh).dispose();
+        }
         if (mesh.material) {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const m of mats) {
-            if (!disposedMats.has(m)) {
+            if (!m.userData?.shared && !disposedMats.has(m)) {
               disposedMats.add(m);
               m.dispose();
             }
@@ -1520,5 +1611,12 @@ export class ArenaBuilder {
       });
       scene.remove(this.group);
     }
+  }
+
+  public disposeAll(): void {
+    for (const m of this.terrainMatCache.values()) m.dispose();
+    this.terrainMatCache.clear();
+    for (const m of this.surfaceMatCache.values()) m.dispose();
+    this.surfaceMatCache.clear();
   }
 }

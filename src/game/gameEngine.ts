@@ -212,6 +212,9 @@ export interface HudSnapshot {
   boss: { name: string; hp: number; maxHp: number; phase: number } | null;
   radioBanner: string;
   radioBannerTimer: number;
+  statusBanner: string;
+  statusBannerColor: string;
+  statusBannerTimer: number;
   damageVignette: number;
   hitmarkerTimer: number;
   hitmarkerKill: boolean;
@@ -357,6 +360,9 @@ export class GameEngine {
   // Feedback & HUD telemetry
   public radioBanner = '';
   public radioBannerTimer = 0;
+  public statusBanner = '';
+  public statusBannerColor = '#7affb8';
+  public statusBannerTimer = 0;
   public damageVignette = 0;
   public hitmarkerTimer = 0;
   public hitmarkerKill = false;
@@ -498,6 +504,11 @@ export class GameEngine {
     // Build initial live battlefield showcase behind the Main Menu!
     this.playerRig = buildPlayerRig(this.textures);
     this.renderer.scene.add(this.playerRig.root);
+    // Decouple laser beam into world space so it aims 3D-accurately from muzzle directly down into the ground/enemy impact point!
+    if (this.playerRig.laserLine) {
+      this.playerRig.weaponGroup.remove(this.playerRig.laserLine);
+      this.renderer.scene.add(this.playerRig.laserLine);
+    }
 
     // 3D world-space tactical aim reticle gliding along the battlefield floor
     this.aimReticleMesh = new THREE.Group();
@@ -537,8 +548,9 @@ export class GameEngine {
 
     this.loadOperationArena('dustbreak');
 
-    // Warm up GPU pipelines twice during boot so first live frame never hitches
+    // Pre-compile WebGPU / WebGL2 pipelines asynchronously & warm up 2 frames so live combat NEVER hitches!
     if (this.playerRig.laserLine) this.playerRig.laserLine.visible = false;
+    await this.renderer.compileAsync(this.tacticalCamera.camera);
     this.renderer.render(this.tacticalCamera.camera);
     this.renderer.render(this.tacticalCamera.camera);
 
@@ -625,7 +637,8 @@ export class GameEngine {
     this.tacticalCamera.snapTo(0, 0);
     // Pre-warm GPU/WGSL pipeline for newly loaded theater shaders before live combat telemetry starts!
     this.renderer.render(this.tacticalCamera.camera);
-    this.warmupFrames = 4;
+    this.renderer.render(this.tacticalCamera.camera);
+    this.warmupFrames = 6;
   }
 
   public startOperation(opId: OperationId, difficultyOverride?: DifficultyId): void {
@@ -750,6 +763,7 @@ export class GameEngine {
 
     if (this.fieldObjective) {
       this.renderer.scene.remove(this.fieldObjective.mesh);
+      this.disposeObject3D(this.fieldObjective.mesh);
       this.fieldObjective = null;
     }
 
@@ -866,13 +880,14 @@ export class GameEngine {
       obj.progress = Math.min(1, obj.progress + dt / obj.duration);
       if (obj.progress >= 1) {
         this.renderer.scene.remove(obj.mesh);
+        this.disposeObject3D(obj.mesh);
         this.fieldObjective = null;
         this.supportCharge = 100;
-        this.creditsEarned += 180;
+        this.creditsEarned += 140;
         this.score += 850;
         this.vfx.spawnExplosion(obj.x, 0.5, obj.z, 3.2, 0x38e2ff, true);
         this.audio.playRadioBeep(true);
-        this.addCallout(obj.x, 2.8, obj.z, 'UPLINK SECURED! +100% SUPPORT', '#38e2ff', true);
+        this.showStatusBanner('UPLINK SECURED! +100% FIRE SUPPORT', '#38e2ff');
         this.showRadio('OVERLORD: UPLINK SECURED — FULL FIRE SUPPORT AUTHORIZED!');
       }
     }
@@ -881,6 +896,12 @@ export class GameEngine {
   private showRadio(msg: string): void {
     this.radioBanner = msg;
     this.radioBannerTimer = 4.2;
+  }
+
+  private showStatusBanner(msg: string, color = '#7affb8', duration = 1.9): void {
+    this.statusBanner = msg;
+    this.statusBannerColor = color;
+    this.statusBannerTimer = duration;
   }
 
   private addCallout(worldX: number, worldY: number, worldZ: number, text: string, color: string, big = false): void {
@@ -1070,6 +1091,7 @@ export class GameEngine {
     this.damageVignette = Math.max(0, this.damageVignette - dt * 1.9);
     this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     this.radioBannerTimer = Math.max(0, this.radioBannerTimer - dt);
+    this.statusBannerTimer = Math.max(0, this.statusBannerTimer - dt);
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -1126,12 +1148,12 @@ export class GameEngine {
             this.weaponAmmo[this.activeWeaponSlot] = weapon.magSize;
             this.activeReloadBuffTimer = 5.0;
             this.audio.playReloadClick(true);
-            this.addCallout(this.playerX, 2.5, this.playerZ, 'TACTICAL RELOAD! +35% DMG', '#7affb8', true);
+            this.showStatusBanner('TACTICAL RELOAD! +35% DMG OVERDRIVE', '#7affb8', 2.0);
           } else {
             // Jam slight penalty
             this.reloadTimer += 0.35;
             this.audio.playUiClick(false);
-            this.addCallout(this.playerX, 2.3, this.playerZ, 'RELOAD JAMMED', '#ff6452');
+            this.showStatusBanner('RELOAD JAMMED', '#ff6452', 1.2);
           }
         }
       } else if (this.weaponAmmo[this.activeWeaponSlot] < weapon.magSize) {
@@ -1202,33 +1224,56 @@ export class GameEngine {
     this.playerRig.muzzleFlash.visible = this.muzzleFlashTimer > 0;
     if (this.playerRig.muzzleLight) {
       const allowLight = !this.renderer.isSoftwareGpu && this.save.settings.graphicsQuality === 'high';
-      this.playerRig.muzzleLight.visible = allowLight && this.muzzleFlashTimer > 0;
-      this.playerRig.muzzleLight.intensity = this.playerRig.muzzleLight.visible ? 16 : 0;
+      this.playerRig.muzzleLight.visible = allowLight;
+      this.playerRig.muzzleLight.intensity = allowLight && this.muzzleFlashTimer > 0 ? 16 : 0;
     }
     if (this.muzzleFlashTimer > 0) {
       this.playerRig.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     }
-    // Raycast-terminate BOTH laser sight AND ground reticle directly from actual weapon muzzle world origin!
-    // Prevents laser piercing containers OR reticle clipping underneath steel walls!
+    // 3D Convergent Laser Sight: aims straight from exact weapon muzzle world pos to exact 3D reticle/impact point!
+    // Eliminates ALL camera-height parallax overshoot past the ground aiming reticle!
     this.playerRig.root.updateMatrixWorld(true);
     this.playerRig.muzzlePoint.getWorldPosition(this.tmpVec3);
     const lox = this.tmpVec3.x;
+    const loy = this.tmpVec3.y;
     const loz = this.tmpVec3.z;
     const rawRetX = frame.aimWorldX ?? lox + this.playerAimDirX * 10;
     const rawRetZ = frame.aimWorldZ ?? loz + this.playerAimDirZ * 10;
     const rawDist = Math.max(1.0, Math.min(24, Math.hypot(rawRetX - lox, rawRetZ - loz)));
     const hitInfo = this.computeLaserHit(lox, loz, this.playerAimDirX, this.playerAimDirZ, rawDist);
-    if (this.playerRig.laserLine) {
-      this.playerRig.laserLine.scale.set(1, 1, Math.max(0.15, hitInfo.dist));
-    }
-    const retDist = hitInfo.blockedByCover ? Math.max(0.3, hitInfo.dist - 0.68) : hitInfo.dist;
+    const retDist = hitInfo.blockedByCover ? Math.max(0.3, hitInfo.dist - 0.42) : hitInfo.dist;
     const retX = lox + this.playerAimDirX * retDist;
     const retZ = loz + this.playerAimDirZ * retDist;
+    const targetY = hitInfo.hitEnemy ? 1.05 : 0.16;
+    if (this.playerRig.laserLine) {
+      const tipX = hitInfo.hitEnemy ? lox + this.playerAimDirX * hitInfo.dist : retX;
+      const tipZ = hitInfo.hitEnemy ? loz + this.playerAimDirZ * hitInfo.dist : retZ;
+      const dist3d = Math.max(0.15, Math.hypot(tipX - lox, targetY - loy, tipZ - loz));
+      this.playerRig.laserLine.position.set(lox, loy, loz);
+      this.playerRig.laserLine.lookAt(lox - (tipX - lox), loy - (targetY - loy), loz - (tipZ - loz));
+      this.playerRig.laserLine.scale.set(1, 1, dist3d);
+      const lMat = this.playerRig.laserLine.material as THREE.MeshBasicMaterial;
+      lMat.color.setHex(this.activeReloadBuffTimer > 0 ? 0x62ff9e : 0x5effa8);
+    }
     this.aimReticleMesh.visible = true;
     this.aimReticleMesh.position.set(retX, 0.14, retZ);
     this.aimReticleMesh.rotation.y += dt * 2.2;
     const retMat = (this.aimReticleMesh.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
     retMat.color.setHex(this.activeReloadBuffTimer > 0 ? 0x4be37a : 0x38e2ff);
+    // Diegetic 3D foot ring glows vivid emerald-gold during Tactical Reload overdrive!
+    if (this.playerRig.footRing) {
+      const fMat = this.playerRig.footRing.material as THREE.MeshBasicMaterial;
+      if (this.activeReloadBuffTimer > 0) {
+        fMat.color.setHex(0x62ff9e);
+        fMat.opacity = 0.85;
+        const pulse = 1.08 + Math.sin(this.timeElapsed * 14) * 0.08;
+        this.playerRig.footRing.scale.setScalar(pulse);
+      } else {
+        fMat.color.setHex(0x38e2ff);
+        fMat.opacity = 0.52;
+        this.playerRig.footRing.scale.setScalar(1);
+      }
+    }
     this.arena.updateAmbient(dt);
     this.arena.updateSunTarget(this.playerX, this.playerZ);
     // Hit flash tint
@@ -1271,9 +1316,10 @@ export class GameEngine {
     dx: number,
     dz: number,
     maxDist: number
-  ): { dist: number; blockedByCover: boolean } {
+  ): { dist: number; blockedByCover: boolean; hitEnemy: boolean } {
     let best = maxDist;
     let blockedByCover = false;
+    let hitEnemy = false;
     // Ray-AABB against solid cover (0.14m margin so beam terminates cleanly ON the outer face, NEVER inside!)
     for (const c of this.arena.covers) {
       if (!c.alive) continue;
@@ -1290,6 +1336,7 @@ export class GameEngine {
       if (t !== null && t >= 0 && t < best) {
         best = t;
         blockedByCover = true;
+        hitEnemy = false;
       }
     }
     // Ray-circle against barrels
@@ -1299,6 +1346,7 @@ export class GameEngine {
       if (t !== null && t >= 0 && t < best) {
         best = t;
         blockedByCover = false;
+        hitEnemy = true;
       }
     }
     // Ray-circle against enemies
@@ -1308,9 +1356,10 @@ export class GameEngine {
       if (t !== null && t >= 0 && t < best) {
         best = t;
         blockedByCover = false;
+        hitEnemy = true;
       }
     }
-    return { dist: Math.max(0.15, best), blockedByCover };
+    return { dist: Math.max(0.15, best), blockedByCover, hitEnemy };
   }
 
   private beginReload(weapon: WeaponDef): void {
@@ -1552,7 +1601,7 @@ export class GameEngine {
       this.reloading = false;
       this.vfx.spawnDropBeam(this.playerX, this.playerZ, 0x4be37a);
       this.vfx.spawnExplosion(this.playerX, 0.4, this.playerZ, 2.8, 0x4be37a, true);
-      this.addCallout(this.playerX, 2.6, this.playerZ, '+HP +ARMOR +AMMO', '#7affb8', true);
+      this.showStatusBanner('+HP  +ARMOR  +FULL AMMO', '#7affb8', 1.8);
     } else if (id === 'emp') {
       this.showRadio('EW-COMMAND: EMP MORTAR SALVO IMPACTING!');
       for (let i = 0; i < 3; i++) {
@@ -1627,7 +1676,7 @@ export class GameEngine {
         }
         this.interWaveTimer = 2.8;
         this.playerArmor = Math.min(this.playerMaxArmor, this.playerArmor + 18);
-        this.addCallout(this.playerX, 2.7, this.playerZ, `WAVE ${this.waveIndex} CLEARED!`, '#4dffb2', true);
+        this.showStatusBanner(`WAVE ${this.waveIndex} CLEARED!`, '#4dffb2', 2.0);
         this.audio.playRadioBeep(false);
       } else {
         this.interWaveTimer -= dt;
@@ -1693,8 +1742,8 @@ export class GameEngine {
       facing: 0,
       hp,
       maxHp: hp,
-      fireCooldown: 0.8 + Math.random() * 0.9,
-      specialCooldown: 3.5 + Math.random() * 2.0,
+      fireCooldown: def.isBoss ? 0.25 : 0.75 + Math.random() * 0.85,
+      specialCooldown: def.isBoss ? 0.45 : 3.5 + Math.random() * 2.0,
       strafeSign: Math.random() > 0.5 ? 1 : -1,
       strafeTimer: 1.8 + Math.random() * 2.0,
       hitFlashTimer: 0,
@@ -1857,15 +1906,17 @@ export class GameEngine {
           }
         }
       } else {
-        // Light squad separation so infantry fan out instead of clumping at container corners
+        // Strong squad separation + anti-overlap so infantry NEVER clump or clip into each other!
         for (const other of this.enemies) {
           if (other === e || !other.alive) continue;
           const sx = e.x - other.x;
           const sz = e.z - other.z;
           const sd = Math.hypot(sx, sz);
-          if (sd > 0.01 && sd < 2.2) {
-            moveX += (sx / sd) * 2.4;
-            moveZ += (sz / sd) * 2.4;
+          const minSep = e.def.radius + other.def.radius + 0.95;
+          if (sd > 0.01 && sd < minSep + 0.8) {
+            const push = sd < minSep ? 5.6 : 3.2;
+            moveX += (sx / sd) * push;
+            moveZ += (sz / sd) * push;
           }
         }
       }
@@ -2060,8 +2111,25 @@ export class GameEngine {
       if (s.life <= 0) {
         this.vfx.spawnImpactSparks(s.x, 0.8, s.z, 0x38d9ff, 10);
         this.renderer.scene.remove(s.visual.root);
+        this.disposeObject3D(s.visual.root);
         this.sentries.splice(i, 1);
         continue;
+      }
+
+      // Soft physical separation so the player smoothly walks around their deployed Sentry tripod (never overlaps!)
+      const psx = this.playerX - s.x;
+      const psz = this.playerZ - s.z;
+      const psd = Math.hypot(psx, psz);
+      if (psd < 1.55 && this.playerBody) {
+        const nx = psd > 0.01 ? psx / psd : 1;
+        const nz = psd > 0.01 ? psz / psd : 0;
+        const pushedX = s.x + nx * 1.58;
+        const pushedZ = s.z + nz * 1.58;
+        const pCur = this.playerBody.translation();
+        this.playerX = pushedX;
+        this.playerZ = pushedZ;
+        this.playerBody.setTranslation({ x: pushedX, y: pCur.y, z: pushedZ }, true);
+        this.playerRig.root.position.set(pushedX, 0, pushedZ);
       }
 
       // Lock onto nearest enemy
@@ -2498,6 +2566,7 @@ export class GameEngine {
       j.mesh.position.set(j.x, j.y, j.z);
       if (j.life <= 0) {
         this.renderer.scene.remove(j.mesh);
+        this.disposeObject3D(j.mesh);
         this.jets.splice(i, 1);
       }
     }
@@ -2634,12 +2703,14 @@ export class GameEngine {
         }
         this.audio.playReloadClick(true);
         this.renderer.scene.remove(pk.mesh);
+        this.disposeObject3D(pk.mesh);
         this.pickups.splice(i, 1);
         continue;
       }
 
       if (pk.life <= 0) {
         this.renderer.scene.remove(pk.mesh);
+        this.disposeObject3D(pk.mesh);
         this.pickups.splice(i, 1);
       }
     }
@@ -2689,10 +2760,15 @@ export class GameEngine {
     for (let i = 0; i < count; i++) {
       const d = this.debris[i];
       const p = d.handle.body.translation();
+      // Keep tumbling debris cleanly outside parked Humvees & shipping containers (ZERO plank-in-Humvee clipping!)
+      const dep = this.pushOutOfStaticCovers(p.x, p.z, 0.36);
+      if (dep.pushed) {
+        d.handle.body.setTranslation({ x: dep.x, y: p.y, z: dep.z }, true);
+      }
       const r = d.handle.body.rotation();
       const [hx, hy, hz] = d.handle.halfExtents;
       const fade = d.life < 1.0 ? Math.max(0.01, d.life) : 1;
-      this.dummy.position.set(p.x, p.y, p.z);
+      this.dummy.position.set(dep.x, p.y, dep.z);
       this.dummy.quaternion.set(r.x, r.y, r.z, r.w);
       this.dummy.scale.set(hx * 2 * fade, hy * 2 * fade, hz * 2 * fade);
       this.dummy.updateMatrix();
@@ -2724,7 +2800,7 @@ export class GameEngine {
     const victory = outcome === 'victory';
     if (victory) {
       this.score += 1500;
-      this.creditsEarned += 220;
+      this.creditsEarned += 140;
     }
 
     const rank = this.save.recordMissionResult({
@@ -2825,6 +2901,9 @@ export class GameEngine {
         : null,
       radioBanner: this.radioBanner,
       radioBannerTimer: this.radioBannerTimer,
+      statusBanner: this.statusBanner,
+      statusBannerColor: this.statusBannerColor,
+      statusBannerTimer: this.statusBannerTimer,
       damageVignette: this.damageVignette,
       hitmarkerTimer: this.hitmarkerTimer,
       hitmarkerKill: this.hitmarkerKill,
@@ -3119,10 +3198,13 @@ export class GameEngine {
     root.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();
+      if ((m as THREE.InstancedMesh).isInstancedMesh) {
+        (m as THREE.InstancedMesh).dispose();
+      }
       if (m.material) {
         const list = Array.isArray(m.material) ? m.material : [m.material];
         for (const mat of list) {
-          if (!this.isCachedRingMat(mat) && !mats.has(mat)) {
+          if (!mat.userData?.shared && !this.isCachedRingMat(mat) && !mats.has(mat)) {
             mats.add(mat);
             mat.dispose();
           }
@@ -3144,6 +3226,7 @@ export class GameEngine {
     this.ringMatCache.clear();
     this.input.detach();
     this.audio.dispose();
+    this.arena.disposeAll();
     this.vfx.dispose();
     this.physics.dispose();
     this.textures.dispose();

@@ -54,7 +54,9 @@ export class UiManager {
   private elBossPhase!: HTMLElement;
   private elBossFill!: HTMLElement;
   private elRadio!: HTMLElement;
+  private elStatusToast!: HTMLElement;
   private elFps!: HTMLElement;
+  private elMuteBtn!: HTMLElement;
   private elHpText!: HTMLElement;
   private elHpFill!: HTMLElement;
   private elArmorText!: HTMLElement;
@@ -149,12 +151,14 @@ export class UiManager {
               </div>
             </div>
             <div class="radio-banner" id="hud-radio" style="display:none;"></div>
+            <div class="status-toast" id="hud-status-toast" style="display:none;"></div>
           </div>
 
           <div class="hud-top-right">
             <div class="hud-quick-btns ui-interactive">
               <span class="fps-badge" id="hud-fps" style="display:none;">60 FPS</span>
-              <button class="hud-icon-btn" id="hud-btn-fs" title="Fullscreen (F11)">FULL</button>
+              <button class="hud-icon-btn" id="hud-btn-mute" title="Mute / Unmute Audio">SFX</button>
+              <button class="hud-icon-btn" id="hud-btn-fs" title="Fullscreen (F11)">FULLSCREEN</button>
               <button class="hud-icon-btn" id="hud-btn-pause" title="Pause (Esc)">PAUSE</button>
             </div>
             <div class="radar-shell">
@@ -262,7 +266,9 @@ export class UiManager {
     this.elBossPhase = this.root.querySelector('#hud-boss-phase')!;
     this.elBossFill = this.root.querySelector('#hud-boss-fill')!;
     this.elRadio = this.root.querySelector('#hud-radio')!;
+    this.elStatusToast = this.root.querySelector('#hud-status-toast')!;
     this.elFps = this.root.querySelector('#hud-fps')!;
+    this.elMuteBtn = this.root.querySelector('#hud-btn-mute')!;
     this.elHpText = this.root.querySelector('#hud-hp-text')!;
     this.elHpFill = this.root.querySelector('#hud-hp-fill')!;
     this.elArmorText = this.root.querySelector('#hud-armor-text')!;
@@ -295,6 +301,11 @@ export class UiManager {
     this.radarCanvas = this.root.querySelector('#radar-canvas')!;
     this.radarCtx = this.radarCanvas.getContext('2d')!;
 
+    this.root.querySelector('#hud-btn-mute')!.addEventListener('click', () => {
+      const nextMuted = !this.engine.save.settings.muted;
+      this.engine.applySettings({ ...this.engine.save.settings, muted: nextMuted });
+      if (!nextMuted) this.engine.audio.playUiClick(false);
+    });
     this.root.querySelector('#hud-btn-fs')!.addEventListener('click', () => this.toggleFullscreen());
     this.root.querySelector('#hud-btn-pause')!.addEventListener('click', () => this.engine.togglePause(true));
     this.elSecondaryHint.addEventListener('click', () => this.engine.input.triggerTouchAction('swap'));
@@ -657,9 +668,13 @@ export class UiManager {
               const unlocked = p.unlockedWeapons.includes(id);
               const lvl = p.weaponLevels[id] ?? 0;
               const stats = getUpgradedWeaponStats(id, lvl);
+              const nextStats = lvl < 3 ? getUpgradedWeaponStats(id, lvl + 1) : null;
               const slot1 = p.equippedWeapons[0] === id;
               const slot2 = p.equippedWeapons[1] === id;
               const nextCost = lvl < 3 ? base.upgradeCosts[lvl] : null;
+              const deltaHint = nextStats
+                ? `DMG ${stats.damage}→${nextStats.damage} • MAG ${stats.magSize}→${nextStats.magSize}`
+                : '';
 
               return `
                 <div class="weapon-card ${slot1 || slot2 ? 'equipped' : ''}">
@@ -676,6 +691,7 @@ export class UiManager {
                     <span>MAG: <strong>${stats.magSize}</strong></span>
                     <span>PEN: <strong>${Math.round(stats.armorPen * 100)}%</strong></span>
                   </div>
+                  ${unlocked && deltaHint ? `<div class="upgrade-delta">NEXT MK-${lvl + 2}: ${deltaHint}</div>` : ''}
                   <div class="weapon-actions">
                     ${
                       !unlocked
@@ -685,7 +701,7 @@ export class UiManager {
                           <button class="btn small menu-focusable ${slot2 ? 'primary' : ''}" data-equip2="${id}">${slot2 ? 'SLOT 2 ✓' : 'EQUIP 2'}</button>
                           ${
                             nextCost !== null
-                              ? `<button class="btn small menu-focusable" data-upgrade="${id}" ${p.credits < nextCost ? 'disabled' : ''}>${p.credits < nextCost ? '🔒 ' : ''}UPGRADE (${nextCost})</button>`
+                              ? `<button class="btn small menu-focusable" data-upgrade="${id}" ${p.credits < nextCost ? 'disabled' : ''}>${p.credits < nextCost ? '🔒 ' : ''}UPGRADE MK-${lvl + 2} (${nextCost})</button>`
                               : `<span class="status-pill">MAX TIER</span>`
                           }
                         `
@@ -1082,6 +1098,21 @@ export class UiManager {
     } else {
       this.elRadio.style.display = 'none';
     }
+
+    // Sleek non-obstructive upper-mid combat status toast (replaces center-screen reload banner!)
+    if (s.statusBannerTimer > 0 && s.statusBanner) {
+      this.elStatusToast.style.display = 'inline-block';
+      this.elStatusToast.textContent = s.statusBanner;
+      this.elStatusToast.style.color = s.statusBannerColor;
+      this.elStatusToast.style.borderColor = s.statusBannerColor;
+    } else {
+      this.elStatusToast.style.display = 'none';
+    }
+
+    // HUD Quick-Mute button label
+    const isMuted = this.engine.save.settings.muted;
+    this.elMuteBtn.textContent = isMuted ? 'MUTED' : 'SFX';
+    this.elMuteBtn.classList.toggle('muted-state', isMuted);
 
     // Color-coded FPS badge (green >=45, amber 25-44, red <25)
     if (this.engine.save.settings.showFps) {

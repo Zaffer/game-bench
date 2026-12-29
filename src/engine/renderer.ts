@@ -29,12 +29,11 @@ async function canUseHardwareWebGPU(): Promise<boolean> {
   };
   if (!nav.gpu?.requestAdapter) return false;
   try {
-    let adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    // Retry once if Chromium's Dawn Vulkan GPU process is still finishing cold startup
-    if (!adapter) {
-      await new Promise((r) => setTimeout(r, 120));
-      adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    // Give Dawn Vulkan GPU process a brief cold-start beat so we only invoke requestAdapter() ONCE (eliminates double console warning on WebGL2!)
+    if (performance.now() < 350) {
+      await new Promise((r) => setTimeout(r, 85));
     }
+    const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) return false;
     const ad = adapter as {
       isFallbackAdapter?: boolean;
@@ -159,6 +158,20 @@ export class TacticalRenderer {
     this.renderer.domElement.style.display = 'block';
   }
 
+  public async compileAsync(camera: THREE.Camera): Promise<void> {
+    if (!this.renderer) return;
+    try {
+      const r = this.renderer as unknown as {
+        compileAsync?: (scene: THREE.Scene, camera: THREE.Camera) => Promise<void>;
+      };
+      if (typeof r.compileAsync === 'function') {
+        await r.compileAsync(this.scene, camera);
+      }
+    } catch {
+      // Fallback: synchronous warmup render handles shader compilation
+    }
+  }
+
   public render(camera: THREE.Camera): void {
     if (!this.renderer) return;
     this.renderer.info.reset();
@@ -231,36 +244,39 @@ export function createAnimatedSurfaceMaterial(
   const wz = positionWorld.z;
 
   if (mode === 'lava') {
-    // Multi-octave organic cellular volcanic crust plates floating in blazing crimson-orange-gold magma (no tiger stripes!)
-    const t = time.mul(speed * 0.28);
-    const qx = wx.mul(0.55).sub(t).add(sin(wz.mul(0.75).add(t.mul(1.3))).mul(0.85));
-    const qz = wz.mul(0.65).add(sin(wx.mul(0.62).sub(t.mul(0.9))).mul(0.72));
+    // Multi-octave organic cellular volcanic crust plates floating in blazing crimson-orange-gold magma with molten veins
+    const t = time.mul(speed * 0.26);
+    const qx = wx.mul(0.58).sub(t).add(sin(wz.mul(0.78).add(t.mul(1.3))).mul(0.88));
+    const qz = wz.mul(0.68).add(sin(wx.mul(0.64).sub(t.mul(0.9))).mul(0.76));
     const c1 = sin(qx.mul(1.7).add(qz.mul(1.1))).mul(sin(qz.mul(1.5).sub(qx.mul(0.9))));
-    const c2 = sin(qx.mul(3.1).sub(qz.mul(2.4)).add(t.mul(1.7))).mul(0.5);
-    const c3 = sin(wx.mul(4.8).add(wz.mul(3.6)).sub(t.mul(2.2))).mul(0.25);
+    const c2 = sin(qx.mul(3.3).sub(qz.mul(2.5)).add(t.mul(1.7))).mul(0.5);
+    const c3 = sin(wx.mul(5.4).add(wz.mul(4.1)).sub(t.mul(2.2))).mul(0.28);
     const fissure = float(1.0).sub(abs(c1.add(c2.mul(0.45)))).add(c3.mul(0.25));
-    const magmaMask = smoothstep(float(0.42), float(0.74), fissure);
-    const hotCore = smoothstep(float(0.72), float(0.96), fissure);
-    const whiteHot = smoothstep(float(0.88), float(1.06), fissure);
-    const crust = color(0x1e130f);
-    const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff6cc).mul(whiteHot.mul(0.65)));
+    const magmaMask = smoothstep(float(0.46), float(0.76), fissure);
+    const hotCore = smoothstep(float(0.74), float(0.95), fissure);
+    const whiteHot = smoothstep(float(0.88), float(1.04), fissure);
+    const crust = color(0x160e0b);
+    const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff4c2).mul(whiteHot.mul(0.82)));
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Organic 6-harmonic stormy North Atlantic chop + irregular foamy quay surf (NO polka dots & NO stretched stripes!)
+    // Organic 6-harmonic stormy North Atlantic swells + sharp moonlit specular glints + ragged breaking quay foam
     const t = time.mul(speed);
-    const p1 = sin(wx.mul(0.41).add(wz.mul(1.35)).add(t.mul(1.15)));
-    const p2 = sin(wx.mul(-0.67).add(wz.mul(2.15)).add(t.mul(1.48)));
-    const p3 = sin(wx.mul(1.18).add(wz.mul(0.88)).sub(t.mul(1.72)));
-    const p4 = sin(wx.mul(-1.62).add(wz.mul(3.45)).add(t.mul(2.1)));
-    const p5 = sin(wx.mul(2.35).sub(wz.mul(4.2)).add(t.mul(2.65)));
+    const p1 = sin(wx.mul(0.38).add(wz.mul(1.28)).add(t.mul(1.12)));
+    const p2 = sin(wx.mul(-0.64).add(wz.mul(2.08)).add(t.mul(1.44)));
+    const p3 = sin(wx.mul(1.16).add(wz.mul(0.86)).sub(t.mul(1.68)));
+    const p4 = sin(wx.mul(-1.68).add(wz.mul(3.52)).add(t.mul(2.05)));
+    const p5 = sin(wx.mul(2.42).sub(wz.mul(4.35)).add(t.mul(2.6)));
     const chop = p1.mul(0.28).add(p2.mul(0.24)).add(p3.mul(0.2)).add(p4.mul(0.16)).add(p5.mul(0.12)).mul(0.5).add(0.5);
-    // Subtle dark-teal vs midnight-navy macro depth variation
-    const depthPatch = sin(wx.mul(0.14).add(wz.mul(0.19)).add(t.mul(0.2))).mul(0.5).add(0.5);
-    const crest = smoothstep(float(0.76), float(0.94), chop);
-    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.11), uv().y.add(p3.mul(0.025))));
-    const foam = edgeSurf.mul(chop.mul(0.65).add(0.35));
-    const deepWater = mix(color(colorAHex), color(colorBHex), chop.mul(0.45).add(depthPatch.mul(0.22)));
-    mat.colorNode = deepWater.add(color(0x7ac8f4).mul(crest.mul(0.32))).add(color(0xe2f4ff).mul(foam.mul(0.6)));
+    const depthPatch = sin(wx.mul(0.13).add(wz.mul(0.18)).add(t.mul(0.18))).mul(0.5).add(0.5);
+    const crest = smoothstep(float(0.72), float(0.92), chop);
+    const specGlint = smoothstep(float(0.87), float(0.98), chop);
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.12), uv().y.add(p3.mul(0.028))));
+    const foam = edgeSurf.mul(chop.mul(0.68).add(0.32));
+    const deepWater = mix(color(colorAHex), color(colorBHex), chop.mul(0.48).add(depthPatch.mul(0.22)));
+    mat.colorNode = deepWater
+      .add(color(0x6ec4f2).mul(crest.mul(0.36)))
+      .add(color(0xeaf8ff).mul(specGlint.mul(0.55)))
+      .add(color(0xe4f5ff).mul(foam.mul(0.66)));
   }
   return mat;
 }

@@ -412,18 +412,37 @@ export class TacticalAudio {
 
   public playRadioBeep(urgent = false): void {
     if (!this.ctx || !this.sfxGain) return;
+    this.sfxPlayedCount++;
     const now = this.ctx.currentTime;
+    // Crisp tactical walkie-talkie squelch open + dual-tone military comms chime + filtered static burst
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(urgent ? 1040 : 760, now);
-    osc.frequency.setValueAtTime(urgent ? 1480 : 980, now + 0.07);
-    g.gain.setValueAtTime(0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.frequency.setValueAtTime(urgent ? 1040 : 780, now);
+    osc.frequency.setValueAtTime(urgent ? 1520 : 1020, now + 0.065);
+    g.gain.setValueAtTime(0.15, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(g);
     g.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.19);
+    osc.stop(now + 0.18);
+
+    if (this.noiseBuffer) {
+      const sq = this.ctx.createBufferSource();
+      sq.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(urgent ? 2250 : 1850, now + 0.04);
+      bp.Q.value = 3.2;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.linearRampToValueAtTime(0.085, now + 0.06);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      sq.connect(bp);
+      bp.connect(sg);
+      sg.connect(this.sfxGain);
+      sq.start(now + 0.03, Math.random() * 0.4, 0.23);
+    }
   }
 
   public playUiClick(confirm = false): void {

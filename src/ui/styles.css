@@ -301,6 +301,23 @@ body,
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
+.status-toast {
+  background: rgba(8, 14, 22, 0.88);
+  border: 1px solid rgba(122, 255, 184, 0.65);
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 0.78em;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.hud-icon-btn.muted-state {
+  border-color: rgba(255, 71, 62, 0.7);
+  color: #ff9c94;
+}
+
 /* Top-Right Radar & Quick Controls */
 .hud-top-right {
   display: flex;
@@ -587,7 +604,7 @@ body,
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
 }
 .menu-card.compact {
-  width: min(520px, 92vw);
+  width: min(560px, 92vw);
 }
 
 .brand-kicker {
@@ -598,10 +615,11 @@ body,
 }
 .brand-title {
   margin: 4px 0 6px;
-  font-size: clamp(1.9rem, 4vw, 3.1rem);
+  font-size: clamp(1.75rem, 3.6vw, 2.75rem);
   font-weight: 900;
-  letter-spacing: 0.1em;
-  line-height: 1.02;
+  letter-spacing: 0.09em;
+  line-height: 1.05;
+  white-space: nowrap;
   background: linear-gradient(180deg, #ffffff 10%, #b4cfe4 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -843,6 +861,16 @@ body,
 }
 .stat-mini strong {
   color: var(--text-main);
+}
+.upgrade-delta {
+  font-size: 0.72em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent-green);
+  background: rgba(75, 227, 122, 0.09);
+  border: 1px solid rgba(75, 227, 122, 0.24);
+  border-radius: 3px;
+  padding: 3px 7px;
 }
 .weapon-actions {
   display: flex;
@@ -1158,7 +1186,7 @@ body,
     transform: none;
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 138px);
     display: grid;
-    grid-template-columns: 78px 1fr 88px;
+    grid-template-columns: 74px 1fr 82px;
     grid-template-rows: repeat(3, 44px);
     row-gap: 6px;
     pointer-events: none;
@@ -1168,9 +1196,14 @@ body,
     min-width: 0;
     width: 100%;
     height: 44px;
-    padding: 0 6px;
-    font-size: 0.68em;
+    padding: 0 5px;
+    font-size: 0.66em;
     white-space: nowrap;
+    background: rgba(10, 16, 24, 0.62);
+    border-color: rgba(154, 192, 222, 0.42);
+  }
+  .touch-actions > .touch-btn.charging {
+    background: rgba(12, 22, 34, 0.62);
   }
   /* Left outer-edge weapon column: SWAP / RLD / FRAG */
   .touch-actions > [data-touch='swap'] { grid-column: 1; grid-row: 1; }
@@ -1228,21 +1261,32 @@ body,
     gap: 7px;
     margin-top: 2px;
   }
-  /* Dock Radio/Boss cleanly at top-center right BELOW the mobile vitals strip (ZERO overlap with bottom buttons!) */
+  /* Dock Boss bar cleanly below top-center vitals strip; hide non-essential radio banner so northern aim lane stays 100% open! */
   .hud-center-top {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
-    top: 58px;
+    top: 52px;
     bottom: auto;
-    max-width: 340px;
+    max-width: 318px;
     pointer-events: none;
   }
   .radio-banner {
-    font-size: 0.58em;
+    display: none !important;
+  }
+  .boss-bar-wrap {
+    padding: 4px 8px;
+  }
+  .boss-bar-header {
+    font-size: 0.64em;
+    margin-bottom: 3px;
+  }
+  .boss-bar-track {
+    height: 7px;
+  }
+  .status-toast {
+    font-size: 0.6em;
     padding: 2px 8px;
-    white-space: nowrap;
-    opacity: 0.88;
   }
   .radar-canvas {
     width: 72px;
@@ -1252,12 +1296,13 @@ body,
     padding: 3px 6px;
     font-size: 0.62em;
   }
-  /* Dock Vitals + Stamina + Ammo right at TOP-CENTER edge (y: 6px) alongside Wave & Radar! */
+  /* Dock Vitals + Stamina + Ammo + Active Reload Bar right at TOP-CENTER edge (y: 6px) alongside Wave & Radar! */
   .mobile-top-strip {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 4px 10px;
     position: fixed;
     top: 6px;
     left: 50%;
@@ -1267,6 +1312,11 @@ body,
     border: 1px solid var(--panel-border);
     border-radius: 5px;
     padding: 5px 10px;
+  }
+  .mob-reload-wrap {
+    width: 100%;
+    height: 7px;
+    margin: 2px 0 0;
   }
   .mob-vitals {
     display: flex;

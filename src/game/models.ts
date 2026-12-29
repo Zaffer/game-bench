@@ -20,12 +20,24 @@ export interface CharacterRig {
   muzzleLight?: THREE.PointLight;
   weaponGroup: THREE.Group;
   laserLine?: THREE.Mesh;
+  footRing?: THREE.Mesh;
   rotors?: THREE.Object3D[];
   turret?: THREE.Group;
   shieldMesh?: THREE.Mesh;
   hpBarGroup?: THREE.Group;
   hpBarFill?: THREE.Mesh;
   flashMaterials: THREE.MeshStandardMaterial[];
+}
+
+const SHARED_MAT_CACHE = new Map<string, THREE.Material>();
+
+function getSharedMat<T extends THREE.Material>(key: string, factory: () => T): T {
+  const existing = SHARED_MAT_CACHE.get(key);
+  if (existing) return existing as T;
+  const created = factory();
+  created.userData.shared = true;
+  SHARED_MAT_CACHE.set(key, created);
+  return created;
 }
 
 function makeMat(
@@ -60,22 +72,33 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   const root = new THREE.Group();
   const flashMaterials: THREE.MeshStandardMaterial[] = [];
 
-  const armorMat = makeMat(0x5e7892, 0.44, 0.42, 0x000000, 0, getArmorTex(textures, 0x627e98));
-  const clothMat = makeMat(0x74886e, 0.72, 0.12);
+  const armorMat = makeMat(0x526b82, 0.44, 0.44, 0x000000, 0, getArmorTex(textures, 0x58728a));
+  const clothMat = makeMat(0x3a4842, 0.76, 0.14);
   const patchMat = makeMat(0xf5a623, 0.4, 0.25, 0xf5a623, 0.55);
-  const darkMetal = makeMat(0x28303a, 0.38, 0.7);
-  const visorMat = makeMat(0x4bf0ff, 0.15, 0.2, 0x38e2ff, 1.8);
+  const darkMetal = makeMat(0x232b34, 0.36, 0.74);
+  const visorMat = makeMat(0x4bf0ff, 0.15, 0.2, 0x38e2ff, 1.85);
   flashMaterials.push(armorMat, clothMat);
 
-  // Legs
-  const legGeo = new THREE.BoxGeometry(0.28, 0.68, 0.3);
+  // Articulated Tactical Boots + Knee-Padded Trousers (merged per leg!)
+  const makeLegGeo = () => {
+    const thigh = new THREE.BoxGeometry(0.27, 0.36, 0.29);
+    thigh.translate(0, 0.18, 0);
+    const shin = new THREE.BoxGeometry(0.24, 0.32, 0.26);
+    shin.translate(0, -0.14, 0.02);
+    const knee = new THREE.BoxGeometry(0.26, 0.14, 0.1);
+    knee.translate(0, 0.02, -0.14);
+    const boot = new THREE.BoxGeometry(0.26, 0.16, 0.36);
+    boot.translate(0, -0.28, -0.04);
+    return mergeParts([thigh, shin, knee, boot]);
+  };
+  const legGeo = makeLegGeo();
   const leftLeg = new THREE.Mesh(legGeo, clothMat);
-  leftLeg.position.set(-0.2, 0.36, 0);
+  leftLeg.position.set(-0.2, 0.38, 0);
   leftLeg.castShadow = true;
   root.add(leftLeg);
 
   const rightLeg = new THREE.Mesh(legGeo, clothMat);
-  rightLeg.position.set(0.2, 0.36, 0);
+  rightLeg.position.set(0.2, 0.38, 0);
   rightLeg.castShadow = true;
   root.add(rightLeg);
 
@@ -120,13 +143,19 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
   sRG.translate(0.48, 0.62, 0);
   upperBody.add(new THREE.Mesh(mergeParts([sLG, sRG]), patchMat));
 
-  // Merged Tactical Arms (1 draw call)
-  const armRG = new THREE.BoxGeometry(0.18, 0.18, 0.52);
-  armRG.translate(0.38, 0.44, -0.26);
-  const armLG = new THREE.BoxGeometry(0.18, 0.18, 0.56);
-  armLG.rotateY(-0.45);
-  armLG.translate(-0.22, 0.42, -0.34);
-  upperBody.add(new THREE.Mesh(mergeParts([armRG, armLG]), clothMat));
+  // Merged Tactical Sleeves + Forearms + Gloves (proper articulated proportions — 1 draw call!)
+  const upperR = new THREE.BoxGeometry(0.21, 0.22, 0.34);
+  upperR.translate(0.44, 0.48, -0.14);
+  const foreR = new THREE.BoxGeometry(0.18, 0.18, 0.36);
+  foreR.rotateY(0.18);
+  foreR.translate(0.38, 0.42, -0.38);
+  const upperL = new THREE.BoxGeometry(0.21, 0.22, 0.36);
+  upperL.rotateY(-0.34);
+  upperL.translate(-0.38, 0.47, -0.18);
+  const foreL = new THREE.BoxGeometry(0.18, 0.18, 0.44);
+  foreL.rotateY(-0.62);
+  foreL.translate(-0.14, 0.42, -0.46);
+  upperBody.add(new THREE.Mesh(mergeParts([upperR, foreR, upperL, foreL]), clothMat));
 
   // Merged Radio pack + antenna (1 draw call)
   const packG = new THREE.BoxGeometry(0.52, 0.54, 0.24);
@@ -172,7 +201,7 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
 
   const muzzleLight = new THREE.PointLight(0xffcf70, 0, 10, 2);
   muzzleLight.position.set(0, 0.12, -1.2);
-  muzzleLight.visible = false;
+  muzzleLight.visible = true;
   weaponGroup.add(muzzleLight);
 
   // Sleek thin translucent additive tactical laser beam (clamped strictly to aim/hit point!)
@@ -215,6 +244,7 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
     muzzleLight,
     weaponGroup,
     laserLine,
+    footRing,
     flashMaterials,
   };
 
@@ -223,18 +253,27 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
 }
 
 export function setPlayerWeaponVisual(rig: CharacterRig, weapon: WeaponId): void {
-  // Remove previous weapon meshes (keep muzzlePoint, muzzleFlash, laserLine)
+  // Remove & properly dispose previous weapon meshes (keep muzzlePoint, muzzleFlash, muzzleLight, laserLine)
   const keep = new Set<THREE.Object3D>([rig.muzzlePoint, rig.muzzleFlash]);
+  if (rig.muzzleLight) keep.add(rig.muzzleLight);
   if (rig.laserLine) keep.add(rig.laserLine);
   for (let i = rig.weaponGroup.children.length - 1; i >= 0; i--) {
     const child = rig.weaponGroup.children[i];
     if (!keep.has(child)) {
       rig.weaponGroup.remove(child);
+      const m = child as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) {
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) {
+          if (!mat.userData?.shared) mat.dispose();
+        }
+      }
     }
   }
 
-  const gunMetal = makeMat(0x20252c, 0.35, 0.78);
-  const gunTan = makeMat(0x7a6a50, 0.55, 0.25);
+  const gunMetal = getSharedMat('weap_gunMetal', () => makeMat(0x20252c, 0.35, 0.78));
+  const gunTan = getSharedMat('weap_gunTan', () => makeMat(0x7a6a50, 0.55, 0.25));
 
   if (weapon === 'shotgun') {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.92), gunMetal);
@@ -304,22 +343,24 @@ export function buildEnemyRig(
   // Slightly lift albedo & apply riveted camo armor plating so actors & bosses read with crisp military fidelity
   const liftedPrimary = new THREE.Color(primaryHex).offsetHSL(0, 0.02, 0.06).getHex();
   const bodyMat = makeMat(liftedPrimary, 0.54, 0.34, 0x000000, 0, getArmorTex(textures, liftedPrimary));
-  const darkMat = makeMat(0x2a313a, 0.46, 0.62);
-  const accentMat = makeMat(accentHex, 0.28, 0.25, accentHex, 1.05);
-  flashMaterials.push(bodyMat, darkMat);
+  const darkMat = getSharedMat('enemy_darkMat', () => makeMat(0x262d36, 0.46, 0.62));
+  const accentMat = getSharedMat(`enemy_acc_${accentHex}`, () => makeMat(accentHex, 0.28, 0.25, accentHex, 1.05));
+  flashMaterials.push(bodyMat);
 
   const upperBody = new THREE.Group();
   const weaponGroup = new THREE.Group();
   const muzzlePoint = new THREE.Object3D();
   const muzzleFlash = new THREE.Mesh(
     new THREE.ConeGeometry(0.22, 0.55, 6),
-    new THREE.MeshBasicMaterial({
-      color: 0xffaa44,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
+    getSharedMat('enemy_mflash', () =>
+      new THREE.MeshBasicMaterial({
+        color: 0xffaa44,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    )
   );
   muzzleFlash.rotation.x = -Math.PI / 2;
   muzzleFlash.visible = false;
@@ -694,80 +735,114 @@ export function buildEnemyRig(
     muzzleFlash.scale.setScalar(1.9);
     weaponGroup.add(muzzlePoint, muzzleFlash);
   } else {
-    // Bipedal Infantry (grunt, breacher, heavy, sniper, mortar)
-    const scale = type === 'heavy' ? 1.35 : type === 'mortar' ? 1.12 : 1.0;
+    // Bipedal Tactical Infantry (grunt, breacher, heavy, sniper, mortar)
+    // Properly proportioned articulated armor + merged draw calls (cuts 10 -> 4 draw calls per enemy!)
+    const s = type === 'heavy' ? 1.35 : type === 'mortar' ? 1.12 : 1.0;
 
-    leftLeg.position.set(-0.2 * scale, 0.33 * scale, 0);
-    leftLeg.scale.setScalar(scale);
-    rightLeg.position.set(0.2 * scale, 0.33 * scale, 0);
-    rightLeg.scale.setScalar(scale);
+    leftLeg.position.set(-0.2 * s, 0.33 * s, 0);
+    leftLeg.scale.setScalar(s);
+    leftLeg.castShadow = false;
+    rightLeg.position.set(0.2 * s, 0.33 * s, 0);
+    rightLeg.scale.setScalar(s);
+    rightLeg.castShadow = false;
     root.add(leftLeg, rightLeg);
 
-    upperBody.position.set(0, 0.66 * scale, 0);
+    upperBody.position.set(0, 0.66 * s, 0);
     root.add(upperBody);
 
-    const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(0.72 * scale, 0.72 * scale, 0.45 * scale),
-      bodyMat
-    );
-    torso.position.set(0, 0.36 * scale, 0);
-    torso.castShadow = true;
-    upperBody.add(torso);
+    // 1. Merged Armor Core (Plate Carrier + Front Pouches + Angled Shoulder Pauldrons + Rear Pack) -> 1 draw call!
+    const bodyGeos: THREE.BufferGeometry[] = [];
+    const torsoG = new THREE.BoxGeometry(0.74 * s, 0.72 * s, 0.46 * s);
+    torsoG.translate(0, 0.36 * s, 0);
+    bodyGeos.push(torsoG);
+    const rigPlate = new THREE.BoxGeometry(0.58 * s, 0.46 * s, 0.14 * s);
+    rigPlate.translate(0, 0.4 * s, -0.24 * s);
+    bodyGeos.push(rigPlate);
+    const padL = new THREE.BoxGeometry(0.28 * s, 0.24 * s, 0.4 * s);
+    padL.rotateZ(0.22);
+    padL.translate(-0.46 * s, 0.58 * s, 0);
+    const padR = new THREE.BoxGeometry(0.28 * s, 0.24 * s, 0.4 * s);
+    padR.rotateZ(-0.22);
+    padR.translate(0.46 * s, 0.58 * s, 0);
+    bodyGeos.push(padL, padR);
+    const pack = new THREE.BoxGeometry(0.5 * s, 0.52 * s, 0.24 * s);
+    pack.translate(0, 0.4 * s, 0.31 * s);
+    bodyGeos.push(pack);
 
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.29 * scale, 10, 8), darkMat);
-    helmet.position.set(0, 0.9 * scale, 0);
-    helmet.castShadow = true;
-    upperBody.add(helmet);
+    const bodyMesh = new THREE.Mesh(mergeParts(bodyGeos), bodyMat);
+    bodyMesh.castShadow = true;
+    upperBody.add(bodyMesh);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38 * scale, 0.11 * scale, 0.15 * scale), accentMat);
-    visor.position.set(0, 0.9 * scale, -0.22 * scale);
-    upperBody.add(visor);
+    // 2. Merged Dark Tactical Gear (Beveled Helmet + Brim + Armored Sleeves + Weapon + Class Hardware) -> 1 draw call!
+    const darkGeos: THREE.BufferGeometry[] = [];
+    const helmetG = new THREE.SphereGeometry(0.3 * s, 10, 8);
+    helmetG.scale(1, 0.9, 1.08);
+    helmetG.translate(0, 0.92 * s, 0);
+    const brimG = new THREE.CylinderGeometry(0.31 * s, 0.33 * s, 0.07 * s, 10);
+    brimG.translate(0, 0.85 * s, -0.04 * s);
+    darkGeos.push(helmetG, brimG);
 
-    // Archetype signature silhouettes so every enemy class reads instantly at 3/4 view!
+    // Proper dark armored tactical arms gripping the rifle (NEVER thin salmon stick arms!)
+    const armRG = new THREE.BoxGeometry(0.19 * s, 0.19 * s, 0.52 * s);
+    armRG.translate(0.38 * s, 0.42 * s, -0.26 * s);
+    const armLG = new THREE.BoxGeometry(0.19 * s, 0.19 * s, 0.56 * s);
+    armLG.rotateY(-0.48);
+    armLG.translate(-0.2 * s, 0.4 * s, -0.35 * s);
+    darkGeos.push(armRG, armLG);
+
+    const gunLen = type === 'sniper' ? 1.55 : type === 'heavy' ? 1.18 : 0.96;
+    const gunG = new THREE.BoxGeometry(0.14 * s, 0.19 * s, gunLen);
+    gunG.translate(0.34 * s, 0.4 * s, -0.35 * s - gunLen * 0.35);
+    const magG = new THREE.BoxGeometry(0.09 * s, 0.24 * s, 0.14 * s);
+    magG.translate(0.34 * s, 0.26 * s, -0.45 * s);
+    darkGeos.push(gunG, magG);
+
+    // 3. Merged Glowing Class Accent (Visor + Archetype Silhouette Highlights) -> 1 draw call!
+    const accGeos: THREE.BufferGeometry[] = [];
+    const visorG = new THREE.BoxGeometry(0.38 * s, 0.11 * s, 0.15 * s);
+    visorG.translate(0, 0.91 * s, -0.23 * s);
+    accGeos.push(visorG);
+
     if (type === 'heavy') {
-      // Massive ballistic riot shield with glowing amber visor slit + armored shoulder domes
-      shieldMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.22, 1.62, 0.18),
-        makeMat(0x283038, 0.4, 0.75)
-      );
-      shieldMesh.position.set(-0.34, 0.46, -0.68);
-      shieldMesh.castShadow = true;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.22, 0.2), accentMat);
-      stripe.position.set(0, 0.38, 0);
-      shieldMesh.add(stripe);
-      upperBody.add(shieldMesh);
+      // Massive ballistic riot shield with glowing amber visor slit
+      const shG = new THREE.BoxGeometry(1.22, 1.62, 0.18);
+      shG.translate(-0.34, 0.46, -0.68);
+      darkGeos.push(shG);
+      const stG = new THREE.BoxGeometry(1.24, 0.22, 0.2);
+      stG.translate(-0.34, 0.84, -0.68);
+      accGeos.push(stG);
     } else if (type === 'mortar') {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.48, 8), darkMat);
-      tube.rotation.x = 0.52;
-      tube.position.set(0.32, 0.78, 0.22);
-      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.56, 0.34), bodyMat);
-      pack.position.set(-0.08, 0.44, 0.34);
-      upperBody.add(tube, pack);
+      const tubeG = new THREE.CylinderGeometry(0.16, 0.19, 1.48, 8);
+      tubeG.rotateX(0.52);
+      tubeG.translate(0.32, 0.78, 0.22);
+      darkGeos.push(tubeG);
     } else if (type === 'sniper') {
-      // Recon mantle/cape + long glowing optic scope
-      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.14), darkMat);
-      cape.rotation.x = 0.28;
-      cape.position.set(0, 0.36, 0.34);
-      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.52, 6), accentMat);
-      scope.rotation.x = Math.PI / 2;
-      scope.position.set(0.34, 0.56, -0.58);
-      upperBody.add(cape, scope);
+      const capeG = new THREE.BoxGeometry(0.76, 0.72, 0.14);
+      capeG.rotateX(0.28);
+      capeG.translate(0, 0.36, 0.34);
+      darkGeos.push(capeG);
+      const scopeG = new THREE.CylinderGeometry(0.06, 0.06, 0.52, 6);
+      scopeG.rotateX(Math.PI / 2);
+      scopeG.translate(0.34, 0.56, -0.58);
+      accGeos.push(scopeG);
     } else if (type === 'breacher') {
-      // Aggressive crimson-striped assault shoulder pauldrons
-      const pL = new THREE.BoxGeometry(0.32, 0.28, 0.46);
-      pL.translate(-0.5, 0.58, 0);
-      const pR = new THREE.BoxGeometry(0.32, 0.28, 0.46);
-      pR.translate(0.5, 0.58, 0);
-      upperBody.add(new THREE.Mesh(mergeParts([pL, pR]), accentMat));
+      const pL = new THREE.BoxGeometry(0.32, 0.12, 0.42);
+      pL.translate(-0.48, 0.66, 0);
+      const pR = new THREE.BoxGeometry(0.32, 0.12, 0.42);
+      pR.translate(0.48, 0.66, 0);
+      accGeos.push(pL, pR);
     }
 
-    weaponGroup.position.set(0.34 * scale, 0.4 * scale, -0.35 * scale);
-    upperBody.add(weaponGroup);
+    const darkGearMesh = new THREE.Mesh(mergeParts(darkGeos), darkMat);
+    darkGearMesh.castShadow = true;
+    upperBody.add(darkGearMesh);
 
-    const gunLen = type === 'sniper' ? 1.55 : type === 'heavy' ? 1.15 : 0.95;
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.14 * scale, 0.18 * scale, gunLen), darkMat);
-    gun.position.set(0, 0, -gunLen * 0.35);
-    weaponGroup.add(gun);
+    const accMesh = new THREE.Mesh(mergeParts(accGeos), accentMat);
+    accMesh.castShadow = false;
+    upperBody.add(accMesh);
+
+    weaponGroup.position.set(0.34 * s, 0.4 * s, -0.35 * s);
+    upperBody.add(weaponGroup);
 
     muzzlePoint.position.set(0, 0.04, -gunLen * 0.85);
     muzzleFlash.position.copy(muzzlePoint.position);
@@ -779,13 +854,15 @@ export function buildEnemyRig(
   const ringR = isBoss ? 2.55 : type === 'tank' ? 1.85 : type === 'heavy' ? 1.05 : 0.72;
   const threatRing = new THREE.Mesh(
     new THREE.RingGeometry(ringR - 0.12, ringR, 20),
-    new THREE.MeshBasicMaterial({
-      color: isBoss ? 0xff2a3c : accentHex,
-      transparent: true,
-      opacity: isBoss ? 0.78 : 0.46,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
+    getSharedMat(`enemy_ring_${isBoss ? 'boss' : accentHex}`, () =>
+      new THREE.MeshBasicMaterial({
+        color: isBoss ? 0xff2a3c : accentHex,
+        transparent: true,
+        opacity: isBoss ? 0.78 : 0.46,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    )
   );
   threatRing.rotation.x = -Math.PI / 2;
   threatRing.position.y = 0.05;
@@ -801,16 +878,20 @@ export function buildEnemyRig(
 
   const hpBg = new THREE.Mesh(
     new THREE.PlaneGeometry(barW + 0.08, 0.2),
-    new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    getSharedMat('enemy_hp_bg', () =>
+      new THREE.MeshBasicMaterial({ color: 0x0b0e12, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    )
   );
   const hpFillGeo = new THREE.PlaneGeometry(barW, 0.12);
   hpFillGeo.translate(barW / 2, 0, 0);
   const hpBarFill = new THREE.Mesh(
     hpFillGeo,
-    new THREE.MeshBasicMaterial({
-      color: isBoss ? 0xff3b30 : 0xff5a36,
-      side: THREE.DoubleSide,
-    })
+    getSharedMat(`enemy_hp_fill_${isBoss ? 'boss' : 'std'}`, () =>
+      new THREE.MeshBasicMaterial({
+        color: isBoss ? 0xff3b30 : 0xff5a36,
+        side: THREE.DoubleSide,
+      })
+    )
   );
   hpBarFill.position.set(-barW / 2, 0, 0.01);
   hpBarGroup.add(hpBg, hpBarFill);
