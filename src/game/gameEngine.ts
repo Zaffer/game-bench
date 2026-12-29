@@ -1277,10 +1277,10 @@ export class GameEngine {
     }
     this.arena.updateAmbient(dt);
     this.arena.updateSunTarget(this.playerX, this.playerZ);
-    // Hit flash tint
-    const pFlash = this.hitFlashTimer > 0 ? 0.65 : 0;
+    // Subtle warm shield/armor rim flash on hit (NEVER flat bubblegum-pink washout!)
+    const pFlash = this.hitFlashTimer > 0 ? 0.28 : 0;
     for (const m of this.playerRig.flashMaterials) {
-      m.emissive.setHex(pFlash > 0 ? 0xff2222 : 0x000000);
+      m.emissive.setHex(pFlash > 0 ? 0xffb855 : 0x000000);
       m.emissiveIntensity = pFlash;
     }
 
@@ -1771,10 +1771,10 @@ export class GameEngine {
         continue;
       }
 
-      // Sync position from Rapier body + hard cover depenetration (ZERO enemies clipping into containers!)
+      // Sync position from Rapier body + hard cover depenetration (wider boss clearance prevents barrel/ring container clipping!)
       const pos = e.body.translation();
       const dep = e.def.isBoss
-        ? this.pushOutOfStaticCovers(pos.x, pos.z, e.def.radius + 0.25)
+        ? this.pushOutOfStaticCovers(pos.x, pos.z, e.def.radius + 0.8)
         : this.pushOutOfCovers(pos.x, pos.z, e.def.radius + 0.18);
       e.x = Math.max(-this.currentOp.halfWidth + 1, Math.min(this.currentOp.halfWidth - 1, dep.x));
       e.z = Math.max(this.arena.playableMinZ, Math.min(this.currentOp.halfDepth - 1, dep.z));
@@ -2517,7 +2517,7 @@ export class GameEngine {
       remaining -= absorbed;
     }
     this.playerHp = Math.max(0, this.playerHp - remaining);
-    this.hitFlashTimer = 0.16;
+    this.hitFlashTimer = 0.095;
     this.invulnTimer = 0.24;
     this.damageVignette = Math.min(1, this.damageVignette + 0.55);
     this.tacticalCamera.addShake(0.45);

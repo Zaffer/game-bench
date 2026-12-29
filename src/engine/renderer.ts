@@ -167,8 +167,8 @@ export class TacticalRenderer {
       const rp = new THREE.RenderPipeline(this.renderer);
       const scenePass = pass(this.scene, camera);
       const sceneColor = scenePass.getTextureNode('output');
-      // Subtle selective HDR bloom — makes lava, muzzle flashes, tracers, explosions & orbital beams glow without washing out daytime sand/snow!
-      const bloomPass = bloom(sceneColor, 0.26, 0.36, 0.86);
+      // Selective HDR bloom — makes lava, muzzle flashes, tracers, explosions & beacons glow with genuine AAA punch!
+      const bloomPass = bloom(sceneColor, 0.36, 0.42, 0.8);
       rp.outputNode = sceneColor.add(bloomPass);
       this.renderPipeline = rp;
       this.pipelineCamera = camera;

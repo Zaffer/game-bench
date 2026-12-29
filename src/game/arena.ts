@@ -333,24 +333,28 @@ export class ArenaBuilder {
         this.group.add(dishGroup);
         this.radarDishes.push(dishGroup);
 
-        // Sweeping volumetric corner watchtower searchlight beam (brings Main Menu & night bases alive!)
-        const beamPivot = new THREE.Group();
-        beamPivot.position.set(cx, 7.1, cz);
-        beamPivot.rotation.y = idx === 0 ? 0.65 : -2.45;
-        const beamGeo = new THREE.ConeGeometry(4.2, 28, 12, 1, true);
-        beamGeo.rotateX(Math.PI / 2 - 0.34);
-        beamGeo.translate(0, -4.6, 13.5);
-        const beamMat = new THREE.MeshBasicMaterial({
-          color: theme.accentLightColor,
-          transparent: true,
-          opacity: isDarkMap ? 0.11 : 0.055,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        beamPivot.add(new THREE.Mesh(beamGeo, beamMat));
-        this.group.add(beamPivot);
-        this.searchlights.push(beamPivot);
+        // Sweeping volumetric corner watchtower searchlight beam (skip north water corner on dock so no teal cone clips the ocean!)
+        if (!(theme.groundKind === 'dock' && idx === 0)) {
+          const beamPivot = new THREE.Group();
+          beamPivot.position.set(cx, 7.1, cz);
+          beamPivot.rotation.y = idx === 0 ? 0.65 : -2.45;
+          const beamGeo = new THREE.ConeGeometry(4.2, 28, 12, 1, true);
+          beamGeo.rotateX(Math.PI / 2 - 0.34);
+          beamGeo.translate(0, -4.6, 13.5);
+          const beamMat = this.getMat(`beam_${theme.accentLightColor}_${isDarkMap}`, () =>
+            new THREE.MeshBasicMaterial({
+              color: theme.accentLightColor,
+              transparent: true,
+              opacity: isDarkMap ? 0.065 : 0.045,
+              blending: THREE.AdditiveBlending,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            })
+          );
+          beamPivot.add(new THREE.Mesh(beamGeo, beamMat));
+          this.group.add(beamPivot);
+          this.searchlights.push(beamPivot);
+        }
       }
 
       // On night/dark maps ONLY, add a physical Floodlight Lamp Pole right beside the light pool!
@@ -1167,14 +1171,27 @@ export class ArenaBuilder {
         })
       );
 
-      // Merged Sandbag Bunkers
-      const sandbagMat = new THREE.MeshStandardMaterial({ color: 0xbda275, roughness: 0.92 });
+      // Curved Staggered Woven-Burlap Sandbag Emplacements (rounded capsules — NEVER flat rectangular bricks!)
+      const sandbagMat = this.getMat('sandbag_burlap_mat', () =>
+        new THREE.MeshStandardMaterial({
+          map: textures.getSandbagTexture(),
+          roughness: 0.94,
+          metalness: 0.04,
+        })
+      );
       const bagGeos: THREE.BufferGeometry[] = [];
       for (const sx of [-9.5, 9.5]) {
-        for (let row = 0; row < 2; row++) {
-          for (let col = -1; col <= 1; col++) {
-            const bg = new THREE.BoxGeometry(1.15, 0.42, 0.72);
-            bg.translate(sx + col * 1.18, 0.22 + row * 0.4, -6.5 + (row % 2) * 0.12);
+        this.pushStaticContactAo(sx, -6.5, 5.2, 2.1);
+        for (let row = 0; row < 3; row++) {
+          const cols = row === 2 ? [-1.0, 0, 1.0] : [-1.5, -0.5, 0.5, 1.5];
+          for (const col of cols) {
+            const bg = new THREE.CapsuleGeometry(0.24, 0.62, 5, 8);
+            bg.rotateZ(Math.PI / 2);
+            bg.scale(1.0, 0.72, 1.18);
+            const curveZ = Math.abs(col) * 0.16;
+            const yaw = col * -0.14;
+            bg.rotateY(yaw);
+            bg.translate(sx + col * 1.04, 0.18 + row * 0.31, -6.5 + curveZ + (row % 2) * 0.06);
             bagGeos.push(bg);
           }
         }
@@ -1420,15 +1437,35 @@ export class ArenaBuilder {
       domeGroup.position.set(0, 0, -12.8);
       this.pushStaticContactAo(0, -12.8, 9.2, 9.2);
 
-      const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.85, 1.85, 16), steelMat);
-      domeBase.position.y = 0.92;
-      domeBase.castShadow = true;
+      const domeBaseMat = this.getMat('radome_base_concrete', () =>
+        new THREE.MeshStandardMaterial({
+          map: textures.getConcreteTexture('#586b7c'),
+          roughness: 0.72,
+          metalness: 0.28,
+        })
+      );
+      const baseGeos: THREE.BufferGeometry[] = [];
+      const cyl = new THREE.CylinderGeometry(3.45, 3.9, 1.85, 16);
+      cyl.translate(0, 0.92, 0);
+      baseGeos.push(cyl);
+      const collar = new THREE.CylinderGeometry(3.65, 3.65, 0.28, 16);
+      collar.translate(0, 1.72, 0);
+      baseGeos.push(collar);
+      // 6 Armored Concrete Buttress Ribs around the radar pedestal
+      for (let r = 0; r < 6; r++) {
+        const ang = (r / 6) * Math.PI * 2;
+        const rib = new THREE.BoxGeometry(0.52, 1.72, 0.86);
+        rib.rotateY(-ang);
+        rib.translate(Math.sin(ang) * 3.68, 0.86, Math.cos(ang) * 3.68);
+        baseGeos.push(rib);
+      }
+      addMergedBatch(domeGroup, baseGeos, domeBaseMat, true, true);
 
       const cyanBand = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.52, 3.52, 0.24, 16),
-        new THREE.MeshBasicMaterial({ color: 0x38e2ff })
+        new THREE.CylinderGeometry(3.52, 3.52, 0.18, 16),
+        this.getMat('radome_cyan', () => new THREE.MeshBasicMaterial({ color: 0x38e2ff }))
       );
-      cyanBand.position.y = 1.84;
+      cyanBand.position.y = 1.9;
 
       const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(3.12, 1), domeMat);
       dome.position.y = 3.25;
@@ -1448,7 +1485,7 @@ export class ArenaBuilder {
       dishRig.add(mast, dish);
       this.radarDishes.push(dishRig);
 
-      domeGroup.add(domeBase, cyanBand, dome, wire, dishRig);
+      domeGroup.add(cyanBand, dome, wire, dishRig);
       this.group.add(domeGroup);
       const domeBody = physics.createStaticBox(0, 2.2, -12.8, 3.6, 2.2, 3.6, COLLISION_GROUPS.COVER);
       this.covers.push({

@@ -561,6 +561,20 @@ export class TextureBank {
       ctx.fillRect(x, y, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
     }
 
+    // Organic oil stains, blast scorch smudges & irregular asphalt patches to break up slab tiling!
+    for (let i = 0; i < 22; i++) {
+      const ox = rand() * w;
+      const oy = 70 + rand() * (h - 140);
+      const rad = 28 + rand() * 68;
+      const og = ctx.createRadialGradient(ox, oy, 4, ox, oy, rad);
+      og.addColorStop(0, kind === 'arctic' ? 'rgba(22, 36, 48, 0.26)' : 'rgba(12, 10, 8, 0.34)');
+      og.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Aircraft/vehicle rubber tire skid tracks & weathered shoulder stripes
     ctx.fillStyle = kind === 'arctic' ? 'rgba(26, 40, 54, 0.22)' : 'rgba(10, 10, 8, 0.28)';
     for (const ty of [136, 184, 328, 376]) {
@@ -642,6 +656,43 @@ export class TextureBank {
     ctx.fillRect(0, 200, 512, 56);
 
     const tex = configureRepeat(new THREE.CanvasTexture(c), 1, 1, true);
+    this.propCache.set(key, tex);
+    return tex;
+  }
+
+  public getSandbagTexture(): THREE.CanvasTexture {
+    const key = 'sandbag_burlap';
+    const existing = this.propCache.get(key);
+    if (existing) return existing;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const rand = seededRandom(519);
+    ctx.fillStyle = '#bfa374';
+    ctx.fillRect(0, 0, 128, 128);
+    // Woven burlap cross-hatch weave & desert dust shading
+    for (let y = 0; y < 128; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? 'rgba(72, 54, 30, 0.16)' : 'rgba(245, 224, 180, 0.14)';
+      ctx.fillRect(0, y, 128, 2);
+    }
+    for (let x = 0; x < 128; x += 4) {
+      ctx.fillStyle = x % 8 === 0 ? 'rgba(72, 54, 30, 0.12)' : 'rgba(245, 224, 180, 0.1)';
+      ctx.fillRect(x, 0, 2, 128);
+    }
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(65, 48, 24, 0.2)' : 'rgba(240, 218, 175, 0.18)';
+      ctx.fillRect(rand() * 128, rand() * 128, 2, 2);
+    }
+    // Stitched bag seam near ends
+    ctx.strokeStyle = 'rgba(58, 42, 22, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 10, 120, 108);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
     this.propCache.set(key, tex);
     return tex;
   }

@@ -717,11 +717,12 @@ body,
   font-size: 0.78em;
 }
 .btn:disabled {
-  opacity: 0.42;
-  filter: grayscale(0.75);
+  opacity: 0.64;
+  filter: grayscale(0.45);
   border-style: dashed;
-  background: rgba(18, 24, 30, 0.72);
-  color: #8896a4;
+  border-color: rgba(160, 184, 206, 0.36);
+  background: rgba(18, 26, 34, 0.84);
+  color: #b8c8d8;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
@@ -827,7 +828,8 @@ body,
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
 }
 .weapon-card {
   background: rgba(18, 26, 36, 0.92);
@@ -881,11 +883,13 @@ body,
 }
 .armory-sticky-footer {
   position: sticky;
-  bottom: -16px;
-  margin: 0 -16px -16px;
-  padding: 12px 16px 16px;
-  background: linear-gradient(180deg, rgba(11, 17, 24, 0.72), rgba(11, 17, 24, 0.98) 34%);
-  border-top: 1px solid rgba(138, 174, 204, 0.22);
+  bottom: -20px;
+  margin: 0 -14px -20px;
+  padding: 12px 14px 16px;
+  background: #0b1118;
+  border-top: 1px solid rgba(138, 174, 204, 0.36);
+  box-shadow: 0 -10px 22px rgba(6, 10, 16, 0.96);
+  z-index: 4;
 }
 
 /* Settings Grid */

@@ -157,7 +157,7 @@ export class UiManager {
           <div class="hud-top-right">
             <div class="hud-quick-btns ui-interactive">
               <span class="fps-badge" id="hud-fps" style="display:none;">60 FPS</span>
-              <button class="hud-icon-btn" id="hud-btn-mute" title="Mute / Unmute Audio">SFX</button>
+              <button class="hud-icon-btn" id="hud-btn-mute" title="Mute / Unmute Master Audio">AUDIO</button>
               <button class="hud-icon-btn" id="hud-btn-fs" title="Fullscreen (F11)">FULLSCREEN</button>
               <button class="hud-icon-btn" id="hud-btn-pause" title="Pause (Esc)">PAUSE</button>
             </div>
@@ -1143,7 +1143,7 @@ export class UiManager {
 
     // HUD Quick-Mute button label
     const isMuted = this.engine.save.settings.muted;
-    this.elMuteBtn.textContent = isMuted ? 'MUTED' : 'SFX';
+    this.elMuteBtn.textContent = isMuted ? 'MUTED' : 'AUDIO';
     this.elMuteBtn.classList.toggle('muted-state', isMuted);
 
     // Color-coded FPS badge (green >=45, amber 25-44, red <25)
@@ -1188,6 +1188,10 @@ export class UiManager {
     const shortTag = activeSupDef.id === 'airstrike' ? 'A-10' : activeSupDef.id === 'sentry' ? 'TURR' : activeSupDef.id === 'supply' ? 'MED' : 'EMP';
     this.elTouchSupportBtn.classList.toggle('accent', supReady);
     this.elTouchSupportBtn.classList.toggle('charging', !supReady);
+    const fillPct = Math.max(0, Math.min(100, Math.round((s.supportCharge / activeSupDef.chargeCost) * 100)));
+    this.elTouchSupportBtn.style.background = supReady
+      ? ''
+      : `linear-gradient(90deg, rgba(56, 226, 255, 0.34) ${fillPct}%, rgba(12, 22, 34, 0.68) ${fillPct}%)`;
     this.elTouchSupportBtn.textContent = supReady
       ? `CALL ${shortTag}`
       : supCd > 0

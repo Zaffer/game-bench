@@ -564,17 +564,17 @@ export class VfxSystem {
   }
 
   public spawnExplosion(x: number, y: number, z: number, radius = 4.0, colorHex = 0xff6b22, isDeploy = false): void {
-    // Stage 1: Tight Searing Golden-Orange Explosion Nucleus (crisp punch — NEVER a huge pale bubble!)
+    // Stage 1: Blazing Golden-Orange Incandescent Explosion Core (high-contrast fiery heart inside dark soot!)
     const cSlot = this.cores[this.coreCursor];
     this.coreCursor = (this.coreCursor + 1) % this.maxCores;
     cSlot.active = true;
     cSlot.x = x;
-    cSlot.y = Math.max(0.65, y + 0.45);
+    cSlot.y = Math.max(0.75, y + 0.55);
     cSlot.z = z;
-    cSlot.maxRadius = isDeploy ? radius * 0.24 : radius * 0.28;
-    cSlot.maxLife = isDeploy ? 0.12 : 0.16;
+    cSlot.maxRadius = isDeploy ? radius * 0.28 : radius * 0.42;
+    cSlot.maxLife = isDeploy ? 0.16 : 0.28;
     cSlot.life = cSlot.maxLife;
-    cSlot.colorHex = colorHex;
+    cSlot.colorHex = isDeploy ? colorHex : 0xff6200;
 
     // Dynamic 3D PointLight illuminates nearby containers, Humvees & bosses on hardware GPU!
     if (this.enableDynamicLights) {
