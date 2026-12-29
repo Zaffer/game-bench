@@ -134,8 +134,9 @@ function about(html) {
 // player: on X the card is the page itself, in a frame inside the post (a player card). X makes the
 // frame as wide as the post, about 560 pixels on a desktop, and takes only its shape from the size
 // given here. X's frame has limits: alert, confirm and prompt do nothing in it, and neither does a
-// download or a pointer lock. Fullscreen works. The browser keeps the storage of a framed page apart,
-// so the saves in a post are not those on the site.
+// download or a pointer lock. Fullscreen works. The frame's own scrolling is off, so the site's pages
+// scroll inside their body there (site/frame.js). The browser keeps the storage of a framed page
+// apart, so the saves in a post are not those on the site.
 const PLAYER = { width: 600, height: 600 };
 function share({ path, title, says, picture, player }) {
   if (!site) return '';
