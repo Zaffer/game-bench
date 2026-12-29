@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Iron Spearhead Completion Badge">
+  <defs>
+    <linearGradient id="shieldBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1c2a3a"/>
+      <stop offset="100%" stop-color="#0b1118"/>
+    </linearGradient>
+    <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe07a"/>
+      <stop offset="50%" stop-color="#f5a623"/>
+      <stop offset="100%" stop-color="#b86b0b"/>
+    </linearGradient>
+    <linearGradient id="spearLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#d2e4f4"/>
+      <stop offset="100%" stop-color="#7c98b4"/>
+    </linearGradient>
+    <linearGradient id="spearDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ba6be"/>
+      <stop offset="100%" stop-color="#3c5166"/>
+    </linearGradient>
+    <linearGradient id="cyanCore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a8f8ff"/>
+      <stop offset="100%" stop-color="#1ec8ff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer bold armored tactical shield (reads crisply at 32x32) -->
+  <path d="M32 3 L56 12 V35 C56 48 45 57 32 61 C19 57 8 48 8 35 V12 Z"
+        fill="url(#shieldBg)" stroke="url(#goldRim)" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- Subtle dark inner bevel plate -->
+  <path d="M32 9 L50 15.8 V34.5 C50 44.5 41.5 51.8 32 55.2 C22.5 51.8 14 44.5 14 34.5 V15.8 Z"
+        fill="#101924" stroke="#2c435a" stroke-width="1.6"/>
+
+  <!-- Gold Victory Chevron Wings -->
+  <path d="M16 40 L32 30 L48 40 L48 46.5 L32 36.5 L16 46.5 Z" fill="url(#goldRim)"/>
+
+  <!-- Iconic Iron Spearhead (high-contrast two-tone beveled blade) -->
+  <polygon points="32,12 19,35 32,30" fill="url(#spearLight)"/>
+  <polygon points="32,12 45,35 32,30" fill="url(#spearDark)"/>
+
+  <!-- Glowing Tactical Cyan Core Diamond -->
+  <polygon points="32,19 27,29 32,33 37,29" fill="url(#cyanCore)"/>
+
+  <!-- Bold Gold Victory Star at Bottom Apex -->
+  <polygon points="32,41.5 34.1,46 39,46.5 35.3,49.8 36.3,54.5 32,52 27.7,54.5 28.7,49.8 25,46.5 29.9,46"
+           fill="#ffe07a"/>
+</svg>
