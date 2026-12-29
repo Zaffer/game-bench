@@ -60,6 +60,8 @@
 // The share card: what a link shows where it is shared (X, Slack, a chat). Each page gets Open Graph
 // tags for it, which X reads too. A game's card has the game's cover, or its own first picture. The site's card is
 // dist/card.jpg: a picture the same Chrome takes of a page made here, with the games' pictures in it.
+// On X the card of a game and of the rank page is a player: X shows the page itself inside the post,
+// to use there, with the picture before it is started. The other places show the picture.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, normalize } from 'path';
@@ -125,7 +127,13 @@ function about(html) {
 // The tags for one page. path: the page's place on the site ('' for the rank page, 'legal/').
 // picture: { path, alt, width?, height? } with a path in dist/, or none for a card of words alone.
 // X takes the title, the words and the picture from the Open Graph tags, and only the card's kind from its own.
-function share({ path, title, says, picture }) {
+// player: on X the card is the page itself, in a frame inside the post (a player card). X makes the
+// frame as wide as the post, about 560 pixels on a desktop, and takes only its shape from the size
+// given here. X's frame has limits: alert, confirm and prompt do nothing in it, and neither does a
+// download or a pointer lock. Fullscreen works. The browser keeps the storage of a framed page apart,
+// so the saves in a post are not those on the site.
+const PLAYER = { width: 600, height: 600 };
+function share({ path, title, says, picture, player }) {
   if (!site) return '';
   const tags = [
     `<link rel="canonical" href="${attr(`${site}/${path}`)}">`,
@@ -140,7 +148,15 @@ function share({ path, title, says, picture }) {
     if (picture.width) tags.push(`<meta property="og:image:width" content="${picture.width}">`, `<meta property="og:image:height" content="${picture.height}">`);
     tags.push(`<meta property="og:image:alt" content="${attr(picture.alt)}">`, `<meta name="twitter:image:alt" content="${attr(picture.alt)}">`);
   }
-  tags.push(`<meta name="twitter:card" content="${picture ? 'summary_large_image' : 'summary'}">`);
+  if (player && picture) { // X shows no player without a picture
+    tags.push(
+      '<meta name="twitter:card" content="player">',
+      `<meta name="twitter:player" content="${attr(`${site}/${path}`)}">`,
+      `<meta name="twitter:player:width" content="${PLAYER.width}">`,
+      `<meta name="twitter:player:height" content="${PLAYER.height}">`,
+      `<meta name="twitter:image" content="${attr(`${site}/${picture.path}`)}">`,
+    );
+  } else tags.push(`<meta name="twitter:card" content="${picture ? 'summary_large_image' : 'summary'}">`);
   return tags.join('\n');
 }
 // Puts tags at the end of the head of one of the site's own pages.
@@ -462,6 +478,7 @@ for (const g of games) {
     title: `${made.title} · Game Bench`,
     says: made.tagline || front.says,
     picture: first && { path: first, alt: made.cover ? `The cover of the game ${made.title}` : `A screen from the game ${made.title}` },
+    player: true,
   }));
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;
   const since = [fixes.length && `${fixes.length} fix${fixes.length > 1 ? 'es' : ''}`, edits && `${edits} direct edit${edits > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
@@ -470,8 +487,8 @@ for (const g of games) {
 
 // The site's own pages: one card for all of them, each with its own title and description.
 const picture = await card(out);
-head('index.html', share({ path: '', ...front, picture }));
-head('scoreboard/index.html', share({ path: '', ...front, picture })); // this page only sends the visitor on to the rank page
+head('index.html', share({ path: '', ...front, picture, player: true }));
+head('scoreboard/index.html', share({ path: '', ...front, picture, player: true })); // this page only sends the visitor on to the rank page
 const legal = about(readFileSync(join(dist, 'legal/index.html'), 'utf8'));
 head('legal/index.html', share({ path: 'legal/', title: legal.title, says: legal.says || front.says, picture }));
 if (server) server.stop(true);
