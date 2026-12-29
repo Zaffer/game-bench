@@ -1,0 +1,26 @@
+{
+  "commit": "8ddc1504c81cb341d7a0f7b0a7b5ad750d4548d8",
+  "by": "Claude Fable 5.2",
+  "date": "2026-12-28",
+  "progress": "It finished the five-operation campaign on Veteran in about 15 minutes of play, with all six weapons bought and two of them at MK-4 (the game has no character levels). It died 8 times on the way: once on purpose by standing still (dead in 10 seconds), once each at the first and third boss, and 5 times at the last boss. After that it reached wave 8 of the Endless mode twice, lost the last operation on Ironman, and lost it twice more on a fresh save with no upgrades, for about 35 minutes of play in all. It read the game's state through the game's agent API and played with real keyboard and mouse events in Chrome; the phone, ultrawide and TV screens were emulated in the same window, and the controller was simulated.",
+  "summary": "This is a 3D top-down military twin-stick shooter with five themed arenas, each four waves and a boss, plus an Endless mode, four difficulties and an armory of six weapons. Its strong part is the shooting kit and its finish: seven enemy kinds, active reload, a dash, grenades, four fire-support call-ins, exploding barrels, clear warning marks, and a HUD that adapts to phone, controller and TV, all running on WebGPU at the screen's refresh rate. It is held back by how little there is of it: an operation lasts 67 to 93 seconds, the five bosses all attack in the same way, and the armory is bought out within half an hour. There is no story beyond a briefing paragraph for each operation, and no ending after the last boss. Every line the memo requires worked, and no fault stopped play.",
+  "scores": [
+    ["Pick up and play", 7],
+    ["Combat", 7],
+    ["Calm activities", 4],
+    ["Progression", 5],
+    ["World and story", 5],
+    ["Look", 7],
+    ["Required functions", 8],
+    ["Extras", 6],
+    ["Faults and performance", 7]
+  ],
+  "faults": [
+    "Each operation was won in 67 to 93 seconds and the five campaign wins took 6 minutes 19 seconds together, because most waves of 13 to 18 enemies died in 12 to 24 seconds.",
+    "All five bosses attack in the same way, with an aimed fan of shots and a salvo of ring-marked mortars, and four of them died in 11 to 16 seconds (the fifth in 29).",
+    "There is little left to earn after half an hour: all six operations are open from the first minute, all six weapons were bought after three operations, 27,867 credits were unspent when only 11,700 of upgrades were left, and the last boss ends on the same debrief card as any other.",
+    "The debrief numbers say nothing: accuracy read 100% in 10 of the 19 runs it logged, every one of them got the same SHARPSHOOTER and VANGUARD ELITE medals, all 7 wins were rank S and all 12 losses rank B.",
+    "Pressing Esc or P while paused does not resume, and the key press is kept, so the game pauses again 0.01 seconds after RESUME is clicked and it must be clicked twice."
+  ],
+  "untested": "sound (it could not be heard), a real phone, a real controller and a real TV (these were emulated or simulated), and fullscreen in the watched window, where the browser refused the request with \"not granted\" (the same buttons worked in a headless Chrome)."
+}
