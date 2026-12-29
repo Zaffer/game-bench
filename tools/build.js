@@ -43,9 +43,10 @@
 //           page shows that as a line under the scores, with the list of the fixes. A fix with
 //           "free": true is of a fault that had a way round it: it is listed, and costs nothing.
 //
-// config.json: { site, api, count, check }
+// config.json: { site, x, api, count, check }
 //   site   the address the site is served at (https://gamebench.party), for the tags that say what a link
 //          to a page shows where it is shared (the share card, below). Left out: no such tags.
+//   x      the account on X that the share cards name as the site's (@name), or left out for none.
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
 //   check  the site key of the Turnstile widget that checks a person is there on a first visit, to the
 //          rank page or to a game, and before a vote or a new cloud save code, or left out for no
@@ -127,7 +128,8 @@ function about(html) {
 }
 // The tags for one page. path: the page's place on the site ('' for the rank page, 'legal/').
 // picture: { path, alt, width?, height? } with a path in dist/, or none for a card of words alone.
-// X takes the title, the words and the picture from the Open Graph tags, and only the card's kind from its own.
+// X has tags of its own for the title, the words and the picture, and takes them from the Open Graph
+// tags when a page has none. Each page gets both, since X's old rules ask for its own on a player card.
 // player: on X the card is the page itself, in a frame inside the post (a player card). X makes the
 // frame as wide as the post, about 560 pixels on a desktop, and takes only its shape from the size
 // given here. X's frame has limits: alert, confirm and prompt do nothing in it, and neither does a
@@ -149,6 +151,8 @@ function share({ path, title, says, picture, player }) {
     if (picture.width) tags.push(`<meta property="og:image:width" content="${picture.width}">`, `<meta property="og:image:height" content="${picture.height}">`);
     tags.push(`<meta property="og:image:alt" content="${attr(picture.alt)}">`, `<meta name="twitter:image:alt" content="${attr(picture.alt)}">`);
   }
+  tags.push(`<meta name="twitter:title" content="${attr(title)}">`, `<meta name="twitter:description" content="${attr(says)}">`);
+  if (config.x) tags.push(`<meta name="twitter:site" content="${attr(config.x)}">`);
   if (player && picture) { // X shows no player without a picture
     tags.push(
       '<meta name="twitter:card" content="player">',
@@ -159,6 +163,22 @@ function share({ path, title, says, picture, player }) {
     );
   } else tags.push(`<meta name="twitter:card" content="${picture ? 'summary_large_image' : 'summary'}">`);
   return tags.join('\n');
+}
+// The width and height of a JPEG picture, from the file's own first lines. → {} if they are not found.
+function size(file) {
+  try {
+    const b = readFileSync(file);
+    if (b[0] !== 0xff || b[1] !== 0xd8) return {};
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) return {};
+      const mark = b[i + 1];
+      if (mark === 0xff) i += 1; // a fill byte
+      else if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+      else if (mark === 0x01 || (mark >= 0xd0 && mark <= 0xd8)) i += 2; // a part with no length
+      else i += 2 + b.readUInt16BE(i + 2);
+    }
+  } catch (e) { /* no such file */ }
+  return {};
 }
 // Puts tags at the end of the head of one of the site's own pages.
 function head(file, tags) {
@@ -478,7 +498,7 @@ for (const g of games) {
     path: `${g.slug}/`,
     title: `${made.title} · Game Bench`,
     says: made.tagline || front.says,
-    picture: first && { path: first, alt: made.cover ? `The cover of the game ${made.title}` : `A screen from the game ${made.title}` },
+    picture: first && { path: first, alt: made.cover ? `The cover of the game ${made.title}` : `A screen from the game ${made.title}`, ...size(join(dist, first)) },
     player: true,
   }));
   const test = !started ? 'no start test' : started.ok ? 'starts' : `errors as it starts: ${started.errors.join('; ')}`;

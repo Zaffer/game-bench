@@ -1,5 +1,6 @@
 {
   "site": "https://gamebench.party",
+  "x": "@_jameswiles",
   "api": "/api",
   "count": "https://gamebench.goatcounter.com/count",
   "check": "0x4AAAAAAGtLvNKKBW2E6TUO"
