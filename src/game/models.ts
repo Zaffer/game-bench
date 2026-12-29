@@ -253,6 +253,8 @@ export function buildPlayerRig(textures?: TextureBank): CharacterRig {
 }
 
 export function setPlayerWeaponVisual(rig: CharacterRig, weapon: WeaponId): void {
+  if (rig.weaponGroup.userData.activeWeapon === weapon) return;
+  rig.weaponGroup.userData.activeWeapon = weapon;
   // Remove & properly dispose previous weapon meshes (keep muzzlePoint, muzzleFlash, muzzleLight, laserLine)
   const keep = new Set<THREE.Object3D>([rig.muzzlePoint, rig.muzzleFlash]);
   if (rig.muzzleLight) keep.add(rig.muzzleLight);

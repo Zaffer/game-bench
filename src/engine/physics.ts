@@ -34,10 +34,11 @@ export class PhysicsWorld {
   }
 
   public resetWorld(): void {
+    this.groundBody = null;
+    this.trackedBodies.clear();
     if (this.world) {
       this.world.free();
     }
-    this.trackedBodies.clear();
     const RAPIER = this.RAPIER;
     this.world = new RAPIER.World({ x: 0, y: -22, z: 0 });
     this.world.integrationParameters.dt = PHYSICS_DT;

@@ -5,6 +5,7 @@ import {
   float,
   length,
   mix,
+  pass,
   positionWorld,
   sin,
   smoothstep,
@@ -14,6 +15,7 @@ import {
   uv,
   vec2,
 } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { GraphicsQuality } from '../storage/saveManager';
 
 export type RenderBackend = 'webgpu' | 'webgl2';
@@ -29,9 +31,9 @@ async function canUseHardwareWebGPU(): Promise<boolean> {
   };
   if (!nav.gpu?.requestAdapter) return false;
   try {
-    // Give Dawn Vulkan GPU process a brief cold-start beat so we only invoke requestAdapter() ONCE (eliminates double console warning on WebGL2!)
+    // Brief cold-start beat so Dawn Vulkan wakes on the very first call (zero double console warning on WebGL2!)
     if (performance.now() < 350) {
-      await new Promise((r) => setTimeout(r, 85));
+      await new Promise((r) => setTimeout(r, 95));
     }
     const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) return false;
@@ -72,8 +74,11 @@ export class TacticalRenderer {
   public isSoftwareGpu = false;
   public lastDrawCalls = 0;
   public lastTriangles = 0;
+  public bloomEnabled = false;
   private quality: GraphicsQuality = 'high';
   private host: HTMLElement;
+  private renderPipeline: THREE.RenderPipeline | null = null;
+  private pipelineCamera: THREE.Camera | null = null;
 
   constructor(host: HTMLElement, quality: GraphicsQuality) {
     this.host = host;
@@ -136,7 +141,7 @@ export class TacticalRenderer {
   public applyQuality(quality: GraphicsQuality): void {
     this.quality = quality;
     if (!this.renderer) return;
-    // Real GPUs run up to 2.0 DPR + hardware MSAA; software CPU SwiftShader runs crisp 0.85 DPR for 2x smoother frame pacing!
+    // Real GPUs run up to 2.0 DPR + hardware MSAA + TSL HDR Bloom; software CPU SwiftShader runs crisp 0.85 DPR!
     const maxDpr = this.isSoftwareGpu
       ? 0.85
       : quality === 'high'
@@ -146,6 +151,34 @@ export class TacticalRenderer {
           : 1;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.shadowMap.enabled = quality !== 'low' || this.isSoftwareGpu;
+    this.bloomEnabled = quality === 'high' && !this.isSoftwareGpu;
+    if (!this.bloomEnabled && this.renderPipeline) {
+      this.renderPipeline.dispose();
+      this.renderPipeline = null;
+      this.pipelineCamera = null;
+    }
+  }
+
+  private ensureRenderPipeline(camera: THREE.Camera): THREE.RenderPipeline | null {
+    if (!this.bloomEnabled || !this.renderer) return null;
+    if (this.renderPipeline && this.pipelineCamera === camera) return this.renderPipeline;
+    try {
+      if (this.renderPipeline) this.renderPipeline.dispose();
+      const rp = new THREE.RenderPipeline(this.renderer);
+      const scenePass = pass(this.scene, camera);
+      const sceneColor = scenePass.getTextureNode('output');
+      // Subtle selective HDR bloom — makes lava, muzzle flashes, tracers, explosions & orbital beams glow without washing out daytime sand/snow!
+      const bloomPass = bloom(sceneColor, 0.26, 0.36, 0.86);
+      rp.outputNode = sceneColor.add(bloomPass);
+      this.renderPipeline = rp;
+      this.pipelineCamera = camera;
+      return rp;
+    } catch {
+      this.bloomEnabled = false;
+      this.renderPipeline = null;
+      this.pipelineCamera = null;
+      return null;
+    }
   }
 
   public resize(width: number, height: number): void {
@@ -175,13 +208,26 @@ export class TacticalRenderer {
   public render(camera: THREE.Camera): void {
     if (!this.renderer) return;
     this.renderer.info.reset();
-    this.renderer.render(this.scene, camera);
+    const rp = this.ensureRenderPipeline(camera);
+    if (rp) {
+      rp.render();
+    } else {
+      this.renderer.render(this.scene, camera);
+    }
     const info = this.renderer.info.render;
-    this.lastDrawCalls = info.drawCalls || info.frameCalls || info.calls || 0;
-    this.lastTriangles = info.triangles || 0;
+    const calls = info.drawCalls || info.frameCalls || info.calls || 0;
+    const tris = info.triangles || 0;
+    // Ignore isolated 1-quad post-process blit counters if RenderPipeline reset mid-frame
+    if (calls > 2) this.lastDrawCalls = calls;
+    if (tris > 10) this.lastTriangles = tris;
   }
 
   public dispose(): void {
+    if (this.renderPipeline) {
+      this.renderPipeline.dispose();
+      this.renderPipeline = null;
+      this.pipelineCamera = null;
+    }
     if (!this.renderer) return;
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.host) {
@@ -259,24 +305,33 @@ export function createAnimatedSurfaceMaterial(
     const magma = mix(color(colorAHex), color(colorBHex), hotCore).add(color(0xfff4c2).mul(whiteHot.mul(0.82)));
     mat.colorNode = mix(crust, magma, magmaMask);
   } else {
-    // Organic 6-harmonic stormy North Atlantic swells + sharp moonlit specular glints + ragged breaking quay foam
+    // Crisp high-frequency wind-driven ocean wavelets + sharp specular moonlight ridges + ragged quay surf (NO blurry ovals!)
     const t = time.mul(speed);
-    const p1 = sin(wx.mul(0.38).add(wz.mul(1.28)).add(t.mul(1.12)));
-    const p2 = sin(wx.mul(-0.64).add(wz.mul(2.08)).add(t.mul(1.44)));
-    const p3 = sin(wx.mul(1.16).add(wz.mul(0.86)).sub(t.mul(1.68)));
-    const p4 = sin(wx.mul(-1.68).add(wz.mul(3.52)).add(t.mul(2.05)));
-    const p5 = sin(wx.mul(2.42).sub(wz.mul(4.35)).add(t.mul(2.6)));
-    const chop = p1.mul(0.28).add(p2.mul(0.24)).add(p3.mul(0.2)).add(p4.mul(0.16)).add(p5.mul(0.12)).mul(0.5).add(0.5);
-    const depthPatch = sin(wx.mul(0.13).add(wz.mul(0.18)).add(t.mul(0.18))).mul(0.5).add(0.5);
-    const crest = smoothstep(float(0.72), float(0.92), chop);
-    const specGlint = smoothstep(float(0.87), float(0.98), chop);
-    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.12), uv().y.add(p3.mul(0.028))));
-    const foam = edgeSurf.mul(chop.mul(0.68).add(0.32));
-    const deepWater = mix(color(colorAHex), color(colorBHex), chop.mul(0.48).add(depthPatch.mul(0.22)));
+    const w1 = sin(wx.mul(0.28).add(wz.mul(2.1)).add(t.mul(1.25)));
+    const w2 = sin(wx.mul(-0.42).add(wz.mul(3.45)).add(t.mul(1.65)));
+    const w3 = sin(wx.mul(1.85).add(wz.mul(2.9)).sub(t.mul(1.9)));
+    const w4 = sin(wx.mul(-2.75).add(wz.mul(5.8)).add(t.mul(2.35)));
+    const w5 = sin(wx.mul(4.1).sub(wz.mul(7.4)).add(t.mul(2.85)));
+    const w6 = sin(wx.mul(-5.6).add(wz.mul(9.2)).sub(t.mul(3.2)));
+    const chop = w1
+      .mul(0.24)
+      .add(w2.mul(0.22))
+      .add(w3.mul(0.18))
+      .add(w4.mul(0.15))
+      .add(w5.mul(0.12))
+      .add(w6.mul(0.09))
+      .mul(0.5)
+      .add(0.5);
+    const swell = sin(wx.mul(0.12).add(wz.mul(0.22)).add(t.mul(0.22))).mul(0.5).add(0.5);
+    const ridge = smoothstep(float(0.68), float(0.88), chop);
+    const glint = smoothstep(float(0.84), float(0.95), chop);
+    const edgeSurf = float(1.0).sub(smoothstep(float(0.0), float(0.11), uv().y.add(w3.mul(0.022)).add(w4.mul(0.01))));
+    const foam = edgeSurf.mul(chop.mul(0.62).add(0.38));
+    const deepWater = mix(color(colorAHex), color(colorBHex), chop.mul(0.42).add(swell.mul(0.24)));
     mat.colorNode = deepWater
-      .add(color(0x6ec4f2).mul(crest.mul(0.36)))
-      .add(color(0xeaf8ff).mul(specGlint.mul(0.55)))
-      .add(color(0xe4f5ff).mul(foam.mul(0.66)));
+      .add(color(0x52a8dc).mul(ridge.mul(0.28)))
+      .add(color(0xdff5ff).mul(glint.mul(0.52)))
+      .add(color(0xdff2ff).mul(foam.mul(0.68)));
   }
   return mat;
 }

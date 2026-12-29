@@ -71,6 +71,9 @@ const state = agent.getState();
 //   barrels: [
 //     { id, x, z, hp, radius }
 //   ],
+//   covers: [
+//     { kind, x, z, hx, hz, destructible }
+//   ],
 //   boss: { name, hp, maxHp, phase, x, z } | null,
 //   arenaBounds: { halfWidth, halfDepth },
 //   performance: { fps, backend: "webgpu"|"webgl2", physics: "rapier3d-simd"|"rapier3d" }

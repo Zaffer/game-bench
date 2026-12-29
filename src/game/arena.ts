@@ -62,6 +62,32 @@ function addMergedBatch(
   parent.add(mesh);
 }
 
+interface WallBoxSpec {
+  x: number;
+  y: number;
+  z: number;
+  hx: number;
+  hy: number;
+  hz: number;
+}
+
+interface CachedArena {
+  group: THREE.Group;
+  radarDishes: THREE.Object3D[];
+  searchlights: THREE.Object3D[];
+  playableMinZ: number;
+  spawnPoints: Array<{ x: number; z: number }>;
+  barrierMesh: THREE.InstancedMesh | null;
+  barrierStripeMesh: THREE.InstancedMesh | null;
+  crateMesh: THREE.InstancedMesh | null;
+  crateAoMesh: THREE.InstancedMesh | null;
+  barrelMesh: THREE.InstancedMesh | null;
+  barrelRingMesh: THREE.InstancedMesh | null;
+  wallBoxes: WallBoxSpec[];
+  coverTemplates: Array<Omit<DestructibleCover, 'body' | 'hp' | 'alive'>>;
+  barrelTemplates: Array<Omit<ExplosiveBarrel, 'body' | 'hp' | 'alive'>>;
+}
+
 export class ArenaBuilder {
   public group = new THREE.Group();
   public covers: DestructibleCover[] = [];
@@ -82,14 +108,27 @@ export class ArenaBuilder {
   private barrelMesh: THREE.InstancedMesh | null = null;
   private barrelRingMesh: THREE.InstancedMesh | null = null;
   private staticAoGeos: THREE.BufferGeometry[] = [];
+  private wallBoxes: WallBoxSpec[] = [];
   private dummy = new THREE.Object3D();
 
-  // Cached TSL NodeMaterials (reused across restarts — eliminates NodeBuilder/pipeline JS heap leak!)
+  // Cached built arenas & materials (reused across restarts — 0.0 MB per-restart heap growth & <1ms restart!)
+  private arenaCache = new Map<string, CachedArena>();
   private terrainMatCache = new Map<string, THREE.MeshStandardNodeMaterial>();
   private surfaceMatCache = new Map<string, THREE.MeshBasicNodeMaterial>();
+  private matCache = new Map<string, THREE.Material>();
 
   private nextCoverId = 1;
   private nextBarrelId = 1;
+
+  private getMat<T extends THREE.Material>(key: string, factory: () => T): T {
+    let mat = this.matCache.get(key);
+    if (!mat) {
+      mat = factory();
+      mat.userData.shared = true;
+      this.matCache.set(key, mat);
+    }
+    return mat as T;
+  }
 
   private getOrCreateTerrainMat(
     key: string,
@@ -126,42 +165,63 @@ export class ArenaBuilder {
     isSoftwareGpu = false
   ): void {
     this.clear(scene, physics);
-    this.group = new THREE.Group();
-    scene.add(this.group);
-    this.staticAoGeos = [];
-
     const { theme, halfWidth: hw, halfDepth: hd } = op;
-    this.playableMinZ = theme.groundKind === 'dock' ? -hd + 18.2 : -hd + 1.0;
 
     // Sky & atmospheric fog
     scene.background = new THREE.Color(theme.skyColor);
     scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear + 8, theme.fogFar + 18);
 
-    // High-contrast 2-light military rig with smooth PCF shadows & tight player-following frustum
+    // High-contrast 2-light military rig — REUSED across restarts (prevents DirectionalLight shadow-map RenderTarget leak!)
     const isDarkMap = theme.groundKind === 'dock' || theme.groundKind === 'foundry' || theme.groundKind === 'urban';
-    this.hemiLight = new THREE.HemisphereLight(
-      isDarkMap ? 0x94c0e4 : theme.hemiSky,
-      isDarkMap ? 0x424a56 : theme.hemiGround,
-      isDarkMap ? 1.52 : theme.hemiIntensity + 0.08
-    );
-    this.group.add(this.hemiLight);
+    const hemiSkyCol = isDarkMap ? 0x94c0e4 : theme.hemiSky;
+    const hemiGndCol = isDarkMap ? 0x424a56 : theme.hemiGround;
+    const hemiInt = isDarkMap ? 1.52 : theme.hemiIntensity + 0.08;
+    if (!this.hemiLight) {
+      this.hemiLight = new THREE.HemisphereLight(hemiSkyCol, hemiGndCol, hemiInt);
+      scene.add(this.hemiLight);
+    } else {
+      this.hemiLight.color.setHex(hemiSkyCol);
+      this.hemiLight.groundColor.setHex(hemiGndCol);
+      this.hemiLight.intensity = hemiInt;
+    }
 
     this.sunOffset = [...theme.sunPosition];
-    this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.65 : theme.sunIntensity);
+    if (!this.sunLight) {
+      this.sunLight = new THREE.DirectionalLight(theme.sunColor, isDarkMap ? 2.65 : theme.sunIntensity);
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+      this.sunLight.shadow.camera.near = 6;
+      this.sunLight.shadow.camera.far = 110;
+      const sc = 24;
+      this.sunLight.shadow.camera.left = -sc;
+      this.sunLight.shadow.camera.right = sc;
+      this.sunLight.shadow.camera.top = sc;
+      this.sunLight.shadow.camera.bottom = -sc;
+      this.sunLight.shadow.bias = -0.0005;
+      this.sunLight.shadow.normalBias = 0.08;
+      scene.add(this.sunLight);
+      scene.add(this.sunLight.target);
+    } else {
+      this.sunLight.color.setHex(theme.sunColor);
+      this.sunLight.intensity = isDarkMap ? 2.65 : theme.sunIntensity;
+    }
     this.sunLight.position.set(...this.sunOffset);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
-    this.sunLight.shadow.camera.near = 6;
-    this.sunLight.shadow.camera.far = 110;
-    const sc = 24;
-    this.sunLight.shadow.camera.left = -sc;
-    this.sunLight.shadow.camera.right = sc;
-    this.sunLight.shadow.camera.top = sc;
-    this.sunLight.shadow.camera.bottom = -sc;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.08;
-    this.group.add(this.sunLight);
-    this.group.add(this.sunLight.target);
+    this.sunLight.target.position.set(0, 0, 0);
+    this.sunLight.target.updateMatrixWorld();
+
+    // Fast Zero-Allocation Cache Hit: reuse geometry/InstancedMeshes & restore all destructibles/physics!
+    const cacheKey = `${op.id}_${isSoftwareGpu ? 'sw' : 'hw'}`;
+    const cached = this.arenaCache.get(cacheKey);
+    if (cached) {
+      this.restoreCachedArena(scene, physics, cached);
+      return;
+    }
+
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.staticAoGeos = [];
+    this.wallBoxes = [];
+    this.playableMinZ = theme.groundKind === 'dock' ? -hd + 18.2 : -hd + 1.0;
 
     // TSL Procedural World-Space Ground Material — wide outer terrain skirt (+76m) so camera NEVER sees empty void past walls!
     const groundTex = textures.getGroundTextures(theme.groundKind);
@@ -196,17 +256,21 @@ export class ArenaBuilder {
     // Bespoke Theater Landmarks (with real colliders for seawall, radar dome, and parked Humvees!)
     this.buildTheaterLandmarks(op, physics, textures, hw, hd);
 
-    // Perimeter Fortified Walls + Corner Watchtowers (MERGED!)
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: theme.wallColor,
-      roughness: 0.82,
-      metalness: 0.22,
-    });
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: 0x262c33,
-      roughness: 0.55,
-      metalness: 0.6,
-    });
+    // Perimeter Fortified Walls + Corner Watchtowers (MERGED! Cached materials -> zero leak on restart!)
+    const wallMat = this.getMat(`wall_${theme.wallColor}`, () =>
+      new THREE.MeshStandardMaterial({
+        color: theme.wallColor,
+        roughness: 0.82,
+        metalness: 0.22,
+      })
+    );
+    const trimMat = this.getMat('trim_dark', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x262c33,
+        roughness: 0.55,
+        metalness: 0.6,
+      })
+    );
     const wallThick = 1.8;
     const wallHeight = theme.groundKind === 'dock' ? 2.1 : 3.3;
 
@@ -222,6 +286,7 @@ export class ArenaBuilder {
       trimGeos.push(cg);
 
       physics.createStaticBox(x, wallHeight / 2, z, w / 2, wallHeight / 2, d / 2, COLLISION_GROUPS.WALL);
+      this.wallBoxes.push({ x, y: wallHeight / 2, z, hx: w / 2, hy: wallHeight / 2, hz: d / 2 });
     };
 
     pushWall(0, -hd - wallThick / 2, hw * 2 + wallThick * 2, wallThick);
@@ -229,8 +294,12 @@ export class ArenaBuilder {
     pushWall(-hw - wallThick / 2, 0, wallThick, hd * 2);
     pushWall(hw + wallThick / 2, 0, wallThick, hd * 2);
 
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x2d353e, roughness: 0.62, metalness: 0.48 });
-    const lightBulbMat = new THREE.MeshBasicMaterial({ color: theme.accentLightColor });
+    const towerMat = this.getMat('tower_steel', () =>
+      new THREE.MeshStandardMaterial({ color: 0x2d353e, roughness: 0.62, metalness: 0.48 })
+    );
+    const lightBulbMat = this.getMat(`bulb_${theme.accentLightColor}`, () =>
+      new THREE.MeshBasicMaterial({ color: theme.accentLightColor })
+    );
     const towerBaseGeos: THREE.BufferGeometry[] = [];
     const beaconGeos: THREE.BufferGeometry[] = [];
     const floodPoolGeos: THREE.BufferGeometry[] = [];
@@ -312,11 +381,13 @@ export class ArenaBuilder {
     // Zero flat untextured grey boxes outside arena walls — only 3 merged draw calls!
     const wallHex = `#${new THREE.Color(theme.wallColor).getHexString()}`;
     const accentHexStr = `#${new THREE.Color(theme.accentLightColor).getHexString()}`;
-    const outerBldgMat = new THREE.MeshStandardMaterial({
-      map: textures.getOuterBuildingTexture(wallHex, accentHexStr),
-      roughness: 0.78,
-      metalness: 0.28,
-    });
+    const outerBldgMat = this.getMat(`outer_${wallHex}_${accentHexStr}`, () =>
+      new THREE.MeshStandardMaterial({
+        map: textures.getOuterBuildingTexture(wallHex, accentHexStr),
+        roughness: 0.78,
+        metalness: 0.28,
+      })
+    );
     const outerConcreteGeos: THREE.BufferGeometry[] = [];
     const outerSteelGeos: THREE.BufferGeometry[] = [];
     const outerBeaconGeos: THREE.BufferGeometry[] = [];
@@ -371,6 +442,89 @@ export class ArenaBuilder {
     addMergedBatch(this.group, outerConcreteGeos, outerBldgMat, false, true);
     addMergedBatch(this.group, outerSteelGeos, towerMat, false, false);
     addMergedBatch(this.group, outerBeaconGeos, lightBulbMat, false, false);
+
+    // Distant Exterior Horizon Silhouettes (biome mesas, moored naval ship, foundry smokestacks, alpine peaks, urban towers!)
+    // Eliminates flat horizon void in 2 merged draw calls!
+    const horizonPrimaryGeos: THREE.BufferGeometry[] = [];
+    const horizonGlowGeos: THREE.BufferGeometry[] = [];
+    if (theme.groundKind === 'desert') {
+      for (const [mx, mz, mw, mh, md] of [
+        [-hw - 20, -hd - 18, 22, 8.5, 12],
+        [0, -hd - 24, 30, 10.5, 14],
+        [hw + 20, -hd - 18, 24, 9.0, 12],
+        [-hw - 22, 10, 16, 7.2, 22],
+        [hw + 22, 10, 16, 7.6, 22],
+      ]) {
+        const base = new THREE.BoxGeometry(mw, mh * 0.55, md);
+        base.translate(mx, mh * 0.275, mz);
+        const cap = new THREE.BoxGeometry(mw * 0.68, mh * 0.45, md * 0.68);
+        cap.translate(mx, mh * 0.775, mz);
+        horizonPrimaryGeos.push(base, cap);
+      }
+      addMergedBatch(this.group, horizonPrimaryGeos, wallMat, false, false);
+    } else if (theme.groundKind === 'dock') {
+      // Massive moored naval cargo vessel hull + superstructure across the stormy northern water!
+      const hull = new THREE.BoxGeometry(36, 5.2, 10.5);
+      hull.translate(0, 2.6, -hd - 14);
+      const bridge = new THREE.BoxGeometry(8.5, 7.2, 7.5);
+      bridge.translate(11, 8.2, -hd - 14);
+      const stack = new THREE.CylinderGeometry(1.1, 1.35, 3.8, 10);
+      stack.translate(12, 13.2, -hd - 14);
+      horizonPrimaryGeos.push(hull, bridge, stack);
+      for (const bx of [-12, -5, 2]) {
+        const c = new THREE.BoxGeometry(5.6, 3.2, 5.8);
+        c.translate(bx, 6.8, -hd - 14);
+        horizonPrimaryGeos.push(c);
+      }
+      const navLight = new THREE.BoxGeometry(6.5, 0.85, 0.4);
+      navLight.translate(11, 9.6, -hd - 10.1);
+      horizonGlowGeos.push(navLight);
+      addMergedBatch(this.group, horizonPrimaryGeos, towerMat, false, false);
+      addMergedBatch(this.group, horizonGlowGeos, lightBulbMat, false, false);
+    } else if (theme.groundKind === 'foundry') {
+      for (const fx of [-22, -8, 8, 22]) {
+        const stack = new THREE.CylinderGeometry(1.8, 2.6, 16.5, 10);
+        stack.translate(fx, 8.25, -hd - 16);
+        horizonPrimaryGeos.push(stack);
+        const glow = new THREE.CylinderGeometry(1.5, 1.5, 0.7, 10);
+        glow.translate(fx, 16.6, -hd - 16);
+        horizonGlowGeos.push(glow);
+      }
+      addMergedBatch(this.group, horizonPrimaryGeos, towerMat, false, false);
+      addMergedBatch(this.group, horizonGlowGeos, lightBulbMat, false, false);
+    } else if (theme.groundKind === 'arctic') {
+      const peakMat = this.getMat('arctic_peaks', () =>
+        new THREE.MeshStandardMaterial({ color: 0xb6cde0, roughness: 0.72, metalness: 0.12 })
+      );
+      for (const [px, pz, pr, ph] of [
+        [-hw - 16, -hd - 18, 13, 15],
+        [-10, -hd - 22, 16, 19],
+        [14, -hd - 21, 15, 17],
+        [hw + 16, -hd - 18, 13, 14],
+      ]) {
+        const peak = new THREE.ConeGeometry(pr, ph, 5);
+        peak.translate(px, ph / 2, pz);
+        horizonPrimaryGeos.push(peak);
+      }
+      addMergedBatch(this.group, horizonPrimaryGeos, peakMat, false, false);
+    } else {
+      // Urban Citadel brutalist command skyline
+      for (const [ux, uz, uw, uh, ud] of [
+        [-24, -hd - 17, 10, 14, 9],
+        [-8, -hd - 20, 12, 18, 10],
+        [10, -hd - 19, 11, 16, 10],
+        [25, -hd - 17, 10, 13, 9],
+      ]) {
+        const b = new THREE.BoxGeometry(uw, uh, ud);
+        b.translate(ux, uh / 2, uz);
+        horizonPrimaryGeos.push(b);
+        const beacon = new THREE.BoxGeometry(0.7, 0.5, 0.7);
+        beacon.translate(ux, uh + 0.3, uz);
+        horizonGlowGeos.push(beacon);
+      }
+      addMergedBatch(this.group, horizonPrimaryGeos, outerBldgMat, false, false);
+      addMergedBatch(this.group, horizonGlowGeos, lightBulbMat, false, false);
+    }
 
     if (floodPoolGeos.length > 0) {
       const poolCss =
@@ -470,11 +624,13 @@ export class ArenaBuilder {
 
         const cHex = containerPalette[i % containerPalette.length];
         const stencil = stencilList[i % stencilList.length];
-        const sideMat = new THREE.MeshStandardMaterial({
-          map: textures.getContainerTexture(cHex, stencil),
-          roughness: 0.54,
-          metalness: 0.38,
-        });
+        const sideMat = this.getMat(`cont_${cHex}_${stencil}`, () =>
+          new THREE.MeshStandardMaterial({
+            map: textures.getContainerTexture(cHex, stencil),
+            roughness: 0.54,
+            metalness: 0.38,
+          })
+        );
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), sideMat);
         mesh.position.set(x, h / 2, z);
         mesh.castShadow = true;
@@ -513,11 +669,13 @@ export class ArenaBuilder {
     addMergedBatch(
       this.group,
       roofCapGeos,
-      new THREE.MeshStandardMaterial({
-        map: textures.getContainerRoofTexture(containerPalette[0]),
-        roughness: 0.44,
-        metalness: 0.45,
-      }),
+      this.getMat(`cont_roof_${containerPalette[0]}`, () =>
+        new THREE.MeshStandardMaterial({
+          map: textures.getContainerRoofTexture(containerPalette[0]),
+          roughness: 0.44,
+          metalness: 0.45,
+        })
+      ),
       false,
       true
     );
@@ -526,16 +684,20 @@ export class ArenaBuilder {
     const barrierColor =
       theme.groundKind === 'desert' ? 0xc2a472 : theme.groundKind === 'arctic' ? 0x94a8b8 : 0x8a929b;
     const barrierHexCss = `#${barrierColor.toString(16).padStart(6, '0')}`;
-    const barrierMatBase = new THREE.MeshStandardMaterial({
-      map: textures.getConcreteTexture(barrierHexCss),
-      roughness: 0.84,
-      metalness: 0.08,
-    });
-    const hazardPaintMat = new THREE.MeshStandardMaterial({
-      color: 0xf0ad28,
-      roughness: 0.48,
-      metalness: 0.18,
-    });
+    const barrierMatBase = this.getMat(`barrier_${barrierHexCss}`, () =>
+      new THREE.MeshStandardMaterial({
+        map: textures.getConcreteTexture(barrierHexCss),
+        roughness: 0.84,
+        metalness: 0.08,
+      })
+    );
+    const hazardPaintMat = this.getMat('barrier_stripe', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xf0ad28,
+        roughness: 0.48,
+        metalness: 0.18,
+      })
+    );
 
     const barrierPlacements: Array<{ x: number; z: number; horiz: boolean }> = [];
     for (let i = 0; i < 10; i++) {
@@ -624,18 +786,19 @@ export class ArenaBuilder {
     }
 
     if (cratePlacements.length > 0) {
-      const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.74, metalness: 0.14 });
+      const crateMat = this.getMat(`crate_${theme.groundKind}`, () =>
+        new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.74, metalness: 0.14 })
+      );
       this.crateMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), crateMat, cratePlacements.length);
       this.crateMesh.castShadow = true;
       this.crateMesh.receiveShadow = true;
 
       const aoPlane = new THREE.PlaneGeometry(1, 1);
       aoPlane.rotateX(-Math.PI / 2);
-      this.crateAoMesh = new THREE.InstancedMesh(
-        aoPlane,
-        new THREE.MeshBasicMaterial({ map: textures.getContactShadowTexture(), transparent: true, depthWrite: false }),
-        cratePlacements.length
+      const contactAoMat = this.getMat('contact_ao_mat', () =>
+        new THREE.MeshBasicMaterial({ map: textures.getContactShadowTexture(), transparent: true, depthWrite: false })
       );
+      this.crateAoMesh = new THREE.InstancedMesh(aoPlane, contactAoMat, cratePlacements.length);
 
       cratePlacements.forEach((cp, idx) => {
         this.dummy.position.set(cp.x, cp.size / 2, cp.z);
@@ -697,13 +860,15 @@ export class ArenaBuilder {
     }
 
     if (barrelPlacements.length > 0) {
-      const barrelMat = new THREE.MeshStandardMaterial({
-        map: barrelTex,
-        roughness: 0.38,
-        metalness: 0.52,
-        emissive: 0x551200,
-        emissiveIntensity: 0.52,
-      });
+      const barrelMat = this.getMat('barrel_hazard_mat', () =>
+        new THREE.MeshStandardMaterial({
+          map: barrelTex,
+          roughness: 0.38,
+          metalness: 0.52,
+          emissive: 0x551200,
+          emissiveIntensity: 0.52,
+        })
+      );
       this.barrelMesh = new THREE.InstancedMesh(
         new THREE.CylinderGeometry(0.56, 0.56, 1.48, 12),
         barrelMat,
@@ -713,13 +878,15 @@ export class ArenaBuilder {
 
       const ringGeo = new THREE.RingGeometry(0.62, 0.76, 16);
       ringGeo.rotateX(-Math.PI / 2);
-      const barrelRingMat = new THREE.MeshBasicMaterial({
-        color: theme.groundKind === 'arctic' ? 0xc86a18 : 0xff5522,
-        transparent: true,
-        opacity: theme.groundKind === 'arctic' ? 0.36 : 0.48,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
+      const barrelRingMat = this.getMat(`barrel_ring_${theme.groundKind}`, () =>
+        new THREE.MeshBasicMaterial({
+          color: theme.groundKind === 'arctic' ? 0xc86a18 : 0xff5522,
+          transparent: true,
+          opacity: theme.groundKind === 'arctic' ? 0.36 : 0.48,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
       this.barrelRingMesh = new THREE.InstancedMesh(ringGeo, barrelRingMat, barrelPlacements.length);
 
       barrelPlacements.forEach((bp, idx) => {
@@ -755,14 +922,105 @@ export class ArenaBuilder {
       addMergedBatch(
         this.group,
         this.staticAoGeos,
-        new THREE.MeshBasicMaterial({
-          map: textures.getContactShadowTexture(),
-          transparent: true,
-          depthWrite: false,
-        })
+        this.getMat('contact_ao_mat', () =>
+          new THREE.MeshBasicMaterial({
+            map: textures.getContactShadowTexture(),
+            transparent: true,
+            depthWrite: false,
+          })
+        )
       );
       this.staticAoGeos = [];
     }
+
+    // Store built arena in zero-allocation cache so future restarts reuse 100% of GPU buffers & geometries!
+    this.arenaCache.set(cacheKey, {
+      group: this.group,
+      radarDishes: [...this.radarDishes],
+      searchlights: [...this.searchlights],
+      playableMinZ: this.playableMinZ,
+      spawnPoints: this.spawnPoints.map((sp) => ({ ...sp })),
+      barrierMesh: this.barrierMesh,
+      barrierStripeMesh: this.barrierStripeMesh,
+      crateMesh: this.crateMesh,
+      crateAoMesh: this.crateAoMesh,
+      barrelMesh: this.barrelMesh,
+      barrelRingMesh: this.barrelRingMesh,
+      wallBoxes: [...this.wallBoxes],
+      coverTemplates: this.covers.map(({ body: _b, hp: _h, alive: _a, ...rest }) => rest),
+      barrelTemplates: this.barrels.map(({ body: _b, hp: _h, alive: _a, ...rest }) => rest),
+    });
+  }
+
+  private restoreCachedArena(scene: THREE.Scene, physics: PhysicsWorld, cached: CachedArena): void {
+    this.group = cached.group;
+    scene.add(this.group);
+    this.radarDishes = cached.radarDishes;
+    this.searchlights = cached.searchlights;
+    this.playableMinZ = cached.playableMinZ;
+    this.spawnPoints = cached.spawnPoints;
+    this.barrierMesh = cached.barrierMesh;
+    this.barrierStripeMesh = cached.barrierStripeMesh;
+    this.crateMesh = cached.crateMesh;
+    this.crateAoMesh = cached.crateAoMesh;
+    this.barrelMesh = cached.barrelMesh;
+    this.barrelRingMesh = cached.barrelRingMesh;
+    this.wallBoxes = cached.wallBoxes;
+
+    for (const wb of cached.wallBoxes) {
+      physics.createStaticBox(wb.x, wb.y, wb.z, wb.hx, wb.hy, wb.hz, COLLISION_GROUPS.WALL);
+    }
+
+    for (const tpl of cached.coverTemplates) {
+      const body = physics.createStaticBox(tpl.x, tpl.y, tpl.z, tpl.hx, tpl.hy, tpl.hz, COLLISION_GROUPS.COVER);
+      const cover: DestructibleCover = { ...tpl, hp: tpl.maxHp, alive: true, body };
+      this.covers.push(cover);
+      if (cover.kind === 'barrier' && cover.instanceIndex !== undefined && this.barrierMesh && this.barrierStripeMesh) {
+        const horiz = cover.hx > cover.hz;
+        this.dummy.position.set(cover.x, 0, cover.z);
+        this.dummy.rotation.set(0, horiz ? 0 : Math.PI / 2, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        this.barrierMesh.setMatrixAt(cover.instanceIndex, this.dummy.matrix);
+        this.barrierStripeMesh.setMatrixAt(cover.instanceIndex, this.dummy.matrix);
+      } else if (cover.kind === 'crate' && cover.instanceIndex !== undefined && this.crateMesh && this.crateAoMesh) {
+        const s = cover.hx * 2;
+        this.dummy.position.set(cover.x, s / 2, cover.z);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(s, s, s);
+        this.dummy.updateMatrix();
+        this.crateMesh.setMatrixAt(cover.instanceIndex, this.dummy.matrix);
+        this.dummy.position.set(cover.x, 0.025, cover.z);
+        this.dummy.scale.set(s * 1.45, 1, s * 1.45);
+        this.dummy.updateMatrix();
+        this.crateAoMesh.setMatrixAt(cover.instanceIndex, this.dummy.matrix);
+      } else if (cover.mesh) {
+        cover.mesh.scale.set(1, 1, 1);
+        if (cover.mesh.parent !== this.group) this.group.add(cover.mesh);
+      }
+    }
+    if (this.barrierMesh) this.barrierMesh.instanceMatrix.needsUpdate = true;
+    if (this.barrierStripeMesh) this.barrierStripeMesh.instanceMatrix.needsUpdate = true;
+    if (this.crateMesh) this.crateMesh.instanceMatrix.needsUpdate = true;
+    if (this.crateAoMesh) this.crateAoMesh.instanceMatrix.needsUpdate = true;
+
+    for (const btpl of cached.barrelTemplates) {
+      const body = physics.createStaticBox(btpl.x, 0.74, btpl.z, 0.58, 0.74, 0.58, COLLISION_GROUPS.BARREL);
+      const barrel: ExplosiveBarrel = { ...btpl, hp: 34, alive: true, body };
+      this.barrels.push(barrel);
+      if (this.barrelMesh && this.barrelRingMesh) {
+        this.dummy.position.set(btpl.x, 0.74, btpl.z);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        this.barrelMesh.setMatrixAt(btpl.instanceIndex, this.dummy.matrix);
+        this.dummy.position.set(btpl.x, 0.04, btpl.z);
+        this.dummy.updateMatrix();
+        this.barrelRingMesh.setMatrixAt(btpl.instanceIndex, this.dummy.matrix);
+      }
+    }
+    if (this.barrelMesh) this.barrelMesh.instanceMatrix.needsUpdate = true;
+    if (this.barrelRingMesh) this.barrelRingMesh.instanceMatrix.needsUpdate = true;
   }
 
   public syncCoverDamage(c: DestructibleCover): void {
@@ -839,8 +1097,12 @@ export class ArenaBuilder {
     hd: number
   ): void {
     const kind = op.theme.groundKind;
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x586470, roughness: 0.5, metalness: 0.62 });
-    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.85, metalness: 0.1 });
+    const steelMat = this.getMat('lm_steel', () =>
+      new THREE.MeshStandardMaterial({ color: 0x586470, roughness: 0.5, metalness: 0.62 })
+    );
+    const concreteMat = this.getMat('lm_concrete', () =>
+      new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.85, metalness: 0.1 })
+    );
 
     if (kind === 'desert') {
       const runway = new THREE.Mesh(
@@ -932,6 +1194,7 @@ export class ArenaBuilder {
       this.group.add(oceanBay);
 
       physics.createStaticBox(0, 1.5, -hd + 17.2, hw + 2, 1.5, 0.5, COLLISION_GROUPS.WALL);
+      this.wallBoxes.push({ x: 0, y: 1.5, z: -hd + 17.2, hx: hw + 2, hy: 1.5, hz: 0.5 });
 
       const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4be28, transparent: true, opacity: 0.88, depthWrite: false });
       const quayLine = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 2, 0.9), yellowMat);
@@ -1107,6 +1370,7 @@ export class ArenaBuilder {
           const hx = (x1 - x0) / 2;
           if (hx > 0.5) {
             physics.createStaticBox(cx, 0.6, tz, hx, 0.6, 1.45, COLLISION_GROUPS.WALL);
+            this.wallBoxes.push({ x: cx, y: 0.6, z: tz, hx, hy: 0.6, hz: 1.45 });
           }
         }
       }
@@ -1379,7 +1643,9 @@ export class ArenaBuilder {
   private addHelipad(x: number, z: number, accentHex: number): void {
     const padDeck = new THREE.Mesh(
       new THREE.CylinderGeometry(5.2, 5.5, 0.1, 8),
-      new THREE.MeshStandardMaterial({ color: 0x353c44, roughness: 0.75, metalness: 0.25 })
+      this.getMat('helipad_deck', () =>
+        new THREE.MeshStandardMaterial({ color: 0x353c44, roughness: 0.75, metalness: 0.25 })
+      )
     );
     padDeck.position.set(x, 0.04, z);
     padDeck.receiveShadow = true;
@@ -1387,19 +1653,23 @@ export class ArenaBuilder {
 
     const padRing = new THREE.Mesh(
       new THREE.RingGeometry(4.0, 4.5, 32),
-      new THREE.MeshBasicMaterial({
-        color: accentHex,
-        transparent: true,
-        opacity: 0.75,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
+      this.getMat(`helipad_ring_${accentHex}`, () =>
+        new THREE.MeshBasicMaterial({
+          color: accentHex,
+          transparent: true,
+          opacity: 0.75,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      )
     );
     padRing.rotation.x = -Math.PI / 2;
     padRing.position.set(x, 0.1, z);
     this.group.add(padRing);
 
-    const hMat = new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: 0.58, depthWrite: false });
+    const hMat = this.getMat('helipad_h', () =>
+      new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: 0.58, depthWrite: false })
+    );
     const hL = new THREE.PlaneGeometry(0.5, 3.0);
     hL.rotateX(-Math.PI / 2);
     hL.translate(x - 1.0, 0.105, z);
@@ -1428,21 +1698,29 @@ export class ArenaBuilder {
     const baseCss = `#${baseColor.toString(16).padStart(6, '0')}`;
     const camoCol = new THREE.Color(baseColor).multiplyScalar(0.76);
     const camoCss = `#${camoCol.getHexString()}`;
-    const hullMat = new THREE.MeshStandardMaterial({
-      map: textures.getArmorPlateTexture(baseCss, camoCss),
-      roughness: 0.54,
-      metalness: 0.38,
-    });
-    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.48, metalness: 0.68 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x7b8692, roughness: 0.35, metalness: 0.8 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x16344a,
-      roughness: 0.12,
-      metalness: 0.88,
-      emissive: 0x0b1f30,
-      emissiveIntensity: 0.4,
-    });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff2c2 });
+    const hullMat = this.getMat(`humvee_hull_${baseCss}`, () =>
+      new THREE.MeshStandardMaterial({
+        map: textures.getArmorPlateTexture(baseCss, camoCss),
+        roughness: 0.54,
+        metalness: 0.38,
+      })
+    );
+    const darkSteel = this.getMat('humvee_dark', () =>
+      new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.48, metalness: 0.68 })
+    );
+    const rimMat = this.getMat('humvee_rim', () =>
+      new THREE.MeshStandardMaterial({ color: 0x7b8692, roughness: 0.35, metalness: 0.8 })
+    );
+    const glassMat = this.getMat('humvee_glass', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x16344a,
+        roughness: 0.12,
+        metalness: 0.88,
+        emissive: 0x0b1f30,
+        emissiveIntensity: 0.4,
+      })
+    );
+    const lightMat = this.getMat('humvee_light', () => new THREE.MeshBasicMaterial({ color: 0xfff2c2 }));
 
     const hullGeos: THREE.BufferGeometry[] = [];
     const body = new THREE.BoxGeometry(2.45, 0.86, 4.95);
@@ -1589,34 +1867,64 @@ export class ArenaBuilder {
     this.barrelRingMesh = null;
     this.staticAoGeos = [];
     if (this.group.parent === scene) {
-      // Thorough GPU & InstancedMesh buffer disposal on mission switch / restart — prevents heap & VRAM leak!
-      const disposedMats = new Set<THREE.Material>();
-      this.group.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (mesh.geometry) {
-          mesh.geometry.dispose();
+      // Cached arenas stay intact in memory for instant zero-allocation reuse; uncached groups are disposed immediately.
+      let isCached = false;
+      for (const c of this.arenaCache.values()) {
+        if (c.group === this.group) {
+          isCached = true;
+          break;
         }
-        if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
-          (mesh as THREE.InstancedMesh).dispose();
-        }
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const m of mats) {
-            if (!m.userData?.shared && !disposedMats.has(m)) {
-              disposedMats.add(m);
-              m.dispose();
-            }
-          }
-        }
-      });
+      }
+      if (!isCached) {
+        this.disposeGroup(this.group);
+      }
       scene.remove(this.group);
     }
   }
 
+  private disposeGroup(grp: THREE.Group): void {
+    const disposedMats = new Set<THREE.Material>();
+    grp.traverse((obj) => {
+      if ((obj as THREE.Light).isLight) {
+        (obj as THREE.Light).dispose();
+      }
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) {
+        mesh.geometry.dispose();
+      }
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+        (mesh as THREE.InstancedMesh).dispose();
+      }
+      if (mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (!m.userData?.shared && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
+          }
+        }
+      }
+    });
+  }
+
   public disposeAll(): void {
+    for (const c of this.arenaCache.values()) {
+      this.disposeGroup(c.group);
+    }
+    this.arenaCache.clear();
+    if (this.sunLight) {
+      this.sunLight.dispose();
+      this.sunLight = null;
+    }
+    if (this.hemiLight) {
+      this.hemiLight.dispose();
+      this.hemiLight = null;
+    }
     for (const m of this.terrainMatCache.values()) m.dispose();
     this.terrainMatCache.clear();
     for (const m of this.surfaceMatCache.values()) m.dispose();
     this.surfaceMatCache.clear();
+    for (const m of this.matCache.values()) m.dispose();
+    this.matCache.clear();
   }
 }

@@ -597,11 +597,27 @@ export class UiManager {
               const op = OPERATIONS[opId];
               const rec = records[opId];
               const isSelected = this.selectedOpId === opId;
+              const biomeAccent: Record<OperationId, string> = {
+                dustbreak: '#f5a623',
+                blackharbor: '#38c8ff',
+                foundry: '#ff5a1f',
+                frostline: '#8be4ff',
+                citadel: '#ff4252',
+                endless: '#a97cff',
+              };
+              const biomeTag: Record<OperationId, string> = {
+                dustbreak: 'DESERT DEPOT',
+                blackharbor: 'NIGHT HARBOR',
+                foundry: 'MAGMA FOUNDRY',
+                frostline: 'ARCTIC RADAR',
+                citadel: 'URBAN CITADEL',
+                endless: 'ENDLESS OPS',
+              };
               return `
-                <button class="op-card menu-focusable ${isSelected ? 'selected' : ''}" data-op="${opId}">
+                <button class="op-card menu-focusable ${isSelected ? 'selected' : ''}" data-op="${opId}" style="border-top: 3px solid ${biomeAccent[opId]}">
                   <div class="op-top">
-                    <span>${op.code}${isSelected ? ' • SELECTED' : ''}</span>
-                    <span>${rec?.completed ? `CLEARED • RANK ${rec.rank}` : op.isEndless ? `BEST WAVE ${rec?.bestWave ?? 0}` : 'ACTIVE'}</span>
+                    <span>${op.code} • ${biomeTag[opId]}${isSelected ? ' ★' : ''}</span>
+                    <span>${rec?.completed ? `RANK ${rec.rank}` : op.isEndless ? `BEST W${rec?.bestWave ?? 0}` : 'ACTIVE'}</span>
                   </div>
                   <div class="op-name">${op.title}</div>
                   <div class="op-theater">${op.theater}</div>
@@ -659,7 +675,12 @@ export class UiManager {
           </div>
           <div class="brand-sub" style="margin-bottom:12px;">
             Equipped Loadout: <strong>SLOT 1: ${WEAPONS[p.equippedWeapons[0]].shortName}</strong> &nbsp;|&nbsp;
-            <strong>SLOT 2: ${WEAPONS[p.equippedWeapons[1]].shortName}</strong> (Swap live with Q / Wheel / LB)
+            <strong>SLOT 2: ${WEAPONS[p.equippedWeapons[1]].shortName}</strong>
+            ${
+              this.engine.input.mode === 'touch' || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+                ? '(Tap SWAP button in combat)'
+                : '(Swap live with Q / Wheel / LB)'
+            }
           </div>
 
           <div class="armory-grid">
@@ -712,7 +733,9 @@ export class UiManager {
             }).join('')}
           </div>
 
-          <button class="btn primary menu-focusable" data-action="deploy">DEPLOY WITH LOADOUT</button>
+          <div class="armory-sticky-footer">
+            <button class="btn primary menu-focusable" style="width:100%;" data-action="deploy">DEPLOY WITH LOADOUT</button>
+          </div>
         </div>
       </div>
     `;
@@ -1073,7 +1096,16 @@ export class UiManager {
 
     this.updateTouchVisibility();
 
-    this.elOpCode.textContent = `${s.operationTitle} • ${DIFFICULTIES[s.difficulty].name}`;
+    const isCompact = window.innerWidth <= 760;
+    const shortDiff: Record<DifficultyId, string> = {
+      recruit: 'REC',
+      veteran: 'VET',
+      specops: 'SPEC',
+      ironman: 'IRON',
+    };
+    this.elOpCode.textContent = isCompact
+      ? `${s.operationTitle} • ${shortDiff[s.difficulty]}`
+      : `${s.operationTitle} • ${DIFFICULTIES[s.difficulty].name}`;
     this.elWaveTitle.textContent =
       s.totalWaves > 0 ? `WAVE ${s.wave}/${s.totalWaves} — ${s.waveTitle}` : `WAVE ${s.wave} — ${s.waveTitle}`;
     this.elEnemies.textContent = String(s.enemiesRemaining);

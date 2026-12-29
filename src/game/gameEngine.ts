@@ -613,6 +613,7 @@ export class GameEngine {
     this.currentOpId = opId;
     this.currentOp = OPERATIONS[opId] ?? OPERATIONS.dustbreak;
     this.clearDynamicEntities();
+    this.playerBody = null;
     this.physics.resetWorld();
     this.arena.build(
       this.renderer.scene,
@@ -677,7 +678,7 @@ export class GameEngine {
     this.grenades = this.maxGrenades;
     this.grenadeCooldown = 0;
     this.selectedSupport = 'airstrike';
-    this.supportCharge = 55;
+    this.supportCharge = 22;
     this.supportCooldowns = { airstrike: 0, sentry: 0, supply: 0, emp: 0 };
 
     // Reset mission counters
@@ -1101,8 +1102,8 @@ export class GameEngine {
     for (const key of SUPPORT_ORDER) {
       this.supportCooldowns[key] = Math.max(0, this.supportCooldowns[key] - dt);
     }
-    // Passive tactical requisition trickle
-    this.supportCharge = Math.min(100, this.supportCharge + 2.4 * dt);
+    // Passive tactical requisition trickle (balanced so Fire Support feels earned & tactical!)
+    this.supportCharge = Math.min(100, this.supportCharge + 1.4 * dt);
 
     if (frame.dashPressed && this.dashTimer <= 0 && this.playerStamina >= 32) {
       this.playerStamina -= 32;
@@ -1847,8 +1848,11 @@ export class GameEngine {
             this.spawnEnemy('drone');
           }
         }
-        if (e.phase >= 2 && Math.random() < dt * (e.phase === 3 ? 6.5 : 3.2)) {
-          this.vfx.spawnDamageSmoke(e.x, 1.7, e.z);
+        if (e.phase >= 2 && Math.random() < dt * (e.phase === 3 ? 11.0 : 6.2)) {
+          this.vfx.spawnDamageSmoke(e.x, 1.9, e.z);
+          if (Math.random() < 0.65) {
+            this.vfx.spawnImpactSparks(e.x + (Math.random() - 0.5) * 1.4, 2.0, e.z + (Math.random() - 0.5) * 1.4, 0xff8e22, 4);
+          }
         }
       }
 
@@ -2479,7 +2483,7 @@ export class GameEngine {
       const creds = Math.round(e.def.credits * diff.creditMult);
       this.score += pts;
       this.creditsEarned += creds;
-      this.supportCharge = Math.min(100, this.supportCharge + (e.def.isBoss ? 50 : 11));
+      this.supportCharge = Math.min(100, this.supportCharge + (e.def.isBoss ? 45 : 8));
 
       if (e.def.isBoss) {
         this.addCallout(e.x, 3.0, e.z, `${e.def.name} DESTROYED! +${pts}`, '#ffe45c', true);
@@ -3036,6 +3040,16 @@ export class GameEngine {
           z: Number(b.z.toFixed(2)),
           hp: Math.ceil(b.hp),
           radius: b.radius,
+        })),
+      covers: this.arena.covers
+        .filter((c) => c.alive)
+        .map((c) => ({
+          kind: c.kind,
+          x: Number(c.x.toFixed(2)),
+          z: Number(c.z.toFixed(2)),
+          hx: Number(c.hx.toFixed(2)),
+          hz: Number(c.hz.toFixed(2)),
+          destructible: c.destructible,
         })),
       boss: boss
         ? {

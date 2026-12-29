@@ -248,9 +248,9 @@ export class VfxSystem {
     });
     const smokeMat = new THREE.MeshBasicMaterial({
       map: this.cloudTex,
-      color: 0x1a1c20,
+      color: 0x201e1c,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.56,
       depthWrite: false,
     });
     this.firePuffMesh = new THREE.InstancedMesh(quadGeo, fireMat, this.maxPuffs);
@@ -592,7 +592,7 @@ export class VfxSystem {
 
     // Stage 2: Clustered Asymmetric Blazing Fireballs (vivid orange/crimson/gold fire tongues!)
     const firePalette = isDeploy ? [colorHex, colorHex, 0x8ef5ff] : [0xff5a0a, 0xff2800, 0xffa61a, colorHex];
-    const fireCount = isDeploy ? 4 : Math.min(11, Math.max(7, Math.round(radius * 2.0)));
+    const fireCount = isDeploy ? 4 : Math.min(12, Math.max(8, Math.round(radius * 2.2)));
     for (let i = 0; i < fireCount; i++) {
       const a = (i / fireCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
       const spd = (0.35 + Math.random() * 0.85) * radius * 0.9;
@@ -604,32 +604,32 @@ export class VfxSystem {
         Math.cos(a) * spd,
         2.6 + Math.random() * 3.2,
         Math.sin(a) * spd,
-        radius * (0.36 + Math.random() * 0.2),
-        radius * (1.05 + Math.random() * 0.38),
-        0.38 + Math.random() * 0.18,
+        radius * (0.4 + Math.random() * 0.22),
+        radius * (1.15 + Math.random() * 0.38),
+        0.5 + Math.random() * 0.22,
         true,
         fCol
       );
     }
 
-    // Stage 3: Dense Rising Dark Charcoal Diesel Smoke Plume (frames bright fire cleanly!)
+    // Stage 3: Rising Dark Charcoal Diesel Smoke Plume (dark-tinted soot — NEVER chalky white puffs!)
     if (!isDeploy) {
-      const smokeCount = Math.min(9, Math.max(6, Math.round(radius * 1.45)));
+      const smokeCount = Math.min(8, Math.max(5, Math.round(radius * 1.3)));
       for (let i = 0; i < smokeCount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const spd = (0.28 + Math.random() * 0.65) * radius * 0.75;
+        const spd = (0.28 + Math.random() * 0.65) * radius * 0.72;
         this.spawnSoftPuff(
-          x + (Math.random() - 0.5) * radius * 0.65,
+          x + (Math.random() - 0.5) * radius * 0.62,
           y + 1.05 + Math.random() * 0.6,
-          z + (Math.random() - 0.5) * radius * 0.65,
+          z + (Math.random() - 0.5) * radius * 0.62,
           Math.cos(a) * spd,
-          3.4 + Math.random() * 2.4,
+          3.2 + Math.random() * 2.2,
           Math.sin(a) * spd,
-          radius * 0.58,
-          radius * 1.85,
-          1.15 + Math.random() * 0.4,
+          radius * 0.52,
+          radius * 1.65,
+          1.1 + Math.random() * 0.35,
           false,
-          0x1a1c20
+          0x1c1a18
         );
       }
       this.stampScorch(x, z, radius);
@@ -724,6 +724,10 @@ export class VfxSystem {
         activeFire++;
       } else {
         this.smokePuffMesh.setMatrixAt(activeSmoke, this.dummy.matrix);
+        // Dark soot core transitioning cleanly to warm charcoal ash (never pale white!)
+        const shade = 0.14 + t * 0.16;
+        this.tmpColor.setRGB(shade, shade * 0.96, shade * 0.92);
+        this.smokePuffMesh.setColorAt(activeSmoke, this.tmpColor);
         activeSmoke++;
       }
     }
@@ -736,7 +740,10 @@ export class VfxSystem {
     }
     if (activeSmoke > 0 || this.smokePuffMesh.count !== 0) {
       this.smokePuffMesh.count = activeSmoke;
-      if (activeSmoke > 0) this.smokePuffMesh.instanceMatrix.needsUpdate = true;
+      if (activeSmoke > 0) {
+        this.smokePuffMesh.instanceMatrix.needsUpdate = true;
+        if (this.smokePuffMesh.instanceColor) this.smokePuffMesh.instanceColor.needsUpdate = true;
+      }
     }
 
     // 3. Shell casings
