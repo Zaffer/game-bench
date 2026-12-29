@@ -61,7 +61,8 @@
 //
 // The share card: what a link shows where it is shared (X, Slack, a chat). Each page gets Open Graph
 // tags for it, which X reads too. A game's card has the game's cover, or its own first picture. The site's card is
-// dist/card.jpg: a picture the same Chrome takes of a page made here, with the games' pictures in it.
+// dist/card.jpg: a picture the same Chrome takes of a page made here, with a screen of each of two games
+// of one genre, picked at random in each build.
 // On X the card of a game and of the rank page is a player: X shows the page itself inside the post,
 // to use there, with the picture before it is started. The other places show the picture.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
@@ -246,47 +247,49 @@ async function snap(path, shot, width, height, wait) {
   }
 }
 
-// The site's share card, 1200 by 630 (the shape X and the rest show a large card in): the mark, the
-// name and one line on the left, and a wall of the games' pictures on the right. Every game has the
-// same number of places on the wall, and no game is named. The type is Liberation Sans, which comes
-// with Chrome on Linux, so the card is the same from this computer and from the deploy.
-// → { path, alt, width, height }, or null when there is no browser to take the picture.
+// The site's share card, 1200 by 630 (the shape X and the rest show a large card in): two games of one
+// genre against each other, a screen of each, with a diagonal cut between them. The genre, the two
+// games, the side each is on and the screen of each (one of its own pictures, else the one of the
+// start test) are picked at random, so each build makes another card. There are no words on it, and
+// no game is named: the page's title and description are in the tags beside it. A genre needs two
+// games with a picture to be picked.
+// → { path, alt, width, height }, or null when there is no browser to take the picture, or no such genre.
 const CARD = { width: 1200, height: 630 };
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 async function card(list) {
   if (!chrome || !site) return null;
-  const pictures = list.map((g) => [g.cover, ...(g.screens.length ? g.screens : [g.shot])].filter(Boolean)).filter((p) => p.length);
-  if (!pictures.length) return null;
-  const wall = Array.from({ length: 15 }, (_, i) => {
-    const own = pictures[i % pictures.length];
-    return own[Math.floor(i / pictures.length) % own.length];
-  });
+  const pictures = (g) => (g.screens.length ? g.screens : [g.shot]).filter(Boolean);
+  const able = genres.map((x) => ({ ...x, games: list.filter((g) => g.genre === x.id && pictures(g).length) })).filter((x) => x.games.length > 1);
+  if (!able.length) return null;
+  const genre = pick(able);
+  const left = pick(genre.games);
+  const right = pick(genre.games.filter((g) => g !== left));
+  const sides = [left, right].map((g) => ({ title: g.title, src: pick(pictures(g)) }));
+  // Each screen is a little wider than half the card and is cut at a slant on its inner side. The
+  // light page shows between the two as the line of the cut. Each screen is moved towards the cut,
+  // so its middle is near the middle of the part that is seen.
   const page = `<!doctype html>
 <meta charset="utf-8">
 <style>
-html, body { margin: 0; width: ${CARD.width}px; height: ${CARD.height}px; overflow: hidden; background: #121118; color: #eeeaf6; font-family: 'Liberation Sans', Arial, Helvetica, sans-serif; }
-.wall { position: absolute; left: 510px; top: -150px; width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; transform: rotate(-8deg); }
-.wall img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 0 0 2px #2f2b3e; }
-.shade { position: absolute; inset: 0; background: linear-gradient(90deg, #121118 42%, rgb(18 17 24 / 0.85) 55%, rgb(18 17 24 / 0.15) 78%); }
-.words { position: absolute; left: 70px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 30px; }
-h1 { margin: 0; display: flex; align-items: center; gap: 22px; font-size: 80px; line-height: 1; letter-spacing: -2px; white-space: nowrap; }
-h1 svg { flex: none; width: 110px; height: auto; fill: #ffb454; }
-p { margin: 0; font-size: 36px; line-height: 1.3; color: #cfc9de; }
-b { align-self: flex-start; padding: 16px 30px; border-radius: 999px; background: #ffb454; color: #1b1405; font-size: 32px; }
+html, body { margin: 0; width: ${CARD.width}px; height: ${CARD.height}px; overflow: hidden; background: #f5f0e5; }
+div { position: absolute; top: 0; width: 59.7%; height: 100%; }
+img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.left { left: 0; clip-path: polygon(0 0, 100% 0, 66.5% 100%, 0 100%); }
+.right { right: 0; clip-path: polygon(33.5% 0, 100% 0, 100% 100%, 0 100%); }
+.left img { object-position: 62% 50%; }
+.right img { object-position: 38% 50%; }
 </style>
-<div class="wall">${wall.map((src) => `<img src="${attr(src)}" alt="">`).join('')}</div>
-<div class="shade"></div>
-<div class="words">
-<h1><svg viewBox="0 2 16 11" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M1 2h14v1h1v9h-1v1h-4v-2h-6v2h-4v-1h-1v-9h1zM3 4v1h-1v2h1v1h2v-1h1v-2h-1v-1zM10 3h2v2h-2zM8 5h2v2h-2zM12 5h2v2h-2zM10 7h2v2h-2z"/></svg>Game Bench</h1>
-<p>Ranking frontier models on one-shot games played by humans.</p>
-<b>Play and vote</b>
-</div>`;
+<div class="left"><img src="${attr(sides[0].src)}" alt=""></div>
+<div class="right"><img src="${attr(sides[1].src)}" alt=""></div>`;
   writeFileSync(join(dist, 'card.html'), page);
   try {
     await snap('card.html', join(dist, 'card.jpg'), CARD.width, CARD.height, 3000);
   } finally {
     rmSync(join(dist, 'card.html'));
   }
-  return existsSync(join(dist, 'card.jpg')) ? { path: 'card.jpg', alt: 'Game Bench: ranking frontier models on one-shot games played by humans. Beside the name, pictures from the games.', ...CARD } : null;
+  if (!existsSync(join(dist, 'card.jpg'))) return null;
+  console.log(`The site's card: ${sides.map((x) => `${x.title} (${x.src})`).join(' against ')}, ${genre.name}`);
+  return { path: 'card.jpg', alt: 'Game Bench: two games of one genre against each other, a screen of each, with a diagonal cut between them.', ...CARD };
 }
 
 // ---------------------------------------------------------------- the work behind a game
