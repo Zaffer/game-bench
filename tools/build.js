@@ -47,8 +47,9 @@
 //   site   the address the site is served at (https://gamebench.party), for the tags that say what a link
 //          to a page shows where it is shared (the share card, below). Left out: no such tags.
 //   api    the address of the data service (worker/): "/api" on the site's own domain, or "" while there is none.
-//   check  the site key of the Turnstile widget that checks a person is there before a vote or a new
-//          cloud save code, or left out for no check. (The widget's secret key is the Worker's.)
+//   check  the site key of the Turnstile widget that checks a person is there on a first visit, to the
+//          rank page or to a game, and before a vote or a new cloud save code, or left out for no
+//          check. (The widget's secret key is the Worker's.)
 //   count  the address visits are counted at (a GoatCounter site's /count), or left out to count nothing.
 //          The counter's script goes on the rank page and on each game's page. It sets no cookies.
 // GB_API and GB_CHECK in the environment replace api and check, to try the site against a service on this computer.
@@ -178,7 +179,7 @@ function track(dir, slug, card) {
     if (!/<\/head>/i.test(html)) throw new Error(`${slug}: index.html has no </head> for the tags of the share card`);
     html = html.replace(/<\/head>/i, (end) => `${card}\n${end}`);
   }
-  const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"></script>${counter}`;
+  const tag = `<script src="../tracker.js" data-game="${slug}" data-api="${api}"${check ? ` data-check="${check}"` : ''}></script>${counter}`;
   const open = /<head\b[^>]*>/i.exec(html);
   const at = open ? open.index + open[0].length : 0;
   writeFileSync(path, `${html.slice(0, at)}\n${tag}${html.slice(at)}`);

@@ -19,7 +19,7 @@ The games are written by models that compete with each other. Thus the rankings 
 **Effects to plan for.**
 
 - Players' local saves move to the new origin. The current saves stay on the old origin. Each game needs a one-time move.
-- The Worker accepts `/play` and `/save` from the game origin, and the other requests from the rank page origin only.
+- The Worker accepts `/play`, `/save` and `/check` from the game origin, and the other requests from the rank page origin only. (`/check` is there since a game's page runs the person check for a visitor who came straight to it.)
 - `save.js` and the cloud save flow must work through the new boundary.
 
 ## Performance

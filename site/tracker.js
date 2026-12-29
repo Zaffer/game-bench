@@ -1,18 +1,20 @@
 // Runs inside each game: tools/build.js adds it to the game's index.html, ahead of the game's own
-// scripts, with the game's folder name and the data service's address (data-game, data-api).
-// The games know nothing about it.
+// scripts, with the game's folder name, the data service's address and the key of the site's
+// Turnstile widget (data-game, data-api, data-check). The games know nothing about it.
 //
 // - Counts the time the game is actively played and sends it to the data service (worker/).
+// - Runs the check that a person is there, for a visitor who has not passed it yet.
 // - Records which local storage entries the game writes, so the rank page knows what its save is.
 // - For people with a cloud save code, sends the save to the cloud when it changes.
 //
 // Local storage entries of ours all start with "gb:". gb:id is this browser's random id,
 // gb:play:<game> { seconds, unsent, batch } the play time (unsent: seconds the data service hasn't
 // confirmed; batch: the name they are sent under, so sending them twice doesn't count them twice),
-// gb:code the cloud save code if there is one. See save.js for the rest.
+// gb:code the cloud save code if there is one, gb:checked the id that passed the check. See save.js
+// for the rest.
 (() => {
   const script = document.currentScript;
-  const { game, api } = script.dataset;
+  const { game, api, check } = script.dataset;
   let ls;
   try { ls = window.localStorage; ls.getItem('gb:id'); } catch (e) { return; } // storage is blocked
 
@@ -79,6 +81,49 @@
       .finally(() => { sending = false; keep(); });
     keep(); // with the batch's name, in case the page goes before the answer comes
   }
+
+  // ---------------------------------------------------------------- the check
+
+  // The data service counts only the play time of the ids that passed the check that a person is
+  // there (Cloudflare Turnstile). The rank page runs it on a first visit (app.js), but a visitor who
+  // comes straight to the game, from a link or in a post on X, has not seen that page: so the game's
+  // page runs it too, once for an id, as it opens. Most people see nothing. The box shows only when
+  // Turnstile has something to ask, and then it is over the top of the game until it is answered.
+  // If the check doesn't pass, or its script can't be loaded, the next visit tries again: the play
+  // time is kept by the data service all the same, and is counted once the id has passed.
+  function human() {
+    if (!api || !check || ls.getItem('gb:checked') === person()) return;
+    const from = document.createElement('script');
+    from.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    from.onload = () => {
+      const t = window.turnstile;
+      const slot = document.createElement('div');
+      // With nothing to ask it has no height, so it takes no clicks from the game.
+      slot.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;max-width:100%';
+      document.body.append(slot);
+      let widget;
+      const end = () => setTimeout(() => { t.remove(widget); slot.remove(); }); // not from inside the widget's own call
+      widget = t.render(slot, {
+        sitekey: check,
+        action: 'visit',
+        appearance: 'interaction-only',
+        'response-field': false,
+        callback: (token) => {
+          end();
+          const id = person();
+          fetch(`${api}/check`, { method: 'POST', body: JSON.stringify({ id, check: token }) })
+            .then((res) => { if (res.ok) put('gb:checked', id); })
+            .catch(() => {});
+        },
+        'error-callback': () => { end(); return true; },
+        'timeout-callback': end,
+        'unsupported-callback': end,
+      });
+    };
+    document.head.append(from);
+  }
+  if (document.body) human();
+  else addEventListener('DOMContentLoaded', human, { once: true });
 
   let lastTick = Date.now();
   let ticks = 0;

@@ -149,8 +149,9 @@ const unchecked = (e) => e.message === 'check' || e.message === 'check-failed';
 
 // Play time has no check of its own, since a game sends it every minute. So each id passes the check
 // once, and the data service counts only the play time of the ids that did. The page runs it for an
-// id that has none: most often on the first visit, before the visitor has played. A vote and a new
-// code are such a check too. gb:checked is the id that passed.
+// id that has none: most often on the first visit, before the visitor has played. A game's page
+// runs it too (tracker.js), for a visitor who came straight to the game. A vote and a new code are
+// such a check too. gb:checked is the id that passed.
 // A browser driven by a program isn't a player (tracker.js), and gets no check.
 const checked = () => ls.setItem('gb:checked', person());
 let visited = false; // the check was tried on this visit: if it didn't pass, the next visit tries again
