@@ -811,7 +811,28 @@ body,
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+}
+.diff-summary {
+  font-size: 0.78em;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.045);
+  border-left: 3px solid var(--accent-amber);
+  border-radius: 4px;
+  padding: 6px 10px;
+  margin-bottom: 14px;
+}
+.diff-summary strong {
+  color: var(--accent-amber);
+}
+.armory-scroll-hint {
+  display: none;
+  text-align: center;
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--accent-cyan);
+  margin-bottom: 6px;
 }
 .diff-btn {
   flex: 1;
@@ -1091,19 +1112,22 @@ body,
   }
   .mission-panel {
     flex: 1;
-    max-width: calc(100% - 106px);
+    max-width: calc(100% - 94px);
   }
   .hud-mission-code {
-    font-size: 0.65em;
+    font-size: 0.62em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .hud-wave-title {
-    font-size: 0.78em;
+    font-size: 0.7em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .armory-scroll-hint {
+    display: block;
   }
   .hud-meta-row {
     gap: 7px;

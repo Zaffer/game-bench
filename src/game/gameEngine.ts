@@ -146,6 +146,9 @@ export interface FloatingCallout {
   id: number;
   text: string;
   color: string;
+  worldX: number;
+  worldY: number;
+  worldZ: number;
   screenX: number;
   screenY: number;
   age: number;
@@ -218,6 +221,8 @@ export interface HudSnapshot {
   damageVignette: number;
   hitmarkerTimer: number;
   hitmarkerKill: boolean;
+  reticleScreenX: number;
+  reticleScreenY: number;
   fps: number;
   backend: RenderBackend;
   inputMode: InputMode;
@@ -909,13 +914,15 @@ export class GameEngine {
     this.tmpVec3.set(worldX, worldY, worldZ);
     this.tmpVec3.project(this.tacticalCamera.camera);
     if (this.tmpVec3.z > 1) return;
-    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 3.8));
-    // Keep world callouts strictly out of top/bottom HUD panel zones!
-    const sy = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 2.4));
+    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100));
+    const sy = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100));
     this.callouts.push({
       id: this.nextCalloutId++,
       text,
       color,
+      worldX,
+      worldY,
+      worldZ,
       screenX: sx,
       screenY: sy,
       age: 0,
@@ -928,29 +935,36 @@ export class GameEngine {
   }
 
   private addDamageCallout(e: EnemyEntity, dmg: number, blocked: boolean): void {
-    // Aggregate rapid consecutive hits on the same target within 0.24s so numbers never clump!
+    // Aggregate rapid consecutive hits on the same target within 0.24s so numbers stay anchored directly over the enemy!
     const existing = this.callouts.find(
       (c) => c.enemyId === e.id && c.age < 0.24 && !c.big
     );
     if (existing && existing.accumDmg !== undefined) {
       existing.accumDmg += dmg;
       existing.age = 0;
+      existing.worldX = e.x;
+      existing.worldY = e.def.height + 0.65;
+      existing.worldZ = e.z;
       const total = Math.round(existing.accumDmg);
       existing.text = blocked ? `${total} ARMOR` : `${total}`;
       existing.color = blocked ? '#7cd8ff' : total >= 75 ? '#ffe052' : '#ffffff';
       return;
     }
 
-    this.tmpVec3.set(e.x, e.def.height + 0.55, e.z);
+    const wy = e.def.height + 0.65;
+    this.tmpVec3.set(e.x, wy, e.z);
     this.tmpVec3.project(this.tacticalCamera.camera);
     if (this.tmpVec3.z > 1) return;
-    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100 + (Math.random() - 0.5) * 2.2));
+    const sx = Math.max(10, Math.min(90, (this.tmpVec3.x * 0.5 + 0.5) * 100));
     const sy = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100));
     const rounded = Math.round(dmg);
     this.callouts.push({
       id: this.nextCalloutId++,
       text: blocked ? `${rounded} ARMOR` : `${rounded}`,
       color: blocked ? '#7cd8ff' : rounded >= 75 ? '#ffe052' : '#ffffff',
+      worldX: e.x,
+      worldY: wy,
+      worldZ: e.z,
       screenX: sx,
       screenY: sy,
       age: 0,
@@ -1962,7 +1976,7 @@ export class GameEngine {
             this.fireEnemyProjectile(e, tdx / tlen, tdz / tlen, 58, e.def.damage * diff.enemyDamageMult, 0xff2244, 1.8);
             e.fireCooldown = 1 / e.def.fireRate;
           }
-        } else if (e.fireCooldown <= 0 && dist < 34) {
+        } else if (e.fireCooldown <= 0 && dist < 34 && this.timeElapsed > 2.2) {
           e.telegraphTimer = 0.85;
           e.telegraphTargetX = this.playerX;
           e.telegraphTargetZ = this.playerZ;
@@ -2790,10 +2804,15 @@ export class GameEngine {
     for (let i = this.callouts.length - 1; i >= 0; i--) {
       const c = this.callouts[i];
       c.age += dt;
-      c.screenY -= dt * 7.5;
       if (c.age >= c.duration) {
         this.callouts.splice(i, 1);
+        continue;
       }
+      // Live world-to-screen re-projection keeps damage popups glued directly above the struck enemy even while camera pans!
+      this.tmpVec3.set(c.worldX, c.worldY + c.age * 1.75, c.worldZ);
+      this.tmpVec3.project(this.tacticalCamera.camera);
+      c.screenX = Math.max(8, Math.min(92, (this.tmpVec3.x * 0.5 + 0.5) * 100));
+      c.screenY = Math.max(14, Math.min(76, (-this.tmpVec3.y * 0.5 + 0.5) * 100));
     }
   }
 
@@ -2911,6 +2930,16 @@ export class GameEngine {
       damageVignette: this.damageVignette,
       hitmarkerTimer: this.hitmarkerTimer,
       hitmarkerKill: this.hitmarkerKill,
+      reticleScreenX: (() => {
+        if (!this.aimReticleMesh) return 50;
+        this.tmpVec3.copy(this.aimReticleMesh.position).project(this.tacticalCamera.camera);
+        return Math.max(8, Math.min(92, (this.tmpVec3.x * 0.5 + 0.5) * 100));
+      })(),
+      reticleScreenY: (() => {
+        if (!this.aimReticleMesh) return 50;
+        this.tmpVec3.copy(this.aimReticleMesh.position).project(this.tacticalCamera.camera);
+        return Math.max(12, Math.min(84, (-this.tmpVec3.y * 0.5 + 0.5) * 100));
+      })(),
       fps: this.currentFps,
       backend: this.backend,
       inputMode: this.input.mode,

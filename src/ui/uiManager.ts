@@ -591,6 +591,12 @@ export class UiManager {
               )
               .join('')}
           </div>
+          <div class="diff-summary">
+            <strong>${DIFFICULTIES[curDiff].name}:</strong> ${DIFFICULTIES[curDiff].subtitle} &nbsp;•&nbsp;
+            Hostiles ${Math.round(DIFFICULTIES[curDiff].enemyHpMult * 100)}% HP &nbsp;•&nbsp;
+            ${DIFFICULTIES[curDiff].creditMult.toFixed(2)}× REQ &nbsp;•&nbsp;
+            ${DIFFICULTIES[curDiff].scoreMult.toFixed(2)}× SCORE
+          </div>
 
           <div class="ops-grid">
             ${OPERATION_ORDER.map((opId) => {
@@ -734,6 +740,7 @@ export class UiManager {
           </div>
 
           <div class="armory-sticky-footer">
+            <div class="armory-scroll-hint">↓ SCROLL FOR FULL 6-WEAPON ARSENAL</div>
             <button class="btn primary menu-focusable" style="width:100%;" data-action="deploy">DEPLOY WITH LOADOUT</button>
           </div>
         </div>
@@ -1254,8 +1261,10 @@ export class UiManager {
         : `FRAG [G]: ${s.grenades}/${s.maxGrenades}`;
     this.elCreditsHud.textContent = `REQ: +${s.creditsEarned}`;
 
-    // Damage vignette & Hitmarker
+    // Damage vignette & Reticle-anchored Hitmarker (tracks exact 3D aiming reticle instead of static screen center!)
     this.damageVignetteEl.style.opacity = String(s.damageVignette.toFixed(2));
+    this.hitmarkerEl.style.left = `${s.reticleScreenX.toFixed(1)}%`;
+    this.hitmarkerEl.style.top = `${s.reticleScreenY.toFixed(1)}%`;
     this.hitmarkerEl.style.opacity = s.hitmarkerTimer > 0 ? '0.95' : '0';
     this.hitmarkerEl.classList.toggle('kill', s.hitmarkerKill);
 

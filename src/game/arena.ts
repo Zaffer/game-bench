@@ -1336,7 +1336,7 @@ export class ArenaBuilder {
       }
       addMergedBatch(this.group, trenchGeos, lavaMat);
 
-      // 3D beveled industrial steel trench curbs + soft additive orange heat-glow halo (NO razor-sharp flat rectangles!)
+      // 3D beveled industrial steel trench curbs + wide soft additive orange heat-glow halo bleeding onto adjacent steel floor!
       const curbGeos: THREE.BufferGeometry[] = [];
       const glowGeos: THREE.BufferGeometry[] = [];
       for (const rz of [-11.58, -8.02, 8.02, 11.58]) {
@@ -1344,22 +1344,24 @@ export class ArenaBuilder {
         cg.translate(0, 0.12, rz);
         curbGeos.push(cg);
 
-        const gg = new THREE.PlaneGeometry(hw * 2 - 4, 1.35);
+        const gg = new THREE.PlaneGeometry(hw * 2 - 4, 2.8);
         gg.rotateX(-Math.PI / 2);
-        gg.translate(0, 0.036, rz);
+        gg.translate(0, 0.038, rz);
         glowGeos.push(gg);
       }
       addMergedBatch(this.group, curbGeos, steelMat, true, true);
       addMergedBatch(
         this.group,
         glowGeos,
-        new THREE.MeshBasicMaterial({
-          color: 0xff6218,
-          transparent: true,
-          opacity: 0.26,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
+        this.getMat('foundry_rim_glow', () =>
+          new THREE.MeshBasicMaterial({
+            map: textures.getSoftDriftTexture('255, 96, 22', 0.55),
+            transparent: true,
+            opacity: 0.52,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        )
       );
 
       const bridgeGeos: THREE.BufferGeometry[] = [];

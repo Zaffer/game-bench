@@ -584,19 +584,17 @@ export class TextureBank {
     ctx.fillRect(0, 24, w, 10);
     ctx.fillRect(0, h - 34, w, 10);
 
-    // Wind-blown sand or snow frost creeping across outer runway shoulders
-    for (let i = 0; i < 48; i++) {
-      const px = rand() * w;
-      const py = rand() > 0.5 ? rand() * 76 : h - 76 + rand() * 76;
-      const rad = 24 + rand() * 52;
-      const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
-      g.addColorStop(0, kind === 'arctic' ? 'rgba(234, 248, 255, 0.44)' : 'rgba(192, 152, 98, 0.36)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Seamless continuous shoulder weathering gradient (ZERO repeating spotted edge blotches!)
+    const topEdge = ctx.createLinearGradient(0, 0, 0, 56);
+    topEdge.addColorStop(0, kind === 'arctic' ? 'rgba(218, 238, 252, 0.34)' : 'rgba(176, 138, 88, 0.28)');
+    topEdge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topEdge;
+    ctx.fillRect(0, 0, w, 56);
+    const botEdge = ctx.createLinearGradient(0, h - 56, 0, h);
+    botEdge.addColorStop(0, 'rgba(0,0,0,0)');
+    botEdge.addColorStop(1, kind === 'arctic' ? 'rgba(218, 238, 252, 0.34)' : 'rgba(176, 138, 88, 0.28)');
+    ctx.fillStyle = botEdge;
+    ctx.fillRect(0, h - 56, w, 56);
 
     const tex = configureRepeat(new THREE.CanvasTexture(c), 6, 1, true);
     this.propCache.set(key, tex);

@@ -76,7 +76,7 @@ const state = agent.getState();
 //   ],
 //   boss: { name, hp, maxHp, phase, x, z } | null,
 //   arenaBounds: { halfWidth, halfDepth },
-//   performance: { fps, backend: "webgpu"|"webgl2", physics: "rapier3d-simd"|"rapier3d" }
+//   performance: { fps, p50FrameMs, p95FrameMs, drawCalls, triangles, jsHeapMB, backend: "webgpu"|"webgl2", physics: "rapier3d-simd" }
 // }
 
 // 2. Navigate menus & Armory fairly (same rules/credit costs as clicking buttons)
