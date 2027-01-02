@@ -28,7 +28,7 @@ export class Ministry {
   // o: { front, centre, wings: [house, house], doorW }
   constructor(g, o) {
     Object.assign(this, { g, ...o, x: 0, z: o.front + 1.1, y: g.world.at(0, o.front + 1), team: 1, r: 2.5, h: 4, face: 0, vx: 0, vz: 0, alive: true, isBoss: true, isVehicle: true, state: 'fight', role: 'ministry', kind: 'ministry', name: 'THE MINISTRY', title: 'OF DEFENCE, TECHNICALLY', R: { score: 30000, charge: 100 }, flash: 0, scale: 1, mode: 'idle', mt: 0, k: 0, pat: 0, open: 0, wantOpen: 0, introD: 47, introZ: 1, introY: 3 });
-    this.maxHp = this.hp = 5600 * g.diff.hp; g.enemies.push(this);
+    this.maxHp = this.hp = 5600 * g.diff.hp * g.big; g.enemies.push(this);
     this.mounts = []; o.wings.forEach((w, s) => { for (const lx of [-3.4, 3.4]) { const m = new RoofGun(g, w.x + lx, w.z + w.hd + 0.9, w.tall, { hp: 420, r: 1, name: 'mount', armor: 0.8 }); m.wing = s; m.mounted = 1; const die = m.die.bind(m); m.die = (i) => { if (!m.alive) return; die(i); this.lost(s, i); }; this.mounts.push(m); } });
   }
   alert() {}

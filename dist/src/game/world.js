@@ -45,7 +45,7 @@ export class World {
   // Walkable surfaces (bridges, runway paint) are drawn with the ground, under the markers.
   floor(fn) { const k = new Kit(); fn(k); const m = new THREE.Mesh(k.build(), staticMaterial({ cut: false })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -2; this.scene.add(m); this.meshes.push(m); }
 
-  _insert(o) { o.cos = Math.cos(o.rot); o.sin = Math.sin(o.rot); o.rad = o.c ? o.r : Math.hypot(o.hw, o.hd); this.obs.push(o); this._cells(o, (k) => { let a = this.hash.get(k); if (!a) this.hash.set(k, (a = [])); a.push(o); }); this._nav(o, 1); }
+  _insert(o) { o.nid ??= this.nid = (this.nid ?? 0) + 1; o.cos = Math.cos(o.rot); o.sin = Math.sin(o.rot); o.rad = o.c ? o.r : Math.hypot(o.hw, o.hd); this.obs.push(o); this._cells(o, (k) => { let a = this.hash.get(k); if (!a) this.hash.set(k, (a = [])); a.push(o); }); this._nav(o, 1); }
   _remove(o) { o.alive = false; this._cells(o, (k) => { const a = this.hash.get(k), i = a.indexOf(o); if (i >= 0) a.splice(i, 1); }); const i = this.obs.indexOf(o); if (i >= 0) this.obs.splice(i, 1); this._nav(o, 0); }
   _cells(o, fn) { const r = o.rad; for (let j = Math.floor((o.z - r) / CELL); j <= Math.floor((o.z + r) / CELL); j++) for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) fn((i + 512) * 1024 + j + 512); }
   _nav(o, v) {
@@ -170,7 +170,7 @@ export class World {
   // Down through its own floor in under a second, rolling dust outward, leaving rubble you can cross.
   collapse(o, dx, dz) {
     const g = this.game; this.cover = this.cover.filter((c) => c.o !== o); o.t = 0; o.lx = dx * 0.24 + rndS(0.06); o.lz = dz * 0.24 + rndS(0.06); (this.sinking ??= []).push(o); g.audio.at('stonebreak', o.x, o.z, 1.3); g.audio.at('explodeBig', o.x, o.z, 0.6); g.shake(0.6, o.x, o.z); g.stats.score += 500; g.hud?.float(o.x, 4, o.z, 'DEMOLISHED +500', '#efe7cf', 1); g.emit('destroyed', o);
-    for (const u of [...g.enemies, ...g.friends]) if (u.alive && !u.air && !u.isVehicle) { const ax = (u.x - o.x) * o.cos - (u.z - o.z) * o.sin, az = (u.x - o.x) * o.sin + (u.z - o.z) * o.cos; if (Math.abs(ax) < o.hw + 1.6 && Math.abs(az) < o.hd + 1.6) u.takeHit(u.team ? 90 : 22, { src: 'blast', kind: 'collapse', blast: 1, x: o.x, z: o.z, dx: Math.sign(u.x - o.x) * 0.7, dz: Math.sign(u.z - o.z) * 0.7, knock: 8, lift: 2, team: u.team ? 0 : 1 }); }
+    for (const u of [...g.enemies, ...g.friends]) if (u.alive && !u.air && !u.isVehicle) { const ax = (u.x - o.x) * o.cos - (u.z - o.z) * o.sin, az = (u.x - o.x) * o.sin + (u.z - o.z) * o.cos; if (Math.abs(ax) < o.hw + 1.6 && Math.abs(az) < o.hd + 1.6) g.combat.strike(u, u.team ? 90 : 22, { src: 'blast', kind: 'collapse', blast: 1, x: o.x, z: o.z, dx: Math.sign(u.x - o.x) * 0.7, dz: Math.sign(u.z - o.z) * 0.7, knock: 8, lift: 2, team: u.team ? 0 : 1 }); }
   }
   sink(dt) {
     const g = this.game; for (let i = this.sinking.length - 1; i >= 0; i--) { const o = this.sinking[i], m = o.house; o.t += dt; const k = Math.min(1, o.t / 0.95), e = k * k; m.position.y = this.at(o.x, o.z) - e * (o.tall + 1.2); m.rotation.x = o.lz * e * 1.6; m.rotation.z = -o.lx * e * 1.6; m.position.x = o.x + rndS(0.05); const per = 2 * (o.hw + o.hd);

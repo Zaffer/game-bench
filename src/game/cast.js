@@ -9,6 +9,8 @@ import { PROPS } from '../gfx/props.js';
 
 const RED = '#c4301f';
 const YEL = '#f5c829';
+// One colour per seat: the ring on the ground, the map arrow, the edge light.
+export const TEAM = ['#ffd23f', '#5fd0ff', '#6fe8a8', '#ff8fc4'];
 // Enemy cloth changes with the theatre so silhouettes stay darker than the ground they stand on.
 const THEATRE = {
   coast: ['#3a4148', '#2f353b', '#23282c'], desert: ['#4a3c33', '#3b302a', '#2a2320'], night: ['#39434c', '#2d353d', '#1f262c'], field: ['#454238', '#38362f', '#282621'], snow: ['#5d666e', '#4a525a', '#2e353b'],
@@ -18,6 +20,8 @@ export function skins(th) {
   return {
     player: { cloth: '#8c8560', cloth2: '#7b7553', vest: '#5a5e3e', helmet: '#8b8458', skin: '#b98560', accent: YEL, accentGlow: 0.5, helmetMark: 1, pack: 'ruck', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#3b2f25', gloves: '#3a3226' },
     player2: { cloth: '#6f8088', cloth2: '#5f6f77', vest: '#3f5058', helmet: '#647882', skin: '#8a5c40', accent: '#4fc6ff', accentGlow: 0.6, helmetMark: 1, pack: 'radio', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#2a2a2c', gloves: '#26282a' },
+    player3: { cloth: '#6f7f62', cloth2: '#5f6e54', vest: '#35503f', helmet: '#62745a', skin: '#c9976f', accent: '#4fe08f', accentGlow: 0.6, helmetMark: 1, pack: 'ruck', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#33302a', gloves: '#262a24' },
+    player4: { cloth: '#8a7478', cloth2: '#786468', vest: '#5a3f4a', helmet: '#80686e', skin: '#a06f4c', accent: '#ff7ab8', accentGlow: 0.6, helmetMark: 1, pack: 'radio', pads: 1, visor: '#141a1c', bulk: 1.08, boots: '#2c2628', gloves: '#2a2426' },
     squad: { cloth: '#7d7c58', cloth2: '#6d6c4c', vest: '#4c5236', helmet: '#767a50', skin: '#c08a64', accent: '#79c96a', accentGlow: 0.5, helmetMark: 1, pack: 'radio', bulk: 1, boots: '#3b2f25' },
     hostage: { cloth: '#c9803c', cloth2: '#b87234', vest: '#c9803c', skin: '#b98560', accent: '#e8d9b0', bulk: 0.92, boots: '#2a2522', gloves: '#b98560' },
     grunt: { ...e, cloth: a, cloth2: b, vest: c, helmet: b, mask: '#1b1c1d', visor: '#d8402a', visorGlow: 0.5 },
@@ -38,10 +42,10 @@ const E = new THREE.Euler(), A = new THREE.Matrix4(), R = new THREE.Matrix4(), B
 const tr = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { E.set(rx, ry, rz, 'YXZ'); m.makeRotationFromEuler(E); m.setPosition(x, y, z); return m; };
 
 export class Cast {
-  constructor(scene, theatre) {
-    this.b = {}; const sk = skins(theatre); const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
-    const caps = { player: 2, player2: 1, squad: 8, hostage: 6, grunt: 80, rusher: 56, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
-    for (const k in sk) { const foe = !['player', 'player2', 'squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? EDGE[k] ?? '#ff5a3a' : k === 'player2' ? '#7fd4ff' : '#ffe9a8', rimBase: foe && k !== 'heavy' ? 0.03 : 0, rimK: foe ? (k === 'grunt' ? 1.1 : k === 'rusher' ? 1.15 : 0.85) : 0.32, xray: k === 'player' ? '#ffd23f' : k === 'player2' ? '#5fd0ff' : k === 'squad' ? '#79c96a' : null }); }
+  constructor(scene, theatre, seats = 2) {
+    this.b = {}; const sk = skins(theatre); for (let i = seats + 1; i <= 4; i++) delete sk['player' + i]; const add = (k, geo, bones, cap, opt) => (this.b[k] = new RigBatch(scene, geo, bones, cap, opt));
+    const caps = { player: 2, player2: 1, player3: 1, player4: 1, squad: 8, hostage: 6, grunt: 80, rusher: 56, heavy: 12, sniper: 12, shield: 16, grenadier: 14, rpg: 14, flamer: 10, officer: 6, medic: 8 };
+    for (const k in sk) { const seat = /^player(\d?)$/.exec(k), foe = !seat && !['squad', 'hostage'].includes(k); add('s_' + k, soldierGeometry(sk[k]), BONES, caps[k], { rim: foe ? EDGE[k] ?? '#ff5a3a' : { player2: '#7fd4ff', player3: '#9dffc8', player4: '#ffb3d8' }[k] ?? '#ffe9a8', rimBase: foe && k !== 'heavy' ? 0.03 : 0, rimK: foe ? (k === 'grunt' ? 1.1 : k === 'rusher' ? 1.15 : 0.85) : 0.32, xray: seat ? TEAM[(seat[1] || 1) - 1] : k === 'squad' ? '#79c96a' : null }); }
     for (const k in ARMS) add('a_' + k, armGeometry(k), 1, k === 'ak' ? 110 : k === 'shotgun' ? 70 : 40);
     const c = { coast: '#5b625c', desert: '#9a8460', night: '#454d52', field: '#5c5a44', snow: '#8a949a' }[theatre] ?? '#5b625c';
     const fv = { rim: '#ff5a3a', rimK: 0.4, rimFixed: true }; add('technical', V.technical(c), 7, 8, fv); add('tank', V.tank({ c, c2: '#3f433a' }), 4, 6, fv); add('ptank', V.tank({ c: '#7a7850', c2: '#66643f', acc: YEL }), 4, 2); add('heavy', V.tank({ c: '#4a4844', c2: '#38363a', heavy: 1 }), 4, 2, fv); add('apc', V.apc(c), 11, 5, fv);

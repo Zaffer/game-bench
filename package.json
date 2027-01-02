@@ -2,6 +2,6 @@
   "name": "danger-close",
   "private": true,
   "type": "module",
-  "scripts": { "serve": "bun tools/serve.ts", "build": "rm -rf dist && mkdir dist && cp -r index.html style.css src vendor game.json dist/" },
-  "devDependencies": { "playwright-core": "1.66.1", "three": "0.188.0" }
+  "scripts": { "serve": "bun tools/serve.ts", "vendor:trystero": "bun tools/vendor.ts", "build": "rm -rf dist && mkdir dist && cp -r index.html style.css src vendor game.json dist/" },
+  "devDependencies": { "playwright-core": "1.66.1", "three": "0.188.0", "trystero": "0.27.1" }
 }

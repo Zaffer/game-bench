@@ -120,12 +120,13 @@ export class SoldierAnim {
   // While floored the weapon stays in the right hand, wherever that hand has ended up.
   gripInHand() { setTR(tmp[3], 0, -LARM + 0.02, 0.04, 1.35, 0.4, 0); this.weapon.multiplyMatrices(this.m[B.LAR], tmp[3]); }
   // Getting up: remember where every bone lay and ease each one into the live pose.
-  riseFrom(t) { this.from = this.m.map((x) => x.clone()); this.riseT = this.riseD = t; this.rag = null; }
+  riseFrom(t) { this.from = this.m.map((x) => x.clone()); this.riseT = this.riseD = t; this.rag = null; this.rises = (this.rises ?? 0) + 1; }
   _rise(dt) { if (!(this.riseT > 0)) return; this.riseT -= dt; const u = 1 - Math.max(0, this.riseT / this.riseD), k = u * u * (3 - 2 * u); for (let i = 0; i < BONES; i++) { const a = this.from[i].elements, b = this.m[i].elements; for (let j = 0; j < 16; j++) b[j] = a[j] + (b[j] - a[j]) * k; } }
   write(arr, o) { for (let i = 0; i < BONES; i++) this.m[i].toArray(arr, o + i * 16); }
 
   // Ragdoll --------------------------------------------------------------
   startRag(ix, iy, iz, ground, spin = 0) {
+    this.fell = [ix, iy, iz, ground, spin]; this.falls = (this.falls ?? 0) + 1; // what a room is told, so the body falls the same way on every screen
     const p = [], add = (mi, x, y, z) => { const w = new THREE.Vector3(x, y, z).applyMatrix4(this.m[mi]); p.push({ p: w, o: w.clone() }); };
     add(0, 0, 0, 0); add(1, 0, 0.5, 0); add(2, 0, 0.18, 0); add(3, 0, -UARM, 0); add(4, 0, -LARM, 0); add(5, 0, -UARM, 0); add(6, 0, -LARM, 0); add(7, 0, -THIGH, 0); add(8, 0, -SHIN + 0.05, 0); add(9, 0, -THIGH, 0); add(10, 0, -SHIN + 0.05, 0);
     add(1, SHX, SHY, 0); add(1, -SHX, SHY, 0); add(0, 0.115, 0, 0); add(0, -0.115, 0, 0);

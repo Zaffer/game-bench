@@ -12,7 +12,7 @@ const clipMuzzle = (g, x0, z0, x, z) => { const h = g.world.ray(x0, z0, x, z, (o
 export function ration(u, dmg) { const now = u.g.time, cap = u.maxHp * 0.11; u.ratn = Math.min(cap, (u.ratn ?? cap) + (now - (u.ratT ?? now)) * u.maxHp * 0.042); u.ratT = now; const full = Math.min(dmg, u.ratn); u.ratn -= full; return full + (dmg - full) * 0.33; }
 const FLAT = new Set(['wreck', 'truckWreck', 'stump']); // indestructible to guns, not to sixty tons
 class Vehicle {
-  constructor(g, o) { Object.assign(this, { g, team: 1, vx: 0, vz: 0, face: 0, tface: 0, speed: 0, alive: true, flash: 0, state: 'fight', roll: 0, pitch: 0, wheel: 0, recoil: 0, smokeT: 0, isVehicle: true, y: 0, trackD: 0, canTackle: false, scale: 1 }, o); this.maxHp = this.hp *= this.team ? g.diff.hp : 1; this.y = g.world.at(this.x, this.z); this.tface = this.face; if (this.team) g.enemies.push(this); }
+  constructor(g, o) { Object.assign(this, { g, team: 1, vx: 0, vz: 0, face: 0, tface: 0, speed: 0, alive: true, flash: 0, state: 'fight', roll: 0, pitch: 0, wheel: 0, recoil: 0, smokeT: 0, isVehicle: true, y: 0, trackD: 0, canTackle: false, scale: 1 }, o); this.maxHp = this.hp *= this.team ? g.diff.hp * (this.isBoss ? g.big : 1) : 1; this.y = g.world.at(this.x, this.z); this.tface = this.face; if (this.team) g.enemies.push(this); }
   alert() { this.asleep = false; }
   // steer along a heading with limited turn rate
   driveTo(x, z, dt, max, turn, stop = 2) {
@@ -155,9 +155,9 @@ export class Convoy extends Vehicle {
 // The tank you drive. Left stick drives, right stick lays the gun: fire = main gun, grenade = coax.
 export class PlayerTank extends Vehicle {
   constructor(g, x, z, o = {}) { super(g, { role: 'ptank', kind: 'tank', team: 0, x, z, hp: 1000, r: 2.1, h: 2.2, isPlayerTank: true, R: { score: 0 }, fireT: 0, coaxT: 0, ...o }); this.driver = null; this.shells = 1; g.vehicles.push(this); }
-  update(dt) { if (!this.driver) { this.damageFx(dt); this.speed = damp(this.speed, 0, 4, dt); const p = this.g.players.find((q) => !q.dead && !q.down && !q.vehicle && dist2(q.x, q.z, this.x, this.z) < 13); if (this.mined) { if (p) this.g.hud?.prompt('E', 'BRIDGE IS WIRED. CUT THE CHARGES FIRST'); return; } if (p && this.alive) { this.g.hud?.prompt('E', 'CREW THE TANK'); if (p.usePress) this.enter(p); } this.g.fx.marks.add(4, this.x, this.y, this.z, 3.4, '#ffd23f', 0.7, 0); } }
+  update(dt) { if (!this.driver) { this.damageFx(dt); this.speed = damp(this.speed, 0, 4, dt); const p = this.g.players.find((q) => !q.dead && !q.down && !q.vehicle && dist2(q.x, q.z, this.x, this.z) < 13); if (this.mined) { if (p) this.g.hud?.prompt('E', 'BRIDGE IS WIRED. CUT THE CHARGES FIRST', p); return; } if (p && this.alive) { this.g.hud?.prompt('E', 'CREW THE TANK', p); if (p.usePress) this.enter(p); } this.g.fx.marks.add(4, this.x, this.y, this.z, 3.4, '#ffd23f', 0.7, 0); } }
   enter(p) { p.usePress = false; this.driver = p; p.vehicle = this; p.cancelReload(); p.rolling = false; p.rollT = -1; this.g.audio.at('door', this.x, this.z); this.g.emit('crew', this); }
-  leave() { const p = this.driver; if (!p) return; this.driver = null; p.vehicle = null; const s = this.g.world.spot(this.x, this.z, 3, 4.5); if (s) { p.x = s[0]; p.z = s[1]; } p.inv = 1.2; }
+  leave() { const p = this.driver; if (!p) return; this.driver = null; p.vehicle = null; const s = this.g.world.spot(this.x, this.z, 3, 4.5); if (s) { p.x = s[0]; p.z = s[1]; } p.inv = 1.2; p.placed?.(); }
   drive(dt, c, p) {
     this.damageFx(dt); const g = this.g; if (!this.alive) return; g.audio.loopAt('tank', this.x, this.z, 0.26 + Math.abs(this.speed) * 0.04);
     if (c.aim === 'mouse') { const q = g.mouseGround(this.y + 1.2); p.aim = Math.atan2(q.x - this.x, q.z - this.z); p.aimX = q.x; p.aimZ = q.z; } else { if (c.aim === 'stick') p.aim = dampAngle(p.aim, p.assist(Math.atan2(c.ax, c.ay)), 14, dt); p.aimX = this.x + Math.sin(p.aim) * 14; p.aimZ = this.z + Math.cos(p.aim) * 14; }

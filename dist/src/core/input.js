@@ -96,6 +96,8 @@ export class Input {
     this.padsNow = pads;
     return states;
   }
+  // Hands off the controls: a menu is open over a fight that goes on without it.
+  idle(c) { Object.assign(c, { mx: 0, my: 0, aim: 'hold', fire: false, firePress: false, reload: false, swap: false, grenade: false, roll: false, use: false, usePress: false, support: false, slot: -1, wheel: 0, pause: false }); return c; }
   // Menu navigation edges.
   uiPoll() {
     const u = { up: 0, down: 0, left: 0, right: 0, ok: 0, back: 0 }, P = this.uiPressed;

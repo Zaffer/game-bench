@@ -4,6 +4,7 @@ import { SoldierAnim } from '../gfx/soldier.js';
 import { W } from './weapons.js';
 import { SUPPORT, SUPPORT_ORDER } from './weapons.js';
 import { T, D } from './fx.js';
+import { TEAM } from './cast.js';
 
 const out = { x: 0, z: 0, slow: 0 };
 const makeGun = (id, k = 1) => ({ id, w: W[id], mag: Math.round(W[id].mag * k), max: Math.round(W[id].mag * k), res: W[id].ammo ?? Infinity });
@@ -138,16 +139,16 @@ export class Player {
   }
   die(i) {
     const g = this.g; this.fpv = null; this.hp = 0; this.cancelReload(); this.holdNade = this.holdSup = false; this.rolling = false; this.rollT = -1;
-    if (g.coop && g.players.some((p) => p !== this && !p.dead && !p.down)) { this.down = true; this.downT = 14; this.useT = 0; this.vx = this.vz = 0; g.hud?.banner(`PLAYER ${this.idx + 1} DOWN`, 'Hold use beside them to revive', 2.4); return; }
+    if (g.coop && g.players.some((p) => p !== this && !p.dead && !p.down)) { this.down = true; this.downT = 14; this.useT = 0; this.vx = this.vz = 0; if (g.net) g.hud?.banner('YOU ARE DOWN', 'Someone has fourteen seconds to reach you', 2.4); else g.hud?.banner(`PLAYER ${this.idx + 1} DOWN`, 'Hold use beside them to revive', 2.4); return; }
     this.dead = true; this.alive = false; this.anim.startRag((i?.dx ?? 0) * 5, 3, (i?.dz ?? 0) * 5, this.y); g.fx.pool(this.x, this.z); g.audio.at('death', this.x, this.z); g.onPlayerDead(this);
   }
-  updateDown(dt) { const g = this.g; this.downT -= dt; const o = g.players.find((p) => p !== this && !p.dead && !p.down && dist2(p.x, p.z, this.x, this.z) < 5); if (o?.wantUse) { this.useT += dt / 2.2; if (this.useT >= 1) { this.down = false; this.hp = 50; this.inv = 1.5; this.plates = 1; g.audio.ui('perfect'); } } else this.useT = Math.max(0, this.useT - dt); if (this.downT <= 0) { this.down = false; this.dead = true; this.alive = false; g.onPlayerDead(this); } this.pose(dt); g.fx.marks.add(4, this.x, this.y, this.z, 1.6, '#ff5a3a', 1, this.useT); }
+  updateDown(dt) { const g = this.g; this.downT -= dt; const o = g.players.find((p) => p !== this && !p.dead && !p.down && dist2(p.x, p.z, this.x, this.z) < 5); if (o?.wantUse) { this.useT += dt / 2.2; if (this.useT >= 1) { this.down = false; this.hp = 50; this.inv = 1.5; this.plates = 1; g.audio.ui('perfect'); } } else this.useT = Math.max(0, this.useT - dt); this.pose(dt); if (this.downT <= 0) { this.down = false; this.dead = true; this.alive = false; this.anim.startRag(0, 1, 0, this.y); g.onPlayerDead(this); return; } g.fx.marks.add(4, this.x, this.y, this.z, 1.6, '#ff5a3a', 1, this.useT); }
 
   pose(dt) { const w = this.gun.w; this.anim.pose({ x: this.x, y: this.y, z: this.z, face: this.face, vx: this.down ? 0 : this.vx, vz: this.down ? 0 : this.vz, crouch: this.down ? 1.6 : this.fpv ? 1.35 : this.holdSup ? 0.5 : 0, reload: this.reloadT, roll: this.rollT >= 0 ? Math.min(1, this.rollT) : -1, rollDir: this.rollDir, throwT: this.throwT, low: this.swapT > 0 ? 1 : 0, hold: { type: w.hold ?? 'rifle', len: w.len, fz: w.hold === 'pistol' ? 0.02 : 0.36 }, down: this.down ? 1 : 0 }, dt); }
   draw(cast) {
     if (this.fpv) cast.drone(this.fpv);
-    if (this.vehicle) return; cast.soldier(this.idx ? 'player2' : 'player', this.anim, this.flash * 0.22, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
-    if (!this.dead && !(this.g.over && this.g.win)) { const c = this.idx ? '#5fd0ff' : '#ffd23f'; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
+    if (this.vehicle) return; cast.soldier(this.idx ? 'player' + (this.idx + 1) : 'player', this.anim, this.flash * 0.22, 0, 0.3); if (!this.down) cast.arm(this.gun.w.arm, this.anim.weapon, 0, this.spin > 0 && this.gun.w.id === 'minigun' ? this.g.time * 40 * this.spin : 0);
+    if (!this.dead && !(this.g.over && this.g.win)) { const c = TEAM[this.idx]; this.g.fx.marks.add(1, this.x, this.y, this.z, 0.95, c, 0.85, clamp(this.hp / this.maxHp), this.aim); }
   }
   addCharge(n) { n *= this.g.mode === 'endless' ? 0.6 : 0.63; this.charge = Math.min(100, this.charge + n * (1 + 0.15 * (this.g.save.up.radio ?? 0))); }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }

@@ -45,6 +45,10 @@ function inject() {
 export async function launch({ url = 'http://127.0.0.1:47811/', width = 1280, height = 720, verbose = true, touch = false } = {}) {
   const env = { ...process.env, VK_DRIVER_FILES: '/usr/share/vulkan/icd.d/nvidia_icd.json' };
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS, env });
+  return { browser, ...(await open(browser, { url, width, height, verbose, touch })) };
+}
+// One more player: a page of its own, with storage of its own, in a browser already running.
+export async function open(browser, { url = 'http://127.0.0.1:47811/', width = 1280, height = 720, verbose = true, touch = false, name = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   page.setDefaultTimeout(9000);
@@ -57,8 +61,8 @@ export async function launch({ url = 'http://127.0.0.1:47811/', width = 1280, he
     if (v === 'nvidia') break;
     await page.waitForTimeout(150);
   }
-  page.on('console', (m) => { const t = m.text(); if (/GPU stall/.test(t)) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(t); if (verbose) console.log(`[${m.type()}]`, t.slice(0, 1200)); });
-  page.on('pageerror', (e) => { const dup = errors.includes('PAGEERROR ' + e.message); errors.push('PAGEERROR ' + e.message); if (!dup) console.log('PAGEERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); });
+  page.on('console', (m) => { const t = m.text(); if (/GPU stall/.test(t)) return; if (m.type() === 'error' || m.type() === 'warning') errors.push(t); if (verbose) console.log(`${name}[${m.type()}]`, t.slice(0, 1200)); });
+  page.on('pageerror', (e) => { const dup = errors.includes('PAGEERROR ' + e.message); errors.push('PAGEERROR ' + e.message); if (!dup) console.log(name + 'PAGEERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); });
   await page.addInitScript(inject);
   await page.goto(url);
   const shot = async (path, opts = {}) => {
@@ -67,5 +71,5 @@ export async function launch({ url = 'http://127.0.0.1:47811/', width = 1280, he
     await page.screenshot({ path, type: path.endsWith('.jpg') ? 'jpeg' : 'png', ...(path.endsWith('.jpg') ? { quality: 88 } : {}), ...opts });
     await page.evaluate(() => window.__ungrab());
   };
-  return { browser, ctx, page, errors, shot };
+  return { ctx, page, errors, shot };
 }
